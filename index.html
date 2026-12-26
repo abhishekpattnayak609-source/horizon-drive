@@ -4504,8 +4504,17 @@
         controlsPanelEl.classList.toggle('hidden');
       }
 
-      let audioCtx = null, audioEnabled = false, engineOsc = null, engineGain = null, screechGain = null;
+      // Full Procedural Web Audio Engine (V10/V12 + Nitro + Drift + Rain + Rival Doppler + DynamicsCompressor)
+      let audioCtx = null, audioEnabled = false, audioUnlockedOnce = false, userMutedExplicitly = false;
+      let masterGain = null, masterCompressor = null;
+      let engineOsc = null, engineOsc2 = null, engineOsc3 = null, engineOsc4 = null, engineFilter = null, engineGain = null;
+      let nitroGain = null, nitroFilter = null, nitroWhistle = null, nitroWhistleGain = null;
+      let screechGain = null, screechFilter = null;
+      let rainGain = null, rainFilter = null;
+      let rivalOsc = null, rivalFilter = null, rivalGain = null;
+      let lastGearIdx = 0, prevThrottleOn = false, lastBurbleMs = 0, lastBarrierAudioMs = 0;
       const audioStateEl = document.getElementById('audio-state');
+      const GEAR_BANDS_KMH = [0, 56, 106, 156, 206, 248, 300];
 
       function initAudio() {
         if (audioCtx) return;
@@ -4513,44 +4522,175 @@
         if (!AudioContextClass) return;
         audioCtx = new AudioContextClass();
 
-        engineOsc = audioCtx.createOscillator();
-        engineOsc.type = 'sawtooth';
-        engineOsc.frequency.value = 55;
-        const engineFilter = audioCtx.createBiquadFilter();
+        // Master Bus with DynamicsCompressorNode to guarantee zero clipping across crashes + turbo + rain
+        masterCompressor = audioCtx.createDynamicsCompressor();
+        masterCompressor.threshold.value = -14;
+        masterCompressor.knee.value = 18;
+        masterCompressor.ratio.value = 8;
+        masterCompressor.attack.value = 0.004;
+        masterCompressor.release.value = 0.16;
+
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.85;
+        masterCompressor.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+
+        // 1. Multi-Oscillator V10/V12 Engine Note (Sub + Core + 1.5x Fifth + 2x Harmonic)
+        engineFilter = audioCtx.createBiquadFilter();
         engineFilter.type = 'lowpass';
-        engineFilter.frequency.value = 260;
+        engineFilter.frequency.value = 320;
+        engineFilter.Q.value = 2.1;
+
         engineGain = audioCtx.createGain();
         engineGain.gain.value = 0.0;
-        engineOsc.connect(engineFilter);
-        engineFilter.connect(engineGain);
-        engineGain.connect(audioCtx.destination);
-        engineOsc.start();
 
-        const bufSize = audioCtx.sampleRate * 1.5;
+        engineOsc = audioCtx.createOscillator();  engineOsc.type = 'sawtooth'; engineOsc.frequency.value = 58;
+        engineOsc2 = audioCtx.createOscillator(); engineOsc2.type = 'triangle'; engineOsc2.frequency.value = 29;
+        engineOsc3 = audioCtx.createOscillator(); engineOsc3.type = 'sawtooth'; engineOsc3.frequency.value = 87;
+        engineOsc4 = audioCtx.createOscillator(); engineOsc4.type = 'square';   engineOsc4.frequency.value = 116;
+
+        const g1 = audioCtx.createGain(); g1.gain.value = 0.52;
+        const g2 = audioCtx.createGain(); g2.gain.value = 0.42;
+        const g3 = audioCtx.createGain(); g3.gain.value = 0.24;
+        const g4 = audioCtx.createGain(); g4.gain.value = 0.10;
+
+        engineOsc.connect(g1);  g1.connect(engineFilter);
+        engineOsc2.connect(g2); g2.connect(engineFilter);
+        engineOsc3.connect(g3); g3.connect(engineFilter);
+        engineOsc4.connect(g4); g4.connect(engineFilter);
+        engineFilter.connect(engineGain);
+        engineGain.connect(masterCompressor);
+        engineOsc.start(); engineOsc2.start(); engineOsc3.start(); engineOsc4.start();
+
+        // Shared Noise Buffer (for tire screech, nitro whoosh, rain ambience & exhaust pops)
+        const bufSize = audioCtx.sampleRate * 2.0;
         const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
         const out = noiseBuf.getChannelData(0);
-        for (let i = 0; i < bufSize; i++) out[i] = Math.random() * 2 - 1;
-        const noiseSrc = audioCtx.createBufferSource();
-        noiseSrc.buffer = noiseBuf;
-        noiseSrc.loop = true;
-        const screechFilter = audioCtx.createBiquadFilter();
+        let lastOut = 0;
+        for (let i = 0; i < bufSize; i++) {
+          const white = Math.random() * 2 - 1;
+          out[i] = (lastOut + 0.04 * white) / 1.04;
+          lastOut = out[i];
+          out[i] *= 2.8;
+        }
+        window.__sharedNoiseBuf = noiseBuf;
+
+        // 2. Tire Screech / Drift Filtered Noise
+        const screechSrc = audioCtx.createBufferSource();
+        screechSrc.buffer = noiseBuf;
+        screechSrc.loop = true;
+        screechFilter = audioCtx.createBiquadFilter();
         screechFilter.type = 'bandpass';
-        screechFilter.frequency.value = 1450;
-        screechFilter.Q.value = 6;
+        screechFilter.frequency.value = 1520;
+        screechFilter.Q.value = 6.5;
         screechGain = audioCtx.createGain();
         screechGain.gain.value = 0;
-        noiseSrc.connect(screechFilter);
+        screechSrc.connect(screechFilter);
         screechFilter.connect(screechGain);
-        screechGain.connect(audioCtx.destination);
-        noiseSrc.start();
+        screechGain.connect(masterCompressor);
+        screechSrc.start();
+
+        // 3. Turbo / Nitro Whoosh + Subtle Spool Whistle (SHIFT)
+        const nitroSrc = audioCtx.createBufferSource();
+        nitroSrc.buffer = noiseBuf;
+        nitroSrc.loop = true;
+        nitroFilter = audioCtx.createBiquadFilter();
+        nitroFilter.type = 'bandpass';
+        nitroFilter.frequency.value = 980;
+        nitroFilter.Q.value = 1.4;
+        nitroGain = audioCtx.createGain();
+        nitroGain.gain.value = 0;
+        nitroSrc.connect(nitroFilter);
+        nitroFilter.connect(nitroGain);
+        nitroGain.connect(masterCompressor);
+        nitroSrc.start();
+
+        nitroWhistle = audioCtx.createOscillator();
+        nitroWhistle.type = 'sine';
+        nitroWhistle.frequency.value = 1800;
+        nitroWhistleGain = audioCtx.createGain();
+        nitroWhistleGain.gain.value = 0;
+        nitroWhistle.connect(nitroWhistleGain);
+        nitroWhistleGain.connect(masterCompressor);
+        nitroWhistle.start();
+
+        // 4. Rain & Water-Spray Ambience (Ducked under engine & crash peaks)
+        const rainSrc = audioCtx.createBufferSource();
+        rainSrc.buffer = noiseBuf;
+        rainSrc.loop = true;
+        rainFilter = audioCtx.createBiquadFilter();
+        rainFilter.type = 'bandpass';
+        rainFilter.frequency.value = 1850;
+        rainFilter.Q.value = 0.7;
+        rainGain = audioCtx.createGain();
+        rainGain.gain.value = 0;
+        rainSrc.connect(rainFilter);
+        rainFilter.connect(rainGain);
+        rainGain.connect(masterCompressor);
+        rainSrc.start();
+
+        // 5. Distant Nearby Multiplayer Rival Engine Hum (Distance-Scaled)
+        rivalOsc = audioCtx.createOscillator();
+        rivalOsc.type = 'sawtooth';
+        rivalOsc.frequency.value = 72;
+        rivalFilter = audioCtx.createBiquadFilter();
+        rivalFilter.type = 'lowpass';
+        rivalFilter.frequency.value = 280;
+        rivalGain = audioCtx.createGain();
+        rivalGain.gain.value = 0;
+        rivalOsc.connect(rivalFilter);
+        rivalFilter.connect(rivalGain);
+        rivalGain.connect(masterCompressor);
+        rivalOsc.start();
       }
+
+      function playExhaustBurble(intensity) {
+        if (!audioEnabled || !audioCtx || !masterCompressor || !window.__sharedNoiseBuf) return;
+        const nowMs = performance.now();
+        if (nowMs - lastBurbleMs < 130) return;
+        lastBurbleMs = nowMs;
+        try {
+          const t0 = audioCtx.currentTime;
+          const srcNode = audioCtx.createBufferSource();
+          srcNode.buffer = window.__sharedNoiseBuf;
+          const filt = audioCtx.createBiquadFilter();
+          filt.type = 'lowpass';
+          filt.frequency.setValueAtTime(340 + Math.random() * 190, t0);
+          const g = audioCtx.createGain();
+          g.gain.setValueAtTime(0.065 * intensity, t0);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.085);
+          srcNode.connect(filt); filt.connect(g); g.connect(masterCompressor);
+          srcNode.start(t0, Math.random() * 1.2, 0.09);
+        } catch (e) {}
+      }
+
+      function syncAudioButtonsUI() {
+        if (audioStateEl) audioStateEl.textContent = audioEnabled ? 'ON' : 'OFF';
+        const srBtn = document.getElementById('showroom-audio-btn');
+        if (srBtn) srBtn.textContent = audioEnabled ? 'Sound ON' : 'Sound OFF';
+      }
+
+      function unlockAudioOnGesture() {
+        if (audioUnlockedOnce) return;
+        audioUnlockedOnce = true;
+        initAudio();
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        if (!userMutedExplicitly) {
+          audioEnabled = true;
+          syncAudioButtonsUI();
+        }
+      }
+      window.addEventListener('pointerdown', unlockAudioOnGesture, { once: true, passive: true });
+      window.addEventListener('keydown', unlockAudioOnGesture, { once: true, passive: true });
 
       function toggleAudio() {
         initAudio();
         if (!audioCtx) return;
-        if (audioCtx.state === 'suspended') audioCtx.resume();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
         audioEnabled = !audioEnabled;
-        audioStateEl.textContent = audioEnabled ? 'ON' : 'OFF';
+        userMutedExplicitly = !audioEnabled;
+        syncAudioButtonsUI();
         showToast(audioEnabled ? 'Engine Audio: ON' : 'Engine Audio: OFF');
       }
 
@@ -4558,17 +4698,99 @@
         if (!audioCtx || !engineOsc || !engineGain || !screechGain) return;
         const now = audioCtx.currentTime;
         if (!audioEnabled) {
-          engineGain.gain.setTargetAtTime(0, now, 0.08);
-          screechGain.gain.setTargetAtTime(0, now, 0.08);
+          engineGain.gain.setTargetAtTime(0, now, 0.06);
+          screechGain.gain.setTargetAtTime(0, now, 0.06);
+          if (nitroGain) nitroGain.gain.setTargetAtTime(0, now, 0.06);
+          if (nitroWhistleGain) nitroWhistleGain.gain.setTargetAtTime(0, now, 0.06);
+          if (rainGain) rainGain.gain.setTargetAtTime(0, now, 0.08);
+          if (rivalGain) rivalGain.gain.setTargetAtTime(0, now, 0.08);
           return;
         }
+
         const absKmh = Math.abs(carState.speed) * 3.6;
-        const freq = 50 + Math.min(absKmh, 260) * 0.92 + (keys.up ? 16 : 0);
-        engineOsc.frequency.setTargetAtTime(freq, now, 0.06);
-        engineGain.gain.setTargetAtTime(0.035 + Math.min(absKmh / 240, 1) * 0.04, now, 0.08);
-        const driftVol = carState.isDrifting ? Math.min(Math.abs(carState.lateralSpeed) / 14, 1) * 0.055 : 0;
-        screechGain.gain.setTargetAtTime(driftVol, now, 0.06);
+        const inLobby = (typeof raceState !== 'undefined' && raceState.phase === 'lobby');
+        const throttleOn = Boolean(keys.up || keys.nitro);
+
+        // Compute simulated 6-gear RPM curve
+        let gIdx = 0;
+        for (let g = 0; g < GEAR_BANDS_KMH.length - 1; g++) {
+          if (absKmh >= GEAR_BANDS_KMH[g]) gIdx = g;
+        }
+        const gLow = GEAR_BANDS_KMH[gIdx];
+        const gHigh = GEAR_BANDS_KMH[gIdx + 1];
+        const rpmNorm = Math.max(0, Math.min(1, (absKmh - gLow) / Math.max(18, gHigh - gLow)));
+        if (gIdx > lastGearIdx && throttleOn && absKmh > 40) {
+          playExhaustBurble(0.75);
+        }
+        if (prevThrottleOn && !throttleOn && absKmh > 48) {
+          playExhaustBurble(1.0);
+        }
+        lastGearIdx = gIdx;
+        prevThrottleOn = throttleOn;
+
+        // V10/V12 fundamental & harmonics pitch tracking
+        const baseFreq = inLobby ? 44 : (52 + rpmNorm * 128 + gIdx * 11 + (keys.nitro ? 24 : 0) + (throttleOn ? 12 : 0));
+        engineOsc.frequency.setTargetAtTime(baseFreq, now, 0.055);
+        engineOsc2.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.055);
+        engineOsc3.frequency.setTargetAtTime(baseFreq * 1.5, now, 0.055);
+        engineOsc4.frequency.setTargetAtTime(baseFreq * 2.0, now, 0.055);
+        engineFilter.frequency.setTargetAtTime(inLobby ? 190 : (280 + rpmNorm * 1650 + (throttleOn ? 480 : 0)), now, 0.07);
+        const engVol = inLobby ? 0.018 : (0.042 + rpmNorm * 0.055 + (throttleOn ? 0.025 : 0));
+        engineGain.gain.setTargetAtTime(engVol, now, 0.07);
+
+        // Turbo / Nitro Whoosh + High Spool Whistle (SHIFT)
+        const nitroActive = Boolean(keys.nitro && !inLobby && carState.speed > 4);
+        nitroGain.gain.setTargetAtTime(nitroActive ? 0.085 : 0, now, 0.06);
+        nitroFilter.frequency.setTargetAtTime(nitroActive ? (1150 + Math.min(absKmh, 280) * 4.5) : 700, now, 0.08);
+        nitroWhistleGain.gain.setTargetAtTime(nitroActive ? 0.022 : 0, now, 0.07);
+        nitroWhistle.frequency.setTargetAtTime(nitroActive ? (1900 + rpmNorm * 1100) : 1400, now, 0.08);
+
+        // Tire Screech modulated by lateral slip angle & handbrake drift
+        const slipRatio = Math.min(1, Math.abs(carState.lateralSpeed) / 11.5);
+        const driftVol = (!inLobby && (carState.isDrifting || (keys.handbrake && absKmh > 25) || slipRatio > 0.25))
+          ? Math.max(0.018, slipRatio * 0.095)
+          : 0;
+        screechGain.gain.setTargetAtTime(driftVol, now, 0.05);
+        screechFilter.frequency.setTargetAtTime(1280 + slipRatio * 680, now, 0.06);
+
+        // Rain & Water-Spray Ambience (ducked smoothly under high engine throttle)
+        const rainOn = Boolean((typeof weatherState !== 'undefined' && weatherState.rainEnabled) || timeIndex === 2);
+        const duckFactor = throttleOn ? 0.58 : 1.0;
+        const speedSpray = Math.min(1, absKmh / 180) * 0.032;
+        rainGain.gain.setTargetAtTime(rainOn ? ((0.036 + speedSpray) * duckFactor) : 0, now, 0.14);
+
+        // Subtle Distant Multiplayer Rival Engine Audio (closest car within 65m)
+        let nearestDist = 999, nearestSpd = 0;
+        if (typeof raceState !== 'undefined' && raceState.phase === 'racing') {
+          for (const rv of raceState.rivals.values()) {
+            const d = Math.hypot(rv.pos.x - carState.pos.x, rv.pos.z - carState.pos.z);
+            if (d < nearestDist) { nearestDist = d; nearestSpd = Math.abs(rv.speed || 0); }
+          }
+        }
+        if (nearestDist < 65) {
+          const prox = Math.pow(1 - nearestDist / 65, 1.8);
+          rivalGain.gain.setTargetAtTime(prox * 0.042, now, 0.08);
+          rivalOsc.frequency.setTargetAtTime(54 + nearestSpd * 1.45, now, 0.08);
+          rivalFilter.frequency.setTargetAtTime(220 + prox * 620, now, 0.08);
+        } else {
+          rivalGain.gain.setTargetAtTime(0, now, 0.10);
+        }
       }
+
+      window.__audioTest = {
+        getState() {
+          return {
+            initialized: Boolean(audioCtx),
+            enabled: audioEnabled,
+            hasCompressor: Boolean(masterCompressor),
+            hasMultiOsc: Boolean(engineOsc && engineOsc2 && engineOsc3 && engineOsc4),
+            hasNitro: Boolean(nitroGain && nitroWhistleGain),
+            hasRain: Boolean(rainGain),
+            hasRivalEngine: Boolean(rivalGain),
+            state: audioCtx ? audioCtx.state : 'uninit'
+          };
+        }
+      };
 
       window.addEventListener('keydown', (e) => {
         const code = e.code;
@@ -5739,6 +5961,11 @@
           if (Math.abs(q.latOff) > MAX_LAT) {
             const sign = q.latOff > 0 ? 1 : -1;
             const excess = Math.abs(q.latOff) - MAX_LAT;
+            const nowB = performance.now();
+            if (Math.abs(carState.speed) > 10 && nowB - lastBarrierAudioMs > 260) {
+              lastBarrierAudioMs = nowB;
+              if (typeof playCollisionAudio === 'function') playCollisionAudio(Math.min(1.4, Math.abs(carState.speed) / 36), excess < 0.18);
+            }
             // Clamp cleanly back onto asphalt
             carState.pos.x -= q.rx * sign * excess;
             carState.pos.z -= q.rz * sign * excess;
@@ -7706,7 +7933,7 @@
           const gNode = audioCtx.createGain();
           gNode.gain.setValueAtTime(vol * (isScrape ? 0.65 : 1.0), t0);
           gNode.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-          srcNode.connect(filt); filt.connect(gNode); gNode.connect(audioCtx.destination);
+          srcNode.connect(filt); filt.connect(gNode); gNode.connect(masterCompressor || audioCtx.destination);
           srcNode.start(t0);
 
           if (!isScrape) {
@@ -7717,7 +7944,7 @@
             osc.frequency.exponentialRampToValueAtTime(34, t0 + 0.16);
             og.gain.setValueAtTime(vol * 0.95, t0);
             og.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
-            osc.connect(og); og.connect(audioCtx.destination);
+            osc.connect(og); og.connect(masterCompressor || audioCtx.destination);
             osc.start(t0); osc.stop(t0 + 0.19);
           }
         } catch (e) {}
@@ -8426,7 +8653,7 @@
       if (srAudioBtn) srAudioBtn.addEventListener('click', () => {
         const mainAudio = document.getElementById('btn-audio');
         if (mainAudio) mainAudio.click();
-        srAudioBtn.textContent = audioEnabled ? 'Sound ON' : 'Sound OFF';
+        syncAudioButtonsUI();
       });
       const srSoloReset = document.getElementById('showroom-solo-reset');
       if (srSoloReset) srSoloReset.addEventListener('click', () => selectLobbyTab('solo'));
