@@ -1268,6 +1268,7 @@
           <button id="btn-reset" class="hud-btn" type="button">Reset <kbd>R</kbd></button>
           <button id="btn-help" class="hud-btn" type="button">Controls <kbd>H</kbd></button>
           <button id="btn-audio" class="hud-btn" type="button">Sound: <span id="audio-state">OFF</span> <kbd>M</kbd></button>
+          <button id="btn-bgm" class="hud-btn" type="button">BGM: <span id="bgm-state">ON</span> <kbd>B</kbd></button>
           <button id="btn-lobby" class="hud-btn" type="button">Lobby <kbd>L</kbd></button>
         </div>
       </div>
@@ -5647,17 +5648,265 @@
         controlsPanelEl.classList.toggle('hidden');
       }
 
-      // Full Procedural Web Audio Engine (V10/V12 + Nitro + Drift + Rain + Rival Doppler + DynamicsCompressor)
+      // =========================================================================
+      // UPGRADED WEB AUDIO ENGINE: PER-CAR MULTI-LAYER SYNTH, BRAKE/DRIFT SCREECH,
+      // LAYERED SMASH IMPACTS & 128 BPM TOKYO DRIFT / PHONK BGM + OPTIONAL MP3
+      // =========================================================================
       let audioCtx = null, audioEnabled = false, audioUnlockedOnce = false, userMutedExplicitly = false;
+      let bgmEnabled = true, bgmMp3Active = false, bgmMp3Tried = false;
       let masterGain = null, masterCompressor = null;
-      let engineOsc = null, engineOsc2 = null, engineOsc3 = null, engineOsc4 = null, engineFilter = null, engineGain = null;
+      let engineOsc = null, engineOsc2 = null, engineOsc3 = null, engineOsc4 = null, engineWhineOsc = null;
+      let engineNoiseGain = null, engineNoiseFilter = null, engineShaper = null, engineFilter = null, engineGain = null;
+      let engineWhineGain = null;
       let nitroGain = null, nitroFilter = null, nitroWhistle = null, nitroWhistleGain = null;
-      let screechGain = null, screechFilter = null;
+      let screechGain = null, screechFilter = null, brakeSquealOsc = null, brakeSquealFilter = null, brakeSquealGain = null;
       let rainGain = null, rainFilter = null;
       let rivalOsc = null, rivalFilter = null, rivalGain = null;
-      let lastGearIdx = 0, prevThrottleOn = false, lastBurbleMs = 0, lastBarrierAudioMs = 0;
+      let bgmMasterGain = null, bgmDuckGain = null, bgmStepTimer = null, bgmStep = 0, bgmMp3Source = null;
+      let lastGearIdx = 0, prevThrottleOn = false, prevNitroOn = false, lastBurbleMs = 0, lastBovMs = 0, lastBarrierAudioMs = 0;
+      let gearShiftDropUntilMs = 0, activeEngineProfileId = '';
       const audioStateEl = document.getElementById('audio-state');
+      const bgmStateEl = document.getElementById('bgm-state');
       const GEAR_BANDS_KMH = [0, 56, 106, 156, 206, 248, 300];
+      const BGM_MP3_URL = './assets/audio/bgm.mp3';
+
+      // Distinct procedural character per roster supercar
+      const CAR_ENGINE_PROFILES = {
+        terzo: {
+          label: 'V10/V12 Hybrid Whine',
+          baseMult: 1.12,
+          ratios: [0.5, 1.0, 1.5, 2.0],
+          waves: ['triangle', 'sawtooth', 'sawtooth', 'square'],
+          whineMult: 7.4,
+          whineLevel: 0.13,
+          drive: 26,
+          filterBase: 320,
+          filterSpan: 1950,
+          hasTurboBov: false
+        },
+        sf90: {
+          label: 'High-Revving V12/Flat-Plane Howl',
+          baseMult: 1.18,
+          ratios: [0.5, 1.0, 1.5, 2.5],
+          waves: ['triangle', 'sawtooth', 'sawtooth', 'sawtooth'],
+          whineMult: 6.4,
+          whineLevel: 0.09,
+          drive: 32,
+          filterBase: 350,
+          filterSpan: 2150,
+          hasTurboBov: false
+        },
+        gt3rs: {
+          label: '9000 RPM Flat-6 Metallic Rasp',
+          baseMult: 1.04,
+          ratios: [0.5, 1.0, 1.333, 2.0],
+          waves: ['sawtooth', 'sawtooth', 'square', 'sawtooth'],
+          whineMult: 5.2,
+          whineLevel: 0.05,
+          drive: 42,
+          filterBase: 300,
+          filterSpan: 1850,
+          hasTurboBov: false
+        },
+        gtr_nismo: {
+          label: 'Twin-Turbo V6 + Spool & BOV Chirp',
+          baseMult: 0.84,
+          ratios: [0.5, 1.0, 1.5, 2.0],
+          waves: ['triangle', 'sawtooth', 'triangle', 'sawtooth'],
+          whineMult: 14.5,
+          whineLevel: 0.16,
+          drive: 36,
+          filterBase: 240,
+          filterSpan: 1550,
+          hasTurboBov: true
+        }
+      };
+
+      function makeSoftClipCurve(amount) {
+        const samples = 512;
+        const curve = new Float32Array(samples);
+        const k = Math.max(1, amount);
+        for (let i = 0; i < samples; i++) {
+          const x = (i * 2) / samples - 1;
+          curve[i] = Math.tanh(x * (1 + k * 0.055));
+        }
+        return curve;
+      }
+
+      function applyCarEngineProfile(carId) {
+        const id = CAR_ENGINE_PROFILES[carId] ? carId : 'terzo';
+        if (activeEngineProfileId === id) return;
+        activeEngineProfileId = id;
+        const prof = CAR_ENGINE_PROFILES[id];
+        if (engineOsc && engineOsc2 && engineOsc3 && engineOsc4) {
+          engineOsc2.type = prof.waves[0];
+          engineOsc.type = prof.waves[1];
+          engineOsc3.type = prof.waves[2];
+          engineOsc4.type = prof.waves[3];
+        }
+        if (engineShaper) {
+          engineShaper.curve = makeSoftClipCurve(prof.drive);
+        }
+      }
+
+      const CRASH_MP3_URL = './assets/audio/crash.mp3';
+      let crashMp3Tried = false;
+      window.__crashMp3Url = CRASH_MP3_URL;
+      window.__crashMp3Buffer = null;
+
+      function tryLoadOptionalCrashMp3() {
+        if (crashMp3Tried || !audioCtx) return;
+        crashMp3Tried = true;
+        if (typeof location === 'undefined' || !/^https?:$/i.test(location.protocol)) return;
+        fetch(CRASH_MP3_URL, { method: 'HEAD' })
+          .then((res) => {
+            const ct = (res.headers && res.headers.get('content-type')) || '';
+            if (!res.ok || ct.includes('text/html')) return null;
+            return fetch(CRASH_MP3_URL).then((r) => (r.ok ? r.arrayBuffer() : null));
+          })
+          .then((buf) => (buf && audioCtx ? audioCtx.decodeAudioData(buf) : null))
+          .then((decoded) => {
+            if (decoded) window.__crashMp3Buffer = decoded;
+          })
+          .catch(() => {});
+      }
+
+      function duckBgmForCrash(intensity) {
+        if (!audioCtx || !bgmDuckGain) return;
+        const now = audioCtx.currentTime;
+        // Briefly duck BGM by ~50% for 350ms on heavy impacts
+        const dip = Math.max(0.45, Math.min(0.55, 0.52 - Math.min(1.5, intensity || 1.0) * 0.04));
+        try {
+          bgmDuckGain.gain.cancelScheduledValues(now);
+          bgmDuckGain.gain.setTargetAtTime(dip, now, 0.02);
+          bgmDuckGain.gain.setTargetAtTime(1.0, now + 0.35, 0.14);
+        } catch (e) {}
+      }
+      window.__duckBgmForCrash = duckBgmForCrash;
+
+      function tryLoadOptionalBgmMp3() {
+        if (bgmMp3Tried || !audioCtx || !bgmDuckGain) return;
+        bgmMp3Tried = true;
+        // Guard against file://, blob:, about:srcdoc (Canvas preview) so zero 404/CORS console errors occur
+        if (typeof location === 'undefined' || !/^https?:$/i.test(location.protocol)) return;
+        fetch(BGM_MP3_URL, { method: 'HEAD' })
+          .then((res) => {
+            const ct = (res.headers && res.headers.get('content-type')) || '';
+            if (!res.ok || ct.includes('text/html')) return null;
+            return fetch(BGM_MP3_URL).then((r) => (r.ok ? r.arrayBuffer() : null));
+          })
+          .then((buf) => {
+            if (!buf || !audioCtx) return;
+            return audioCtx.decodeAudioData(buf);
+          })
+          .then((decoded) => {
+            if (!decoded || !audioCtx || !bgmDuckGain) return;
+            if (bgmMp3Source) {
+              try { bgmMp3Source.stop(); } catch (e) {}
+            }
+            const src = audioCtx.createBufferSource();
+            src.buffer = decoded;
+            src.loop = true;
+            src.connect(bgmDuckGain);
+            src.start(audioCtx.currentTime);
+            bgmMp3Source = src;
+            bgmMp3Active = true;
+          })
+          .catch(() => {});
+      }
+
+      // 128 BPM Underground Tokyo Drift / Phonk Procedural Beat Stepper (16th-note groove)
+      const PHONK_808_NOTES = [43.65, 0, 0, 43.65, 0, 0, 51.91, 0, 49.00, 0, 43.65, 0, 0, 34.65, 0, 38.89];
+      const PHONK_COWBELL_NOTES = [698.46, 0, 830.61, 698.46, 0, 932.33, 830.61, 0, 698.46, 0, 1046.5, 932.33, 830.61, 0, 698.46, 622.25];
+
+      function triggerPhonkStep() {
+        if (!audioCtx || !bgmDuckGain || !audioEnabled || !bgmEnabled || bgmMp3Active) return;
+        if (audioCtx.state !== 'running') return;
+        const t = audioCtx.currentTime + 0.015;
+        const step = bgmStep % 16;
+        bgmStep = (bgmStep + 1) % 64;
+
+        try {
+          // 1. Tight Punchy Kick (steps 0, 6, 8, 10)
+          if (step === 0 || step === 6 || step === 8 || step === 10) {
+            const kOsc = audioCtx.createOscillator();
+            const kGain = audioCtx.createGain();
+            kOsc.type = 'sine';
+            kOsc.frequency.setValueAtTime(118, t);
+            kOsc.frequency.exponentialRampToValueAtTime(38, t + 0.09);
+            kGain.gain.setValueAtTime(0.55, t);
+            kGain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+            kOsc.connect(kGain); kGain.connect(bgmDuckGain);
+            kOsc.start(t); kOsc.stop(t + 0.15);
+          }
+
+          // 2. Deep 808 Sub-Bass Groove
+          const bassHz = PHONK_808_NOTES[step];
+          if (bassHz > 0) {
+            const bOsc = audioCtx.createOscillator();
+            const bFilter = audioCtx.createBiquadFilter();
+            const bGain = audioCtx.createGain();
+            bOsc.type = 'triangle';
+            bOsc.frequency.setValueAtTime(bassHz, t);
+            bFilter.type = 'lowpass';
+            bFilter.frequency.setValueAtTime(175, t);
+            bGain.gain.setValueAtTime(0.42, t);
+            bGain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+            bOsc.connect(bFilter); bFilter.connect(bGain); bGain.connect(bgmDuckGain);
+            bOsc.start(t); bOsc.stop(t + 0.25);
+          }
+
+          // 3. Crisp Muted 808 Cowbell / Phonk Synth Motif
+          const cowHz = PHONK_COWBELL_NOTES[step];
+          if (cowHz > 0) {
+            const c1 = audioCtx.createOscillator();
+            const c2 = audioCtx.createOscillator();
+            const cFilt = audioCtx.createBiquadFilter();
+            const cGain = audioCtx.createGain();
+            c1.type = 'square'; c2.type = 'square';
+            c1.frequency.setValueAtTime(cowHz, t);
+            c2.frequency.setValueAtTime(cowHz * 1.48, t);
+            cFilt.type = 'bandpass';
+            cFilt.frequency.setValueAtTime(cowHz * 1.15, t);
+            cFilt.Q.setValueAtTime(3.2, t);
+            cGain.gain.setValueAtTime(0.115, t);
+            cGain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+            c1.connect(cFilt); c2.connect(cFilt);
+            cFilt.connect(cGain); cGain.connect(bgmDuckGain);
+            c1.start(t); c2.start(t);
+            c1.stop(t + 0.12); c2.stop(t + 0.12);
+          }
+
+          // 4. Snare / Rim Clap on beats 2 & 4 (steps 4, 12) + Crisp Hi-Hat Pulse
+          if (window.__sharedNoiseBuf) {
+            if (step === 4 || step === 12) {
+              const clp = audioCtx.createBufferSource();
+              clp.buffer = window.__sharedNoiseBuf;
+              const cf = audioCtx.createBiquadFilter();
+              cf.type = 'bandpass';
+              cf.frequency.setValueAtTime(1650, t);
+              cf.Q.setValueAtTime(1.4, t);
+              const cg = audioCtx.createGain();
+              cg.gain.setValueAtTime(0.24, t);
+              cg.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+              clp.connect(cf); cf.connect(cg); cg.connect(bgmDuckGain);
+              clp.start(t, Math.random() * 0.8, 0.12);
+            }
+            if (step % 2 === 0 || step === 15) {
+              const hh = audioCtx.createBufferSource();
+              hh.buffer = window.__sharedNoiseBuf;
+              const hf = audioCtx.createBiquadFilter();
+              hf.type = 'highpass';
+              hf.frequency.setValueAtTime(6800, t);
+              const hg = audioCtx.createGain();
+              hg.gain.setValueAtTime(step === 15 ? 0.08 : 0.11, t);
+              hg.gain.exponentialRampToValueAtTime(0.001, t + 0.042);
+              hh.connect(hf); hf.connect(hg); hg.connect(bgmDuckGain);
+              hh.start(t, Math.random() * 1.1, 0.05);
+            }
+          }
+        } catch (e) {}
+      }
 
       function initAudio() {
         if (audioCtx) return;
@@ -5665,7 +5914,7 @@
         if (!AudioContextClass) return;
         audioCtx = new AudioContextClass();
 
-        // Master Bus with DynamicsCompressorNode to guarantee zero clipping across crashes + turbo + rain
+        // Master Bus with DynamicsCompressorNode to guarantee zero clipping across crashes + engine + BGM
         masterCompressor = audioCtx.createDynamicsCompressor();
         masterCompressor.threshold.value = -14;
         masterCompressor.knee.value = 18;
@@ -5674,58 +5923,81 @@
         masterCompressor.release.value = 0.16;
 
         masterGain = audioCtx.createGain();
-        masterGain.gain.value = 0.85;
+        masterGain.gain.value = 0.86;
         masterCompressor.connect(masterGain);
         masterGain.connect(audioCtx.destination);
 
-        // 1. Multi-Oscillator V10/V12 Engine Note (Sub + Core + 1.5x Fifth + 2x Harmonic)
-        engineFilter = audioCtx.createBiquadFilter();
-        engineFilter.type = 'lowpass';
-        engineFilter.frequency.value = 320;
-        engineFilter.Q.value = 2.1;
-
-        engineGain = audioCtx.createGain();
-        engineGain.gain.value = 0.0;
-
-        engineOsc = audioCtx.createOscillator();  engineOsc.type = 'sawtooth'; engineOsc.frequency.value = 58;
-        engineOsc2 = audioCtx.createOscillator(); engineOsc2.type = 'triangle'; engineOsc2.frequency.value = 29;
-        engineOsc3 = audioCtx.createOscillator(); engineOsc3.type = 'sawtooth'; engineOsc3.frequency.value = 87;
-        engineOsc4 = audioCtx.createOscillator(); engineOsc4.type = 'square';   engineOsc4.frequency.value = 116;
-
-        const g1 = audioCtx.createGain(); g1.gain.value = 0.52;
-        const g2 = audioCtx.createGain(); g2.gain.value = 0.42;
-        const g3 = audioCtx.createGain(); g3.gain.value = 0.24;
-        const g4 = audioCtx.createGain(); g4.gain.value = 0.10;
-
-        engineOsc.connect(g1);  g1.connect(engineFilter);
-        engineOsc2.connect(g2); g2.connect(engineFilter);
-        engineOsc3.connect(g3); g3.connect(engineFilter);
-        engineOsc4.connect(g4); g4.connect(engineFilter);
-        engineFilter.connect(engineGain);
-        engineGain.connect(masterCompressor);
-        engineOsc.start(); engineOsc2.start(); engineOsc3.start(); engineOsc4.start();
-
-        // Shared Noise Buffer (for tire screech, nitro whoosh, rain ambience & exhaust pops)
-        const bufSize = audioCtx.sampleRate * 2.0;
+        // Shared Noise Buffer (for exhaust roar, tire screech, nitro whoosh, rain, pops & BGM percussion)
+        const bufSize = Math.floor(audioCtx.sampleRate * 2.0);
         const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
         const out = noiseBuf.getChannelData(0);
         let lastOut = 0;
         for (let i = 0; i < bufSize; i++) {
           const white = Math.random() * 2 - 1;
-          out[i] = (lastOut + 0.04 * white) / 1.04;
+          out[i] = (lastOut + 0.055 * white) / 1.055;
           lastOut = out[i];
-          out[i] *= 2.8;
+          out[i] *= 2.6;
         }
         window.__sharedNoiseBuf = noiseBuf;
 
-        // 2. Tire Screech / Drift Filtered Noise
+        // 1. Multi-Oscillator + Filtered Noise + WaveShaper Engine Synth
+        engineShaper = audioCtx.createWaveShaper();
+        engineShaper.curve = makeSoftClipCurve(28);
+        engineShaper.oversample = '2x';
+
+        engineFilter = audioCtx.createBiquadFilter();
+        engineFilter.type = 'lowpass';
+        engineFilter.frequency.value = 340;
+        engineFilter.Q.value = 2.2;
+
+        engineGain = audioCtx.createGain();
+        engineGain.gain.value = 0.0;
+
+        engineOsc = audioCtx.createOscillator();      engineOsc.type = 'sawtooth';  engineOsc.frequency.value = 58;
+        engineOsc2 = audioCtx.createOscillator();     engineOsc2.type = 'triangle'; engineOsc2.frequency.value = 29;
+        engineOsc3 = audioCtx.createOscillator();     engineOsc3.type = 'sawtooth'; engineOsc3.frequency.value = 87;
+        engineOsc4 = audioCtx.createOscillator();     engineOsc4.type = 'square';   engineOsc4.frequency.value = 116;
+        engineWhineOsc = audioCtx.createOscillator(); engineWhineOsc.type = 'sine'; engineWhineOsc.frequency.value = 420;
+
+        const g1 = audioCtx.createGain(); g1.gain.value = 0.50;
+        const g2 = audioCtx.createGain(); g2.gain.value = 0.44;
+        const g3 = audioCtx.createGain(); g3.gain.value = 0.25;
+        const g4 = audioCtx.createGain(); g4.gain.value = 0.12;
+        engineWhineGain = audioCtx.createGain(); engineWhineGain.gain.value = 0.08;
+
+        // Filtered intake/exhaust roar noise layer
+        const engNoiseSrc = audioCtx.createBufferSource();
+        engNoiseSrc.buffer = noiseBuf;
+        engNoiseSrc.loop = true;
+        engineNoiseFilter = audioCtx.createBiquadFilter();
+        engineNoiseFilter.type = 'bandpass';
+        engineNoiseFilter.frequency.value = 260;
+        engineNoiseFilter.Q.value = 1.6;
+        engineNoiseGain = audioCtx.createGain();
+        engineNoiseGain.gain.value = 0.09;
+        engNoiseSrc.connect(engineNoiseFilter);
+        engineNoiseFilter.connect(engineNoiseGain);
+        engineNoiseGain.connect(engineShaper);
+        engNoiseSrc.start();
+
+        engineOsc.connect(g1);      g1.connect(engineShaper);
+        engineOsc2.connect(g2);     g2.connect(engineShaper);
+        engineOsc3.connect(g3);     g3.connect(engineShaper);
+        engineOsc4.connect(g4);     g4.connect(engineShaper);
+        engineWhineOsc.connect(engineWhineGain); engineWhineGain.connect(engineFilter);
+        engineShaper.connect(engineFilter);
+        engineFilter.connect(engineGain);
+        engineGain.connect(masterCompressor);
+        engineOsc.start(); engineOsc2.start(); engineOsc3.start(); engineOsc4.start(); engineWhineOsc.start();
+
+        // 2. Reactive Tire Screech (Bandpass Noise) + Subtle Resonant Brake/Tire Harmonic Squeal
         const screechSrc = audioCtx.createBufferSource();
         screechSrc.buffer = noiseBuf;
         screechSrc.loop = true;
         screechFilter = audioCtx.createBiquadFilter();
         screechFilter.type = 'bandpass';
         screechFilter.frequency.value = 1520;
-        screechFilter.Q.value = 6.5;
+        screechFilter.Q.value = 6.2;
         screechGain = audioCtx.createGain();
         screechGain.gain.value = 0;
         screechSrc.connect(screechFilter);
@@ -5733,7 +6005,21 @@
         screechGain.connect(masterCompressor);
         screechSrc.start();
 
-        // 3. Turbo / Nitro Whoosh + Subtle Spool Whistle (SHIFT)
+        brakeSquealOsc = audioCtx.createOscillator();
+        brakeSquealOsc.type = 'triangle';
+        brakeSquealOsc.frequency.value = 2150;
+        brakeSquealFilter = audioCtx.createBiquadFilter();
+        brakeSquealFilter.type = 'bandpass';
+        brakeSquealFilter.frequency.value = 2250;
+        brakeSquealFilter.Q.value = 9.0;
+        brakeSquealGain = audioCtx.createGain();
+        brakeSquealGain.gain.value = 0;
+        brakeSquealOsc.connect(brakeSquealFilter);
+        brakeSquealFilter.connect(brakeSquealGain);
+        brakeSquealGain.connect(masterCompressor);
+        brakeSquealOsc.start();
+
+        // 3. Turbo / Nitro Whoosh + Spool Whistle (SHIFT)
         const nitroSrc = audioCtx.createBufferSource();
         nitroSrc.buffer = noiseBuf;
         nitroSrc.loop = true;
@@ -5757,7 +6043,7 @@
         nitroWhistleGain.connect(masterCompressor);
         nitroWhistle.start();
 
-        // 4. Rain & Water-Spray Ambience (Ducked under engine & crash peaks)
+        // 4. Rain & Water-Spray Ambience
         const rainSrc = audioCtx.createBufferSource();
         rainSrc.buffer = noiseBuf;
         rainSrc.loop = true;
@@ -5772,7 +6058,7 @@
         rainGain.connect(masterCompressor);
         rainSrc.start();
 
-        // 5. Distant Nearby Multiplayer Rival Engine Hum (Distance-Scaled)
+        // 5. Distant Nearby Multiplayer Rival Engine Hum
         rivalOsc = audioCtx.createOscillator();
         rivalOsc.type = 'sawtooth';
         rivalOsc.frequency.value = 72;
@@ -5785,30 +6071,94 @@
         rivalFilter.connect(rivalGain);
         rivalGain.connect(masterCompressor);
         rivalOsc.start();
+
+        // 6. Underground Drift BGM Bus (~20% mix, ducks smoothly during heavy crashes)
+        bgmDuckGain = audioCtx.createGain();
+        bgmDuckGain.gain.value = 1.0;
+        bgmMasterGain = audioCtx.createGain();
+        bgmMasterGain.gain.value = 0.0;
+        bgmDuckGain.connect(bgmMasterGain);
+        bgmMasterGain.connect(masterCompressor);
+
+        // Start 128 BPM procedural sequencer (16th note = 117.1875 ms) and probe optional ./assets/audio/bgm.mp3
+        if (!bgmStepTimer) {
+          bgmStepTimer = window.setInterval(triggerPhonkStep, 117);
+        }
+        tryLoadOptionalBgmMp3();
+        tryLoadOptionalCrashMp3();
+        applyCarEngineProfile(typeof activeCarId !== 'undefined' ? activeCarId : 'terzo');
       }
 
-      function playExhaustBurble(intensity) {
+      // Multi-pop exhaust crackle / backfire on high-RPM lift-off, upshift, or Nitro tap
+      function playExhaustBurble(intensity, isNitroPop) {
         if (!audioEnabled || !audioCtx || !masterCompressor || !window.__sharedNoiseBuf) return;
         const nowMs = performance.now();
-        if (nowMs - lastBurbleMs < 130) return;
+        if (nowMs - lastBurbleMs < 115) return;
         lastBurbleMs = nowMs;
         try {
-          const t0 = audioCtx.currentTime;
-          const srcNode = audioCtx.createBufferSource();
-          srcNode.buffer = window.__sharedNoiseBuf;
-          const filt = audioCtx.createBiquadFilter();
-          filt.type = 'lowpass';
-          filt.frequency.setValueAtTime(340 + Math.random() * 190, t0);
-          const g = audioCtx.createGain();
-          g.gain.setValueAtTime(0.065 * intensity, t0);
-          g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.085);
-          srcNode.connect(filt); filt.connect(g); g.connect(masterCompressor);
-          srcNode.start(t0, Math.random() * 1.2, 0.09);
+          const baseT = audioCtx.currentTime;
+          const popCount = isNitroPop ? 2 : (intensity > 0.85 ? 3 : 2);
+          for (let p = 0; p < popCount; p++) {
+            const t0 = baseT + p * (0.042 + Math.random() * 0.036);
+            const popGain = (0.075 * intensity) * (1 - p * 0.22);
+
+            const srcNode = audioCtx.createBufferSource();
+            srcNode.buffer = window.__sharedNoiseBuf;
+            const filt = audioCtx.createBiquadFilter();
+            filt.type = 'bandpass';
+            filt.frequency.setValueAtTime((isNitroPop ? 520 : 380) + Math.random() * 260, t0);
+            filt.Q.setValueAtTime(1.8, t0);
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(popGain, t0);
+            g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.075);
+            srcNode.connect(filt); filt.connect(g); g.connect(masterCompressor);
+            srcNode.start(t0, Math.random() * 1.2, 0.085);
+
+            // Low exhaust thump on first pop
+            if (p === 0) {
+              const thump = audioCtx.createOscillator();
+              const tg = audioCtx.createGain();
+              thump.type = 'triangle';
+              thump.frequency.setValueAtTime(isNitroPop ? 140 : 105, t0);
+              thump.frequency.exponentialRampToValueAtTime(42, t0 + 0.065);
+              tg.gain.setValueAtTime(popGain * 0.85, t0);
+              tg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.07);
+              thump.connect(tg); tg.connect(masterCompressor);
+              thump.start(t0); thump.stop(t0 + 0.075);
+            }
+          }
+        } catch (e) {}
+      }
+
+      // Nissan GT-R twin-turbo blow-off valve flutter / chirp on throttle lift-off
+      function playTurboBovChirp(intensity) {
+        if (!audioEnabled || !audioCtx || !masterCompressor || !window.__sharedNoiseBuf) return;
+        const nowMs = performance.now();
+        if (nowMs - lastBovMs < 280) return;
+        lastBovMs = nowMs;
+        try {
+          const baseT = audioCtx.currentTime;
+          for (let i = 0; i < 3; i++) {
+            const t0 = baseT + i * 0.052;
+            const src = audioCtx.createBufferSource();
+            src.buffer = window.__sharedNoiseBuf;
+            const bp = audioCtx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(3400 - i * 520, t0);
+            bp.frequency.exponentialRampToValueAtTime(1700 - i * 240, t0 + 0.048);
+            bp.Q.setValueAtTime(7.5, t0);
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0.055 * intensity * (1 - i * 0.26), t0);
+            g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.05);
+            src.connect(bp); bp.connect(g); g.connect(masterCompressor);
+            src.start(t0, Math.random() * 0.9, 0.055);
+          }
         } catch (e) {}
       }
 
       function syncAudioButtonsUI() {
         if (audioStateEl) audioStateEl.textContent = audioEnabled ? 'ON' : 'OFF';
+        if (bgmStateEl) bgmStateEl.textContent = bgmEnabled ? 'ON' : 'OFF';
         const srBtn = document.getElementById('showroom-audio-btn');
         if (srBtn) srBtn.textContent = audioEnabled ? 'Sound ON' : 'Sound OFF';
       }
@@ -5834,7 +6184,18 @@
         audioEnabled = !audioEnabled;
         userMutedExplicitly = !audioEnabled;
         syncAudioButtonsUI();
-        showToast(audioEnabled ? 'Engine Audio: ON' : 'Engine Audio: OFF');
+        showToast(audioEnabled ? 'Sound: ON' : 'Sound: OFF');
+      }
+
+      function toggleBgm() {
+        initAudio();
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        bgmEnabled = !bgmEnabled;
+        if (bgmEnabled && !audioEnabled && !userMutedExplicitly) {
+          audioEnabled = true;
+        }
+        syncAudioButtonsUI();
+        showToast(bgmEnabled ? 'Drift BGM: ON' : 'Drift BGM: OFF');
       }
 
       function updateAudio() {
@@ -5843,64 +6204,121 @@
         if (!audioEnabled) {
           engineGain.gain.setTargetAtTime(0, now, 0.06);
           screechGain.gain.setTargetAtTime(0, now, 0.06);
+          if (brakeSquealGain) brakeSquealGain.gain.setTargetAtTime(0, now, 0.06);
           if (nitroGain) nitroGain.gain.setTargetAtTime(0, now, 0.06);
           if (nitroWhistleGain) nitroWhistleGain.gain.setTargetAtTime(0, now, 0.06);
           if (rainGain) rainGain.gain.setTargetAtTime(0, now, 0.08);
           if (rivalGain) rivalGain.gain.setTargetAtTime(0, now, 0.08);
+          if (bgmMasterGain) bgmMasterGain.gain.setTargetAtTime(0, now, 0.08);
           return;
         }
+
+        const carId = (typeof activeCarId !== 'undefined' && CAR_ENGINE_PROFILES[activeCarId]) ? activeCarId : 'terzo';
+        applyCarEngineProfile(carId);
+        const prof = CAR_ENGINE_PROFILES[carId];
 
         const absKmh = Math.abs(carState.speed) * 3.6;
         const inLobby = (typeof raceState !== 'undefined' && raceState.phase === 'lobby');
         const throttleOn = Boolean(keys.up || keys.nitro);
+        const nitroNow = Boolean(keys.nitro && !inLobby && carState.speed > 4);
+        const brakingHard = Boolean(!inLobby && keys.down && carState.speed > 6);
 
-        // Compute simulated 6-gear RPM curve
+        // Simulated 6-gear RPM curve + crisp gear-shift RPM dip
         let gIdx = 0;
         for (let g = 0; g < GEAR_BANDS_KMH.length - 1; g++) {
           if (absKmh >= GEAR_BANDS_KMH[g]) gIdx = g;
         }
         const gLow = GEAR_BANDS_KMH[gIdx];
         const gHigh = GEAR_BANDS_KMH[gIdx + 1];
-        const rpmNorm = Math.max(0, Math.min(1, (absKmh - gLow) / Math.max(18, gHigh - gLow)));
+        let rpmNorm = Math.max(0, Math.min(1, (absKmh - gLow) / Math.max(18, gHigh - gLow)));
+
+        const nowMs = performance.now();
         if (gIdx > lastGearIdx && throttleOn && absKmh > 40) {
-          playExhaustBurble(0.75);
+          gearShiftDropUntilMs = nowMs + 95;
+          playExhaustBurble(0.82, false);
         }
-        if (prevThrottleOn && !throttleOn && absKmh > 48) {
-          playExhaustBurble(1.0);
+        if (prevThrottleOn && !throttleOn && absKmh > 46 && rpmNorm > 0.35) {
+          playExhaustBurble(1.0, false);
+          if (prof.hasTurboBov) playTurboBovChirp(Math.min(1.0, absKmh / 140));
+        }
+        if (nitroNow && !prevNitroOn) {
+          playExhaustBurble(1.15, true);
         }
         lastGearIdx = gIdx;
         prevThrottleOn = throttleOn;
+        prevNitroOn = nitroNow;
 
-        // V10/V12 fundamental & harmonics pitch tracking
-        const baseFreq = inLobby ? 44 : (52 + rpmNorm * 128 + gIdx * 11 + (keys.nitro ? 24 : 0) + (throttleOn ? 12 : 0));
-        engineOsc.frequency.setTargetAtTime(baseFreq, now, 0.055);
-        engineOsc2.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.055);
-        engineOsc3.frequency.setTargetAtTime(baseFreq * 1.5, now, 0.055);
-        engineOsc4.frequency.setTargetAtTime(baseFreq * 2.0, now, 0.055);
-        engineFilter.frequency.setTargetAtTime(inLobby ? 190 : (280 + rpmNorm * 1650 + (throttleOn ? 480 : 0)), now, 0.07);
-        const engVol = inLobby ? 0.018 : (0.042 + rpmNorm * 0.055 + (throttleOn ? 0.025 : 0));
-        engineGain.gain.setTargetAtTime(engVol, now, 0.07);
+        const shiftDip = (nowMs < gearShiftDropUntilMs) ? 0.84 : 1.0;
 
-        // Turbo / Nitro Whoosh + High Spool Whistle (SHIFT)
-        const nitroActive = Boolean(keys.nitro && !inLobby && carState.speed > 4);
-        nitroGain.gain.setTargetAtTime(nitroActive ? 0.085 : 0, now, 0.06);
-        nitroFilter.frequency.setTargetAtTime(nitroActive ? (1150 + Math.min(absKmh, 280) * 4.5) : 700, now, 0.08);
-        nitroWhistleGain.gain.setTargetAtTime(nitroActive ? 0.022 : 0, now, 0.07);
-        nitroWhistle.frequency.setTargetAtTime(nitroActive ? (1900 + rpmNorm * 1100) : 1400, now, 0.08);
+        // Per-car harmonic frequencies, whine/turbo spool & RPM-tracked lowpass cutoff
+        const rawBase = inLobby
+          ? (42 * prof.baseMult)
+          : ((50 + rpmNorm * 136 + gIdx * 11 + (nitroNow ? 26 : 0) + (throttleOn ? 14 : 0)) * prof.baseMult * shiftDip);
 
-        // Tire Screech modulated by lateral slip angle & handbrake drift
-        const slipRatio = Math.min(1, Math.abs(carState.lateralSpeed) / 11.5);
-        const driftVol = (!inLobby && (carState.isDrifting || (keys.handbrake && absKmh > 25) || slipRatio > 0.25))
-          ? Math.max(0.018, slipRatio * 0.095)
-          : 0;
-        screechGain.gain.setTargetAtTime(driftVol, now, 0.05);
-        screechFilter.frequency.setTargetAtTime(1280 + slipRatio * 680, now, 0.06);
+        engineOsc2.frequency.setTargetAtTime(rawBase * prof.ratios[0], now, 0.048);
+        engineOsc.frequency.setTargetAtTime(rawBase * prof.ratios[1], now, 0.048);
+        engineOsc3.frequency.setTargetAtTime(rawBase * prof.ratios[2], now, 0.048);
+        engineOsc4.frequency.setTargetAtTime(rawBase * prof.ratios[3], now, 0.048);
 
-        // Rain & Water-Spray Ambience (ducked smoothly under high engine throttle)
+        if (engineWhineOsc && engineWhineGain) {
+          const whineHz = Math.min(4400, rawBase * prof.whineMult + (nitroNow ? 650 : 0));
+          engineWhineOsc.frequency.setTargetAtTime(whineHz, now, 0.06);
+          const whineTarget = inLobby ? 0.004 : (prof.whineLevel * (0.28 + rpmNorm * 0.72) * (throttleOn ? 1.15 : 0.45));
+          engineWhineGain.gain.setTargetAtTime(whineTarget, now, 0.07);
+        }
+
+        if (engineNoiseFilter && engineNoiseGain) {
+          engineNoiseFilter.frequency.setTargetAtTime(220 + rpmNorm * 950 + (throttleOn ? 240 : 0), now, 0.06);
+          engineNoiseGain.gain.setTargetAtTime(inLobby ? 0.015 : (0.06 + rpmNorm * 0.08 + (throttleOn ? 0.04 : 0)), now, 0.06);
+        }
+
+        const cutoff = inLobby ? 195 : (prof.filterBase + rpmNorm * prof.filterSpan + (throttleOn ? 520 : 0) + (nitroNow ? 480 : 0));
+        engineFilter.frequency.setTargetAtTime(cutoff, now, 0.06);
+        engineFilter.Q.setTargetAtTime(throttleOn ? 2.6 : 1.6, now, 0.08);
+
+        const engVol = inLobby ? 0.018 : (0.044 + rpmNorm * 0.058 + (throttleOn ? 0.026 : 0));
+        engineGain.gain.setTargetAtTime(engVol, now, 0.06);
+
+        // Nitro Whoosh + Spool Whistle (SHIFT)
+        nitroGain.gain.setTargetAtTime(nitroNow ? 0.082 : 0, now, 0.06);
+        nitroFilter.frequency.setTargetAtTime(nitroNow ? (1150 + Math.min(absKmh, 280) * 4.5) : 700, now, 0.08);
+        nitroWhistleGain.gain.setTargetAtTime(nitroNow ? 0.022 : 0, now, 0.07);
+        nitroWhistle.frequency.setTargetAtTime(nitroNow ? (1900 + rpmNorm * 1150) : 1400, now, 0.08);
+
+        // Rain state (used for both ambience and softening wet tire screech)
         const rainOn = Boolean((typeof weatherState !== 'undefined' && weatherState.rainEnabled) || timeIndex === 2);
+
+        // Velocity- & Slip-Angle-Reactive Tire Screech + Subtle Resonant Brake Squeal
+        const slipRatio = Math.min(1, Math.abs(carState.lateralSpeed) / 11.2);
+        const speedScale = Math.min(1, absKmh / 95);
+        const wetSoften = rainOn ? 0.56 : 1.0;
+        const driftingNow = Boolean(!inLobby && (carState.isDrifting || (keys.handbrake && absKmh > 22) || slipRatio > 0.24));
+        const screechIntensity = driftingNow
+          ? Math.max(0.22, slipRatio) * speedScale
+          : (brakingHard ? 0.42 * speedScale : 0);
+
+        const driftVol = screechIntensity * 0.095 * wetSoften;
+        screechGain.gain.setTargetAtTime(driftVol, now, 0.045);
+        screechFilter.frequency.setTargetAtTime((rainOn ? 1040 : 1320) + slipRatio * 680 + (brakingHard ? 240 : 0), now, 0.055);
+
+        if (brakeSquealOsc && brakeSquealFilter && brakeSquealGain) {
+          const squealVol = (brakingHard || driftingNow) ? (screechIntensity * 0.022 * wetSoften) : 0;
+          brakeSquealGain.gain.setTargetAtTime(squealVol, now, 0.05);
+          const squealHz = (brakingHard ? 2480 : 1840) + slipRatio * 420 - (rainOn ? 220 : 0);
+          brakeSquealOsc.frequency.setTargetAtTime(squealHz, now, 0.06);
+          brakeSquealFilter.frequency.setTargetAtTime(squealHz, now, 0.06);
+        }
+
+        // Rain & Water-Spray Ambience
         const duckFactor = throttleOn ? 0.58 : 1.0;
         const speedSpray = Math.min(1, absKmh / 180) * 0.032;
         rainGain.gain.setTargetAtTime(rainOn ? ((0.036 + speedSpray) * duckFactor) : 0, now, 0.14);
+
+        // BGM Master Mix (~20% volume so engine stays hero; slightly softer in lobby at ~16%)
+        if (bgmMasterGain) {
+          const targetBgmVol = bgmEnabled ? (inLobby ? 0.16 : 0.20) : 0.0;
+          bgmMasterGain.gain.setTargetAtTime(targetBgmVol, now, 0.12);
+        }
 
         // Subtle Distant Multiplayer Rival Engine Audio (closest car within 65m)
         let nearestDist = 999, nearestSpd = 0;
@@ -5925,13 +6343,31 @@
           return {
             initialized: Boolean(audioCtx),
             enabled: audioEnabled,
+            bgmEnabled,
+            bgmMp3Active,
+            bgmMp3Url: BGM_MP3_URL,
+            crashMp3Url: CRASH_MP3_URL,
+            crashMp3Loaded: Boolean(window.__crashMp3Buffer),
+            crash4LayerSynthReady: true,
+            activeEngineProfile: activeEngineProfileId || (typeof activeCarId !== 'undefined' ? activeCarId : 'terzo'),
+            engineProfilesCount: Object.keys(CAR_ENGINE_PROFILES).length,
             hasCompressor: Boolean(masterCompressor),
-            hasMultiOsc: Boolean(engineOsc && engineOsc2 && engineOsc3 && engineOsc4),
+            hasWaveShaper: Boolean(engineShaper),
+            hasMultiOsc: Boolean(engineOsc && engineOsc2 && engineOsc3 && engineOsc4 && engineWhineOsc),
+            hasBrakeSqueal: Boolean(brakeSquealOsc && brakeSquealGain),
+            hasBgmBus: Boolean(bgmMasterGain && bgmDuckGain),
             hasNitro: Boolean(nitroGain && nitroWhistleGain),
+            hasScreech: Boolean(screechGain),
             hasRain: Boolean(rainGain),
-            hasRivalEngine: Boolean(rivalGain),
-            state: audioCtx ? audioCtx.state : 'uninit'
+            hasRivalDoppler: Boolean(rivalOsc && rivalGain)
           };
+        },
+        triggerTestCollision(intensity, isScrape) {
+          if (typeof playCollisionAudio === 'function') playCollisionAudio(intensity || 1.2, Boolean(isScrape));
+        },
+        triggerTestPop() {
+          playExhaustBurble(1.0, false);
+          playTurboBovChirp(1.0);
         }
       };
 
@@ -5950,6 +6386,7 @@
           if (code === 'KeyH') toggleControls();
           if (code === 'KeyL' && window.__openLobby) window.__openLobby();
           if (code === 'KeyM') toggleAudio();
+        if (code === 'KeyB') toggleBgm();
           if (code === 'KeyV' && typeof toggleRain === 'function') toggleRain();
         }
       });
@@ -5986,6 +6423,8 @@
       document.getElementById('btn-reset').addEventListener('click', () => { resetCar(); showToast('Car Reset to Highway'); });
       document.getElementById('btn-help').addEventListener('click', toggleControls);
       document.getElementById('btn-audio').addEventListener('click', toggleAudio);
+      const bgmBtnEl = document.getElementById('btn-bgm');
+      if (bgmBtnEl) bgmBtnEl.addEventListener('click', toggleBgm);
       document.getElementById('btn-rain').addEventListener('click', () => { if (typeof toggleRain === 'function') toggleRain(); });
 
       function bindTouch(id, keyName) {
@@ -8226,18 +8665,41 @@
           }
           window.__dracoGltfLoader = dracoGltfLoader;
 
-          // Shared upgraded materials for loaded .glb supercars (glass, emissives, calipers)
+          // Shared upgraded materials for loaded .glb supercars (glass, emissives, clean factory paint)
           const glbDarkGlassMat = new THREE.MeshPhysicalMaterial({
-            color: 0x09101a,
-            metalness: 0.16,
-            roughness: 0.06,
+            color: 0x0a1018,
+            transparent: true,
+            opacity: 0.48,
+            roughness: 0.05,
+            metalness: 0.15,
             clearcoat: 1.0,
             clearcoatRoughness: 0.04,
-            opacity: 0.74,
-            transparent: true,
             envMap: cubeRenderTarget.texture,
-            envMapIntensity: 1.85
+            envMapIntensity: 1.8,
+            side: THREE.DoubleSide
           });
+          window.__glbDarkGlassMat = glbDarkGlassMat;
+
+          function createCleanGlbPaintMaterial(colorHex) {
+            return new THREE.MeshPhysicalMaterial({
+              color: new THREE.Color(colorHex !== undefined ? colorHex : 0x262a33),
+              map: null,
+              metalness: 0.52,
+              roughness: 0.20,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.05,
+              envMap: cubeRenderTarget.texture,
+              envMapIntensity: 1.35
+            });
+          }
+          window.__createCleanGlbPaintMaterial = createCleanGlbPaintMaterial;
+
+          const initialGlbColor = (window.__playerPaintMat && window.__playerPaintMat.color)
+            ? window.__playerPaintMat.color.getHex()
+            : 0x262a33;
+          const glbHeroPaintMat = createCleanGlbPaintMaterial(initialGlbColor);
+          window.__glbHeroPaintMat = glbHeroPaintMat;
+
           const glbHeadlightMat = new THREE.MeshStandardMaterial({
             color: 0xffffff,
             emissive: 0xeef6ff,
@@ -8255,47 +8717,164 @@
             toneMapped: false
           });
 
+          // Robust outlier-resistant Box3 computation across valid Mesh nodes (ignores stray empties/lights/outliers)
+          function computeRobustCarBounds(root, hideOutliers) {
+            root.updateMatrixWorld(true);
+            const entries = [];
+            let totalVerts = 0;
+
+            root.traverse((obj) => {
+              if (!obj || !obj.isMesh || !obj.geometry || !obj.visible) return;
+              const posAttr = obj.geometry.attributes && obj.geometry.attributes.position;
+              const verts = posAttr ? posAttr.count : 0;
+              if (verts < 3) return;
+
+              obj.updateWorldMatrix(true, false);
+              if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+              const localBox = obj.geometry.boundingBox;
+              if (!localBox || localBox.isEmpty()) return;
+
+              const worldBox = localBox.clone().applyMatrix4(obj.matrixWorld);
+              const size = new THREE.Vector3();
+              const center = new THREE.Vector3();
+              worldBox.getSize(size);
+              worldBox.getCenter(center);
+
+              if (!isFinite(size.x) || !isFinite(size.y) || !isFinite(size.z)) return;
+              const maxDim = Math.max(size.x, size.y, size.z);
+              if (maxDim < 1e-5) return;
+
+              entries.push({ mesh: obj, box: worldBox, center, size, maxDim, diag: size.length(), verts });
+              totalVerts += verts;
+            });
+
+            if (entries.length === 0) {
+              const fallbackBox = new THREE.Box3().setFromObject(root);
+              return { box: fallbackBox, inlierCount: 0, outlierCount: 0 };
+            }
+
+            // Vertex-weighted median center along each axis (100% immune to distant stray sub-meshes)
+            function weightedMedian(axis) {
+              const sorted = entries.slice().sort((a, b) => a.center[axis] - b.center[axis]);
+              const half = totalVerts * 0.5;
+              let acc = 0;
+              for (const e of sorted) {
+                acc += e.verts;
+                if (acc >= half) return e.center[axis];
+              }
+              return sorted[sorted.length - 1].center[axis];
+            }
+
+            const medCenter = new THREE.Vector3(weightedMedian('x'), weightedMedian('y'), weightedMedian('z'));
+
+            // Vertex-weighted 85th-percentile radial extent of the core car cluster
+            const scored = entries.map((e) => {
+              const dist = e.center.distanceTo(medCenter);
+              return { entry: e, dist, reach: dist + e.diag * 0.5 };
+            }).sort((a, b) => a.reach - b.reach);
+
+            let coreRadius = scored[scored.length - 1].reach;
+            const targetP85 = totalVerts * 0.85;
+            let accVerts = 0;
+            for (const s of scored) {
+              accVerts += s.entry.verts;
+              if (accVerts >= targetP85) {
+                coreRadius = Math.max(s.reach, 1e-3);
+                break;
+              }
+            }
+
+            const maxAllowedDist = Math.max(coreRadius * 2.2, 0.01);
+            const maxAllowedSpan = Math.max(coreRadius * 4.5, 0.01);
+
+            const robustBox = new THREE.Box3();
+            let inlierCount = 0;
+            let outlierCount = 0;
+            for (const s of scored) {
+              const isOutlier = (s.dist > maxAllowedDist) || (s.entry.maxDim > maxAllowedSpan);
+              if (isOutlier) {
+                outlierCount++;
+                if (hideOutliers) s.entry.mesh.visible = false;
+              } else {
+                robustBox.union(s.entry.box);
+                inlierCount++;
+              }
+            }
+
+            if (robustBox.isEmpty()) {
+              for (const e of entries) robustBox.union(e.box);
+              inlierCount = entries.length;
+              outlierCount = 0;
+            }
+            return { box: robustBox, inlierCount, outlierCount };
+          }
+          window.__computeRobustCarBounds = computeRobustCarBounds;
+
           function classifyGlbCarMesh(mesh, mat) {
             const nameStr = ((mesh.name || '') + ' ' + ((mat && mat.name) || '')).toLowerCase();
-            if (/glass|window|windshield|windscreen|canopy|visor|mirror_glass|glazing/.test(nameStr) ||
-                (mat && mat.transparent && typeof mat.opacity === 'number' && mat.opacity < 0.85)) {
+
+            // 1. STRICT GLASS / WINDSHIELD PROTECTION (never apply livery paint colors to glass)
+            if (/(glass|window|windshield|windscreen|vitre|cristal|canopy|visor|mirror_glass|glazing|plexiglass|acrylic)/.test(nameStr) ||
+                (mat && (mat.transparent === true || (typeof mat.opacity === 'number' && mat.opacity < 0.95)))) {
               return 'glass';
             }
-            if (/headlight|head_light|drl|front_light|front_lamp|led_front|daylight/.test(nameStr)) {
+
+            // 2. HEADLIGHTS / TAILLIGHTS (preserve/boost emissives, never tint with livery)
+            if (/(headlight|head_light|drl|front_light|front_lamp|led_front|daylight|phare)/.test(nameStr)) {
               return 'headlight';
             }
-            if (/taillight|tail_light|brake_light|brakelight|rear_light|stop_light|led_rear|rear_lamp/.test(nameStr)) {
+            if (/(taillight|tail_light|brake_light|brakelight|rear_light|stop_light|led_rear|rear_lamp|feu_ar)/.test(nameStr)) {
               return 'taillight';
             }
-            if (/caliper|brake_caliper|rotor|brake_disc|brakedisc|disc_brake/.test(nameStr)) {
+
+            // 3. BRAKE HARDWARE (calipers/rotors)
+            if (/(caliper|brake_caliper|rotor|brake_disc|brakedisc|disc_brake|etrier)/.test(nameStr)) {
               return 'brake_hw';
             }
-            if (/tire|tyre|rubber|wheel|rim|alloy|carbon|interior|seat|cockpit|dash|steer|grille|grill|vent|exhaust|muffler|underbody|undercarriage|diffuser|splitter|wing|spoiler|trim|plastic|badge|logo|plate|bolt|lug|mirror_base/.test(nameStr)) {
+
+            // 4. STRICT NON-PAINT EXCLUSIONS (tires, rims, carbon, chrome, grilles, interiors, badges, mechanicals)
+            if (/(tire|tyre|pneu|rubber|wheel|rim|jante|alloy|carbon|fibre|fiber|chrome|chrom|grille|grill|vent|mesh|intake|exhaust|muffler|pipe|interior|int_|seat|cockpit|dash|steer|carpet|leather|alcanta|underbody|undercarriage|floor|diffuser|splitter|wing|spoiler|canard|trim|plastic|matte|black_plastic|badge|emblem|logo|decal|sticker|plate|license|bolt|lug|screw|nut|mirror_base|wiper|antenna|engine|motor|suspension|spring)/.test(nameStr)) {
               return 'trim';
             }
-            if (/body|paint|carpaint|car_paint|coat|fender|hood|bonnet|door|roof|bumper|quarter|panel|shell|exterior|livery/.test(nameStr)) {
+
+            // 5. TRUE EXTERIOR BODY PAINT (explicit paint/body names)
+            if (/(paint|body|carpaint|car_paint|coat|shell|exterior|carrosserie|fender|hood|bonnet|door|roof|bumper|quarter|panel|livery|lacquer|vernish)/.test(nameStr)) {
               return 'paint';
             }
-            if (/chassis/.test(nameStr)) {
+
+            // Reject generic chassis/dark structural names after explicit paint check
+            if (/(chassis|frame|strut|mount|bracket|hose|wire)/.test(nameStr)) {
               return 'trim';
             }
-            // Heuristic fallback for unlabeled primary bodywork meshes
-            if (mat && mat.color) {
-              const hsl = { h: 0, s: 0, l: 0 };
-              mat.color.getHSL(hsl);
+
+            // 6. Careful fallback heuristic ONLY for unlabeled opaque non-dark/non-chrome/non-emissive body meshes
+            if (mat && mat.color && !mat.transparent && (mat.opacity === undefined || mat.opacity >= 0.95)) {
               if (mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.6) {
                 return (mat.emissive.r > mat.emissive.b * 1.4) ? 'taillight' : 'headlight';
               }
-              if (hsl.s > 0.16 || hsl.l > 0.28) return 'paint';
+              const hsl = { h: 0, s: 0, l: 0 };
+              mat.color.getHSL(hsl);
+              const isChromeLike = (mat.metalness !== undefined && mat.metalness > 0.85 && hsl.s < 0.12);
+              const isDarkTrim = (hsl.l < 0.16 && hsl.s < 0.20);
+              if (!isChromeLike && !isDarkTrim && (hsl.s > 0.18 || hsl.l > 0.42)) {
+                return 'paint';
+              }
             }
             return 'trim';
           }
 
           function normalizeAndUpgradeCarGLB(sourceScene, carId, paintMat, opts) {
             const options = opts || {};
-            const targetLength = options.targetLength || 4.7;
+            const targetLength = options.targetLength || 4.65;
             const yawKey = CAR_GLB_KEY_MAP[carId] || 'lambo';
             const yawOffset = (typeof CAR_GLB_YAW[yawKey] === 'number') ? CAR_GLB_YAW[yawKey] : 0;
+
+            // Use clean factory supercar paint material (map: null, crisp clearcoat) for GLB body paint
+            const activeGlbPaintMat = options.isHero
+              ? glbHeroPaintMat
+              : createCleanGlbPaintMaterial(
+                  (paintMat && paintMat.color) ? paintMat.color.getHex() : 0x262a33
+                );
 
             const cloned = sourceScene.clone(true);
             cloned.position.set(0, 0, 0);
@@ -8303,10 +8882,10 @@
             cloned.scale.set(1, 1, 1);
             cloned.updateMatrixWorld(true);
 
-            // Auto-orient along Z if model was authored along X, then apply per-car CAR_GLB_YAW offset
-            const rawBox = new THREE.Box3().setFromObject(cloned);
+            // Step 1: Robust outlier-resistant Box3 to detect orientation & hide stray faraway/backdrop meshes
+            const rawResult = computeRobustCarBounds(cloned, true);
             const rawSize = new THREE.Vector3();
-            rawBox.getSize(rawSize);
+            rawResult.box.getSize(rawSize);
             let autoRotY = 0;
             if (rawSize.x > rawSize.z * 1.15) {
               autoRotY = Math.PI * 0.5;
@@ -8314,27 +8893,29 @@
             cloned.rotation.y = autoRotY + yawOffset;
             cloned.updateMatrixWorld(true);
 
-            // Uniform scale to target ~4.7m length along longest horizontal axis
-            const rotBox = new THREE.Box3().setFromObject(cloned);
+            // Step 2: Uniform scale so longest horizontal dimension is exactly 4.65m
+            const rotResult = computeRobustCarBounds(cloned, false);
             const rotSize = new THREE.Vector3();
-            rotBox.getSize(rotSize);
+            rotResult.box.getSize(rotSize);
             const maxHoriz = Math.max(rotSize.x, rotSize.z, 0.001);
             const scaleFactor = targetLength / maxHoriz;
             cloned.scale.setScalar(scaleFactor);
             cloned.updateMatrixWorld(true);
 
-            // Center horizontally (x = 0, z = 0) and ground lowest tire/wheel point flush at y = 0
-            const finalBox = new THREE.Box3().setFromObject(cloned);
+            // Step 3: Recompute scaled Box3 and offset so center.x = 0, center.z = 0, and min.y = 0 (flush on turntable/asphalt)
+            const finalResult = computeRobustCarBounds(cloned, false);
             const finalCenter = new THREE.Vector3();
-            finalBox.getCenter(finalCenter);
+            finalResult.box.getCenter(finalCenter);
             cloned.position.x -= finalCenter.x;
             cloned.position.z -= finalCenter.z;
-            cloned.position.y -= finalBox.min.y;
+            cloned.position.y -= finalResult.box.min.y;
             cloned.updateMatrixWorld(true);
 
-            const verifyBox = new THREE.Box3().setFromObject(cloned);
+            const verifyResult = computeRobustCarBounds(cloned, false);
             const verifySize = new THREE.Vector3();
-            verifyBox.getSize(verifySize);
+            const verifyCenter = new THREE.Vector3();
+            verifyResult.box.getSize(verifySize);
+            verifyResult.box.getCenter(verifyCenter);
 
             const bodyGroup = new THREE.Group();
             bodyGroup.name = 'draco_glb_' + carId;
@@ -8344,7 +8925,7 @@
             const candidateWheelNodes = [];
 
             cloned.traverse((obj) => {
-              if (!obj) return;
+              if (!obj || !obj.visible) return;
               const objName = (obj.name || '').toLowerCase();
               if ((obj.isGroup || obj.isObject3D) && !obj.isMesh && /^wheel[_\s-]?(fl|fr|rl|rr|front|rear)/.test(objName)) {
                 candidateWheelNodes.push(obj);
@@ -8362,11 +8943,11 @@
               const origMats = Array.isArray(obj.material) ? obj.material : [obj.material];
               const upgradedMats = origMats.map((m) => {
                 const role = classifyGlbCarMesh(obj, m);
-                if (role === 'paint' && paintMat) {
-                  return paintMat;
-                }
                 if (role === 'glass') {
                   return glbDarkGlassMat;
+                }
+                if (role === 'paint') {
+                  return activeGlbPaintMat;
                 }
                 if (role === 'headlight') {
                   return glbHeadlightMat;
@@ -8377,17 +8958,20 @@
                 }
                 if (role === 'brake_hw' && m && m.clone) {
                   const cm = m.clone();
-                  cm.metalness = Math.max(cm.metalness || 0, 0.80);
+                  cm.metalness = Math.max(cm.metalness || 0, 0.78);
                   cm.roughness = Math.min(cm.roughness !== undefined ? cm.roughness : 0.25, 0.26);
-                  cm.envMap = cubeRenderTarget.texture;
-                  cm.envMapIntensity = 1.45;
+                  if ('envMap' in cm) {
+                    cm.envMap = cubeRenderTarget.texture;
+                    cm.envMapIntensity = 1.35;
+                  }
                   return cm;
                 }
+                // Preserve all original Sketchfab PBR textures/materials (carbon, badges, rims, tires, interiors)
                 if (m && m.clone) {
                   const tm = m.clone();
                   if ('envMap' in tm) {
                     tm.envMap = cubeRenderTarget.texture;
-                    tm.envMapIntensity = Math.max(tm.envMapIntensity || 0.85, 0.95);
+                    tm.envMapIntensity = Math.min(Math.max(tm.envMapIntensity || 0.9, 0.85), 1.35);
                   }
                   return tm;
                 }
@@ -8396,11 +8980,11 @@
               obj.material = Array.isArray(obj.material) ? upgradedMats : upgradedMats[0];
             });
 
-            // Attach subtle rear exhaust heat haze distortion cones (kept consistent with procedural cars)
+            // Attach subtle rear exhaust heat haze distortion cones
             if (typeof SHARED_HEAT_HAZE_GEO !== 'undefined' && typeof heatHazeMat !== 'undefined') {
               for (const rx of [-0.38, 0.38]) {
                 const hazeCone = new THREE.Mesh(SHARED_HEAT_HAZE_GEO, heatHazeMat);
-                hazeCone.position.set(rx, 0.50, -2.42);
+                hazeCone.position.set(rx, 0.50, -2.38);
                 bodyGroup.add(hazeCone);
               }
             }
@@ -8420,7 +9004,6 @@
                 wNode.position.set(0, 0, 0);
                 pivot.add(wNode);
 
-                // Restrained per-object rotational motion blur disc (65% reduced clarity spec)
                 if (options.isHero && window.__wheelMotionBlurTex) {
                   const blurMat = new THREE.MeshBasicMaterial({
                     map: window.__wheelMotionBlurTex,
@@ -8453,7 +9036,11 @@
                 lengthZ: Number(verifySize.z.toFixed(3)),
                 widthX: Number(verifySize.x.toFixed(3)),
                 heightY: Number(verifySize.y.toFixed(3)),
-                minY: Number(verifyBox.min.y.toFixed(4)),
+                centerX: Number(verifyCenter.x.toFixed(4)),
+                centerZ: Number(verifyCenter.z.toFixed(4)),
+                minY: Number(verifyResult.box.min.y.toFixed(4)),
+                inlierMeshes: verifyResult.inlierCount,
+                outliersIgnored: rawResult.outlierCount,
                 yawOffset
               }
             };
@@ -12366,44 +12953,209 @@
         if (!audioEnabled || !audioCtx) return;
         const nowMs = performance.now();
         if (isScrape) {
-          if (nowMs - lastScrapeAudioMs < 95) return;
+          if (nowMs - lastScrapeAudioMs < 105) return;
           lastScrapeAudioMs = nowMs;
         } else {
-          if (nowMs - lastHardAudioMs < 110) return;
+          // 140ms per-collision cooldown so rapid wall bounces never clip or distort
+          if (nowMs - lastHardAudioMs < 140) return;
           lastHardAudioMs = nowMs;
         }
         try {
-          if (audioCtx.state === 'suspended') audioCtx.resume();
+          if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
           const t0 = audioCtx.currentTime;
-          const vol = Math.max(0.05, Math.min(0.42, intensity * 0.28));
+          const clamped = Math.max(0.25, Math.min(2.0, intensity || 0.9));
+          const vol = Math.max(0.08, Math.min(0.50, clamped * 0.30));
+          const outNode = masterCompressor || audioCtx.destination;
 
-          const dur = isScrape ? 0.12 : 0.22;
-          const len = Math.floor(audioCtx.sampleRate * dur);
-          const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-          const ch = buf.getChannelData(0);
-          for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.45));
-          const srcNode = audioCtx.createBufferSource();
-          srcNode.buffer = buf;
-          const filt = audioCtx.createBiquadFilter();
-          filt.type = 'bandpass';
-          filt.frequency.setValueAtTime(isScrape ? (3200 + Math.random() * 1400) : 1150, t0);
-          filt.Q.setValueAtTime(isScrape ? 3.5 : 1.6, t0);
-          const gNode = audioCtx.createGain();
-          gNode.gain.setValueAtTime(vol * (isScrape ? 0.65 : 1.0), t0);
-          gNode.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-          srcNode.connect(filt); filt.connect(gNode); gNode.connect(masterCompressor || audioCtx.destination);
-          srcNode.start(t0);
+          // Shared helper for crisp white/pink transient noise buffers
+          const makeNoiseBuffer = (durSec, pinkMix, decayPow) => {
+            const len = Math.max(64, Math.floor(audioCtx.sampleRate * durSec));
+            const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+            const ch = buf.getChannelData(0);
+            let pink = 0;
+            for (let i = 0; i < len; i++) {
+              const white = Math.random() * 2 - 1;
+              pink = (pink + 0.08 * white) / 1.08;
+              const env = Math.pow(1 - i / len, decayPow);
+              ch[i] = (white * (1 - pinkMix) + pink * 2.4 * pinkMix) * env;
+            }
+            return buf;
+          };
 
-          if (!isScrape) {
-            const osc = audioCtx.createOscillator();
-            const og = audioCtx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(125 + intensity * 40, t0);
-            osc.frequency.exponentialRampToValueAtTime(34, t0 + 0.16);
-            og.gain.setValueAtTime(vol * 0.95, t0);
-            og.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
-            osc.connect(og); og.connect(masterCompressor || audioCtx.destination);
-            osc.start(t0); osc.stop(t0 + 0.19);
+          // LIGHT GLANCING GUARDRAIL RUB / SCRAPE (short gritty metallic scrape, no full smash)
+          if (isScrape) {
+            const sDur = 0.125;
+            const sSrc = audioCtx.createBufferSource();
+            sSrc.buffer = makeNoiseBuffer(sDur, 0.35, 1.4);
+            const sHp = audioCtx.createBiquadFilter();
+            sHp.type = 'highpass';
+            sHp.frequency.setValueAtTime(1750, t0);
+            const sBp = audioCtx.createBiquadFilter();
+            sBp.type = 'bandpass';
+            sBp.frequency.setValueAtTime(2800 + Math.random() * 1400, t0);
+            sBp.frequency.exponentialRampToValueAtTime(1650, t0 + sDur);
+            sBp.Q.setValueAtTime(3.6, t0);
+            const sGain = audioCtx.createGain();
+            sGain.gain.setValueAtTime(vol * 0.56, t0);
+            sGain.gain.exponentialRampToValueAtTime(0.001, t0 + sDur);
+            sSrc.connect(sHp); sHp.connect(sBp); sBp.connect(sGain); sGain.connect(outNode);
+            sSrc.start(t0);
+
+            // Subtle gritty metallic rub resonance
+            const rOsc = audioCtx.createOscillator();
+            const rMod = audioCtx.createOscillator();
+            const rModG = audioCtx.createGain();
+            const rG = audioCtx.createGain();
+            rOsc.type = 'triangle';
+            rMod.type = 'square';
+            const rStart = 580 + Math.random() * 220;
+            rOsc.frequency.setValueAtTime(rStart, t0);
+            rOsc.frequency.exponentialRampToValueAtTime(260, t0 + 0.10);
+            rMod.frequency.setValueAtTime(rStart * 0.53, t0);
+            rModG.gain.setValueAtTime(rStart * 0.65, t0);
+            rG.gain.setValueAtTime(vol * 0.18, t0);
+            rG.gain.exponentialRampToValueAtTime(0.001, t0 + 0.11);
+            rMod.connect(rModG); rModG.connect(rOsc.frequency);
+            rOsc.connect(rG); rG.connect(outNode);
+            rOsc.start(t0); rMod.start(t0);
+            rOsc.stop(t0 + 0.12); rMod.stop(t0 + 0.12);
+            return;
+          }
+
+          // HEAVY HEAD-ON OR CAR-TO-CAR SMASH: Duck BGM by ~50% for 350ms
+          if (typeof window.__duckBgmForCrash === 'function') {
+            window.__duckBgmForCrash(clamped);
+          }
+
+          // LAYER 2 — Heavy Chassis Thump (0-140ms): 120Hz -> 32Hz exponential drop through warm saturation
+          const subOsc = audioCtx.createOscillator();
+          const subShaper = audioCtx.createWaveShaper();
+          subShaper.curve = makeSoftClipCurve(22);
+          const subGain = audioCtx.createGain();
+          subOsc.type = 'sine';
+          subOsc.frequency.setValueAtTime(120, t0);
+          subOsc.frequency.exponentialRampToValueAtTime(32, t0 + 0.14);
+          subGain.gain.setValueAtTime(vol * 1.15, t0);
+          subGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.145);
+          subOsc.connect(subShaper); subShaper.connect(subGain); subGain.connect(outNode);
+          subOsc.start(t0); subOsc.stop(t0 + 0.155);
+
+          // Optional ./assets/audio/crash.mp3 hook: play with 0.92-1.08 random playbackRate layered with sub-thump
+          if (window.__crashMp3Buffer) {
+            const mp3Src = audioCtx.createBufferSource();
+            mp3Src.buffer = window.__crashMp3Buffer;
+            mp3Src.playbackRate.setValueAtTime(0.92 + Math.random() * 0.16, t0);
+            const mp3Gain = audioCtx.createGain();
+            mp3Gain.gain.setValueAtTime(Math.min(0.68, vol * 1.35), t0);
+            mp3Src.connect(mp3Gain);
+            mp3Gain.connect(outNode);
+            mp3Src.start(t0);
+            return;
+          }
+
+          // LAYER 1 — Initial Impact Crack (0-25ms): Ultra-sharp high-passed noise (2.5kHz-6kHz) + WaveShaper soft-clipper
+          const crackSrc = audioCtx.createBufferSource();
+          crackSrc.buffer = makeNoiseBuffer(0.028, 0.08, 2.2);
+          const crackHp = audioCtx.createBiquadFilter();
+          crackHp.type = 'highpass';
+          crackHp.frequency.setValueAtTime(2500, t0);
+          const crackLp = audioCtx.createBiquadFilter();
+          crackLp.type = 'lowpass';
+          crackLp.frequency.setValueAtTime(6000, t0);
+          const crackShaper = audioCtx.createWaveShaper();
+          crackShaper.curve = makeSoftClipCurve(55);
+          const crackGain = audioCtx.createGain();
+          crackGain.gain.setValueAtTime(vol * 1.10, t0);
+          crackGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.025);
+          crackSrc.connect(crackHp); crackHp.connect(crackLp); crackLp.connect(crackShaper);
+          crackShaper.connect(crackGain); crackGain.connect(outNode);
+          crackSrc.start(t0);
+
+          // LAYER 3 — Staggered Sheet-Metal Crumple (15-360ms): 3-4 micro-crunches (25-65ms apart)
+          // Bandpass pink/brown noise (400Hz-1.8kHz) + inharmonic metallic FM resonances (370, 625, 1080Hz)
+          const crunchCount = clamped > 1.05 ? 4 : 3;
+          const metalModes = [370, 625, 1080];
+          let crunchOffset = 0.015;
+          for (let c = 0; c < crunchCount; c++) {
+            const ct = t0 + crunchOffset;
+            const cDur = 0.075 + Math.random() * 0.045;
+            const cScale = (1 - c * 0.18) * vol;
+
+            // Bandpass brown/pink crumple burst
+            const cNoise = audioCtx.createBufferSource();
+            cNoise.buffer = makeNoiseBuffer(cDur, 0.82, 1.5);
+            const cBp = audioCtx.createBiquadFilter();
+            cBp.type = 'bandpass';
+            const cFreq = 420 + Math.random() * 1350;
+            cBp.frequency.setValueAtTime(cFreq, ct);
+            cBp.frequency.exponentialRampToValueAtTime(Math.max(260, cFreq * 0.48), ct + cDur);
+            cBp.Q.setValueAtTime(2.1 + Math.random() * 1.4, ct);
+            const cGain = audioCtx.createGain();
+            cGain.gain.setValueAtTime(cScale * 0.82, ct);
+            cGain.gain.exponentialRampToValueAtTime(0.001, ct + cDur);
+            cNoise.connect(cBp); cBp.connect(cGain); cGain.connect(outNode);
+            cNoise.start(ct);
+
+            // Inharmonic metallic FM buckle partial
+            const modeHz = metalModes[c % metalModes.length] * (0.94 + Math.random() * 0.14);
+            const mCar = audioCtx.createOscillator();
+            const mMod = audioCtx.createOscillator();
+            const mModG = audioCtx.createGain();
+            const mG = audioCtx.createGain();
+            mCar.type = 'triangle';
+            mMod.type = 'sawtooth';
+            mCar.frequency.setValueAtTime(modeHz, ct);
+            mCar.frequency.exponentialRampToValueAtTime(modeHz * 0.36, ct + cDur);
+            mMod.frequency.setValueAtTime(modeHz * 1.414, ct);
+            mModG.gain.setValueAtTime(modeHz * 1.15, ct);
+            mModG.gain.exponentialRampToValueAtTime(12, ct + cDur);
+            mG.gain.setValueAtTime(cScale * 0.34, ct);
+            mG.gain.exponentialRampToValueAtTime(0.001, ct + cDur);
+            mMod.connect(mModG); mModG.connect(mCar.frequency);
+            mCar.connect(mG); mG.connect(outNode);
+            mCar.start(ct); mMod.start(ct);
+            mCar.stop(ct + cDur + 0.01); mMod.stop(ct + cDur + 0.01);
+
+            crunchOffset += 0.028 + Math.random() * 0.036;
+          }
+
+          // LAYER 4 — Shattered Glass & Asphalt Debris Scatter (70-550ms): 6-10 randomized micro-clicks/pings (2.8kHz-7.5kHz)
+          if (clamped >= 0.60) {
+            const debrisCount = Math.min(10, Math.max(6, Math.round(5 + clamped * 3.2)));
+            for (let d = 0; d < debrisCount; d++) {
+              const frac = d / Math.max(1, debrisCount - 1);
+              const dtOff = 0.070 + frac * 0.42 + Math.random() * 0.055;
+              const dtTime = t0 + Math.min(0.525, dtOff);
+              const pDur = 0.010 + Math.random() * 0.015;
+              const pVol = vol * (0.20 + Math.random() * 0.10) * (1 - frac * 0.72);
+              const pFreq = 2800 + Math.random() * 4700;
+
+              if (d % 2 === 0) {
+                // Crystalline headlight glass ping
+                const gOsc = audioCtx.createOscillator();
+                const gGain = audioCtx.createGain();
+                gOsc.type = 'sine';
+                gOsc.frequency.setValueAtTime(pFreq, dtTime);
+                gOsc.frequency.exponentialRampToValueAtTime(pFreq * 0.68, dtTime + pDur);
+                gGain.gain.setValueAtTime(pVol, dtTime);
+                gGain.gain.exponentialRampToValueAtTime(0.001, dtTime + pDur);
+                gOsc.connect(gGain); gGain.connect(outNode);
+                gOsc.start(dtTime); gOsc.stop(dtTime + pDur + 0.004);
+              } else {
+                // Crisp asphalt debris micro-click
+                const dSrc = audioCtx.createBufferSource();
+                dSrc.buffer = makeNoiseBuffer(pDur, 0.1, 2.4);
+                const dBp = audioCtx.createBiquadFilter();
+                dBp.type = 'bandpass';
+                dBp.frequency.setValueAtTime(pFreq, dtTime);
+                dBp.Q.setValueAtTime(4.8, dtTime);
+                const dGain = audioCtx.createGain();
+                dGain.gain.setValueAtTime(pVol * 1.15, dtTime);
+                dGain.gain.exponentialRampToValueAtTime(0.001, dtTime + pDur);
+                dSrc.connect(dBp); dBp.connect(dGain); dGain.connect(outNode);
+                dSrc.start(dtTime);
+              }
+            }
           }
         } catch (e) {}
       }
@@ -13293,6 +14045,16 @@
           window.__playerPaintMat.roughness = liv.roughness;
           window.__playerPaintMat.needsUpdate = true;
         }
+        if (window.__glbHeroPaintMat) {
+          window.__glbHeroPaintMat.color.setHex(liv.color);
+          window.__glbHeroPaintMat.map = null;
+          window.__glbHeroPaintMat.metalness = 0.52;
+          window.__glbHeroPaintMat.roughness = 0.20;
+          window.__glbHeroPaintMat.clearcoat = 1.0;
+          window.__glbHeroPaintMat.clearcoatRoughness = 0.05;
+          window.__glbHeroPaintMat.envMapIntensity = 1.35;
+          window.__glbHeroPaintMat.needsUpdate = true;
+        }
         document.querySelectorAll('.livery-item, .car-hud-swatch').forEach((btn) => {
           btn.classList.toggle('active', Number(btn.dataset.livery) === idx);
         });
@@ -13332,6 +14094,7 @@
         const prevIdx = CAR_ROSTER.findIndex((c) => c.id === activeCarId);
         const nextIdx = CAR_ROSTER.findIndex((c) => c.id === spec.id);
         activeCarId = spec.id;
+        if (typeof applyCarEngineProfile === 'function') applyCarEngineProfile(spec.id);
 
         const rigs = window.__playerCarRigs || {};
         for (const [id, rig] of Object.entries(rigs)) {
