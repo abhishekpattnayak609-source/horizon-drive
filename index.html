@@ -486,15 +486,39 @@
       transform: translateX(-50%) translateY(0);
     }
 
+    @media (max-width: 1080px) {
+      #race-hud-pill {
+        top: 146px;
+        gap: 12px;
+        padding: 6px 14px;
+      }
+      body.cinema-letterbox #race-hud-pill {
+        top: calc(var(--cinema-bar-h) + 138px) !important;
+      }
+    }
+
     @media (max-width: 768px) {
-      #hud { padding: 12px; }
+      #hud { padding: 10px 12px; }
       .compass-wrap { display: none; }
-      .minimap-frame, #minimap-canvas { width: 112px; height: 112px; }
+      .minimap-frame, #minimap-canvas { width: 104px; height: 104px; }
       .controls-panel { display: none; }
-      .speedo-panel { padding: 10px 14px; min-width: 180px; }
-      .speedo-gauge-wrap, #speedo-canvas { width: 86px; height: 66px; }
-      .speed-value { font-size: 30px; }
-      .touch-controls { display: flex; }
+      #race-hud-pill {
+        top: 150px;
+        gap: 10px;
+        padding: 6px 12px;
+      }
+      .race-stat-val { font-size: 15px; }
+      .speedo-panel {
+        padding: 8px 12px;
+        min-width: 164px;
+        margin-bottom: 66px;
+      }
+      .speedo-gauge-wrap, #speedo-canvas { width: 76px; height: 58px; }
+      .speed-value { font-size: 26px; }
+      .touch-controls {
+        display: flex;
+        bottom: 12px;
+      }
     }
   
     /* === MIAMI NEON MULTIPLAYER LOBBY, RACE HUD, COUNTDOWN & PODIUM === */
@@ -1316,6 +1340,26 @@
     body.cinema-letterbox #race-hud-pill {
       top: calc(var(--cinema-bar-h) + 14px) !important;
     }
+    @media (max-width: 1080px) {
+      #race-hud-pill {
+        top: 130px;
+        gap: 12px;
+        padding: 6px 14px;
+      }
+      body.cinema-letterbox #race-hud-pill {
+        top: calc(var(--cinema-bar-h) + 124px) !important;
+      }
+    }
+    @media (max-width: 768px) {
+      #race-hud-pill {
+        top: 132px;
+        gap: 10px;
+        padding: 6px 12px;
+      }
+      body.cinema-letterbox #race-hud-pill {
+        top: calc(var(--cinema-bar-h) + 126px) !important;
+      }
+    }
 
     /* Hide-HUD Photo Mode (Key: P) */
     body.photo-mode #hud,
@@ -1987,7 +2031,7 @@
       // 2. SCENE, RENDERER, CASCADED SHADOWS, POST-PROCESSING (BLOOM + MOTION BLUR)
       // =========================================================================
       const container = document.getElementById('canvas-container');
-      const scene = new THREE.Scene();
+      const scene = window.__scene = new THREE.Scene();
 
       const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.25, 4500);
       camera.updateProjectionMatrix();
@@ -4829,21 +4873,11 @@
           const mastGeo = buildFlutedTaperedPole(7.45, 0.095, 0.155, 14);
           const collarGeo = new THREE.CylinderGeometry(0.18, 0.145, 0.36, 12);
 
-          // Twin symmetric sweeping curved gooseneck arms (+Z over highway, -Z over boulevard)
-          const armCurveFront = new THREE.CatmullRomCurve3([
-            new THREE.Vector3(0, 7.25, 0.0),
-            new THREE.Vector3(0, 8.55, 0.65),
-            new THREE.Vector3(0, 9.20, 2.05),
-            new THREE.Vector3(0, 9.02, 3.35)
-          ]);
-          const armCurveBack = new THREE.CatmullRomCurve3([
-            new THREE.Vector3(0, 7.25, 0.0),
-            new THREE.Vector3(0, 8.45, -0.55),
-            new THREE.Vector3(0, 9.00, -1.75),
-            new THREE.Vector3(0, 8.84, -2.75)
-          ]);
-          const armFrontGeo = new THREE.TubeGeometry(armCurveFront, 18, 0.105, 10, false);
-          const armBackGeo = new THREE.TubeGeometry(armCurveBack, 18, 0.095, 10, false);
+          // Twin solid cantilevered architectural luminaire arms (zero thin arched tubes aliasing into dotted arcs)
+          const armFrontGeo = new THREE.BoxGeometry(0.24, 0.26, 3.35);
+          armFrontGeo.translate(0, 8.95, 1.65);
+          const armBackGeo = new THREE.BoxGeometry(0.22, 0.24, 2.75);
+          armBackGeo.translate(0, 8.80, -1.35);
 
           // Sculpted Aerodynamic Cobra-Head Luminaire Housing (Extruded tapered shell!)
           const lumShape = new THREE.Shape();
@@ -4864,11 +4898,11 @@
           const lensGeo = new THREE.BoxGeometry(0.42, 0.06, 0.90);
 
           const lampAlumMat = window.__lampAlumMat = new THREE.MeshStandardMaterial({
-            color: 0x738194,
-            metalness: 0.78,
-            roughness: 0.30,
+            color: 0x94a3b8,
+            metalness: 0.62,
+            roughness: 0.34,
             roughnessMap: alumRoughTex,
-            envMapIntensity: 1.45
+            envMapIntensity: 1.35
           });
           const lampPedestalMat = new THREE.MeshStandardMaterial({
             color: 0xbcb5aa,
@@ -4909,10 +4943,10 @@
           const coneInst = new THREE.InstancedMesh(coneGeo, window.__lampConeMat, nLamps);
           const poolInst = new THREE.InstancedMesh(poolGeo, window.__wetLampPoolMat, nLamps);
 
-          mastInst.castShadow = true;
-          pedestalInst.castShadow = true; pedestalInst.receiveShadow = true;
-          armFrontInst.castShadow = true;
-          armBackInst.castShadow = true;
+          mastInst.castShadow = false;
+          pedestalInst.castShadow = false; pedestalInst.receiveShadow = true;
+          armFrontInst.castShadow = false;
+          armBackInst.castShadow = false;
 
           const allLampInsts = [
             pedestalInst, flangeInst, boltInst, mastInst, collarInst,
@@ -7772,11 +7806,14 @@
               return;
             }
 
-            // Hide legacy roadside poles, metal struts, and lights from world.glb so only upgraded curved coastal streetlamps render (zero stray thin poles/wires in sky)
+            // Hide ALL legacy roadside poles, metal struts, billboard frames, panels, and lights from world.glb (zero floating black frames or thin poles in Chase Camera view)
             if (
               obj.name === 'Roadside_Lights' ||
               obj.name === 'Roadside_Poles' ||
               obj.name === 'Roadside_Metal' ||
+              obj.name === 'Roadside_Frames' ||
+              obj.name === 'Roadside_RedAccent' ||
+              obj.name === 'Roadside_CyanPanels' ||
               /street.?lamp|light.?pole|cable|wire|antenna/i.test(obj.name)
             ) {
               obj.visible = false;
