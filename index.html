@@ -2927,8 +2927,8 @@
       dirLightNear.shadow.camera.right = nearExt;
       dirLightNear.shadow.camera.top = nearExt;
       dirLightNear.shadow.camera.bottom = -nearExt;
-      dirLightNear.shadow.bias = -0.00028;
-      dirLightNear.shadow.normalBias = 0.022;
+      dirLightNear.shadow.bias = -0.0004;
+      dirLightNear.shadow.normalBias = 0.05;
       scene.add(dirLightNear);
       scene.add(dirLightNear.target);
 
@@ -2943,8 +2943,8 @@
       dirLightFar.shadow.camera.right = farExt;
       dirLightFar.shadow.camera.top = farExt;
       dirLightFar.shadow.camera.bottom = -farExt;
-      dirLightFar.shadow.bias = -0.00055;
-      dirLightFar.shadow.normalBias = 0.04;
+      dirLightFar.shadow.bias = -0.0004;
+      dirLightFar.shadow.normalBias = 0.05;
       scene.add(dirLightFar);
       scene.add(dirLightFar.target);
 
@@ -4627,7 +4627,7 @@
           cityLampMats.push(lampLensMat);
           window.__doubleArmLensMat = lampLensMat;
 
-          const coneGeo = new THREE.ConeGeometry(3.25, 8.85, 14, 1, true);
+          const coneGeo = new THREE.ConeGeometry(2.45, 8.65, 14, 1, true);
           const poolGeo = new THREE.PlaneGeometry(7.2, 10.4);
           poolGeo.rotateX(-Math.PI * 0.5);
 
@@ -10200,7 +10200,7 @@
         function nearestRoadSampleInfo(x, z) {
           let bestSq = Infinity;
           let bestIdx = 0;
-          for (let i = 0; i < roadSamples.length; i += 2) {
+          for (let i = 0; i < roadSamples.length; i++) {
             const rs = roadSamples[i];
             const dx = x - rs.x;
             const dz = z - rs.z;
@@ -10299,7 +10299,7 @@
             if (!obj || !obj.isMesh || !obj.visible) return;
             meshCount++;
             obj.castShadow = true;
-            obj.receiveShadow = true;
+            obj.receiveShadow = false; // Eliminates directional shadow-map self-shadowing (diagonal acne striping)
             obj.frustumCulled = true;
 
             const origMats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -10312,6 +10312,10 @@
               const clonedMat = m.clone ? m.clone() : m;
               if (isGlass) {
                 glassCount++;
+                // Prevent Z-fighting / flickering between glass curtain walls and backing facade layers
+                clonedMat.polygonOffset = true;
+                clonedMat.polygonOffsetFactor = 1;
+                clonedMat.polygonOffsetUnits = 1;
                 if ('roughness' in clonedMat) clonedMat.roughness = Math.min(clonedMat.roughness !== undefined ? clonedMat.roughness : 0.10, 0.11);
                 if ('metalness' in clonedMat) clonedMat.metalness = Math.max(clonedMat.metalness || 0.35, 0.68);
                 if ('envMap' in clonedMat) {
@@ -10327,6 +10331,8 @@
                 window.__dracoBldgGlassMats.push(clonedMat);
               } else {
                 matteCount++;
+                // Opaque building walls strictly FrontSide to prevent back-face Z-fighting
+                clonedMat.side = THREE.FrontSide;
                 // Brighter, cleaner architectural facade readability under Sunset/Day (avoid dark/muddy facades)
                 if (clonedMat.color && clonedMat.color.getHSL) {
                   const hsl = { h: 0, s: 0, l: 0 };
@@ -10372,31 +10378,29 @@
         }
         window.__normalizeAndUpgradeBuildingGLB = normalizeAndUpgradeBuildingGLB;
 
-        // Place Marina Bay Sands (bldg_hotel.glb) closer: 25-35m off the coastal side of main straightaway,
-        // facing the track, scaled to ~65m tall so it towers visibly over palms from showroom & while racing
+        // Place Marina Bay Sands (bldg_hotel.glb) in the coastal waterfront skyline (45m-80m off-road, facing track)
         function computeWaterfrontLandmarkPose() {
           const s0 = roadSamples[0] || { x: 0, y: 0, z: 0, tx: -1, tz: 0 };
           const fwdX = -s0.tx;
           const fwdZ = -s0.tz;
-          // Right-hand side of starting straightaway (coastal/waterfront side)
           const rightX = -fwdZ;
           const rightZ = fwdX;
           const curbDist = (typeof ROAD_HALF === 'number') ? ROAD_HALF : 9.0;
 
-          // Target 25-35m behind the coastal curb (~34-44m from road center) and ~90-120m ahead down the straightaway
+          // Target 48m-76m off the coastal edge of the main straightaway, verified across entire circuit loop
           const candidates = [
-            { fwd: 96, curbOffset: 29 },
-            { fwd: 112, curbOffset: 31 },
-            { fwd: 84, curbOffset: 33 },
-            { fwd: 126, curbOffset: 35 }
+            { fwd: 120, offRoad: 54 },
+            { fwd: 145, offRoad: 58 },
+            { fwd: 105, offRoad: 62 },
+            { fwd: 165, offRoad: 68 }
           ];
           for (const c of candidates) {
-            const sideDist = curbDist + c.curbOffset;
+            const sideDist = curbDist + c.offRoad;
             const cx = s0.x + fwdX * c.fwd + rightX * sideDist;
             const cz = s0.z + fwdZ * c.fwd + rightZ * sideDist;
             const clearDist = minDistToRoadCenter(cx, cz);
-            if (clearDist >= curbDist + 24) {
-              // Face directly toward the main straightaway track
+            const offRoadM = clearDist - curbDist;
+            if (offRoadM >= 45 && offRoadM <= 82) {
               const trackPtX = s0.x + fwdX * c.fwd;
               const trackPtZ = s0.z + fwdZ * c.fwd;
               return {
@@ -10404,21 +10408,22 @@
                 y: 0,
                 z: Number(cz.toFixed(2)),
                 yaw: Math.atan2(trackPtX - cx, trackPtZ - cz),
-                curbOffsetM: Number((clearDist - curbDist).toFixed(1)),
+                offRoadM: Number(offRoadM.toFixed(1)),
                 roadClearance: Number(clearDist.toFixed(1))
               };
             }
           }
-          const sideDist = curbDist + 32;
-          const fx = s0.x + fwdX * 105 + rightX * sideDist;
-          const fz = s0.z + fwdZ * 105 + rightZ * sideDist;
+          const sideDist = curbDist + 60;
+          const fx = s0.x + fwdX * 140 + rightX * sideDist;
+          const fz = s0.z + fwdZ * 140 + rightZ * sideDist;
+          const clearDist = minDistToRoadCenter(fx, fz);
           return {
             x: Number(fx.toFixed(2)),
             y: 0,
             z: Number(fz.toFixed(2)),
-            yaw: Math.atan2(s0.x + fwdX * 105 - fx, s0.z + fwdZ * 105 - fz),
-            curbOffsetM: Number((minDistToRoadCenter(fx, fz) - curbDist).toFixed(1)),
-            roadClearance: Number(minDistToRoadCenter(fx, fz).toFixed(1))
+            yaw: Math.atan2(s0.x + fwdX * 140 - fx, s0.z + fwdZ * 140 - fz),
+            offRoadM: Number((clearDist - curbDist).toFixed(1)),
+            roadClearance: Number(clearDist.toFixed(1))
           };
         }
         window.__computeWaterfrontLandmarkPose = computeWaterfrontLandmarkPose;
@@ -10469,14 +10474,15 @@
         }
         window.__hideAllProceduralBuildings = hideAllProceduralBuildings;
 
-        // Swap out procedural roadside buildings as soon as EITHER tower1 OR tower2 loads,
-        // prioritizing exact Ocean Drive slots directly behind the showroom and along both sides of the strip
+        // Place sharp glass towers (bldg_tower2.glb, 26m-52m, clamped 12m-16m footprint) strictly outside
+        // road + sidewalk + maxHalfExtent + 6m safety buffer with >= 4m gap between neighbors,
+        // and push bldg_tower1.glb back into the mid-ground skyline (45m-80m off-road)
         function rebuildDenseDracoStreetscape() {
-          const t1 = window.__dracoBldgCache.tower1 || window.__dracoBldgCache.tower2;
-          const t2 = window.__dracoBldgCache.tower2 || window.__dracoBldgCache.tower1;
-          if (!t1) return 0;
+          const t2 = window.__dracoBldgCache.tower2;
+          const t1 = window.__dracoBldgCache.tower1;
+          if (!t2 && !t1) return 0;
 
-          // Remove any previous streetscape clones (keep landmark hotel if already placed)
+          // Remove previous streetscape clones (preserve landmark hotel)
           for (let i = dracoBldgGroup.children.length - 1; i >= 0; i--) {
             const ch = dracoBldgGroup.children[i];
             if (ch && ch.name !== 'draco_landmark_hotel') {
@@ -10484,16 +10490,18 @@
             }
           }
 
-          // Hide ALL procedural roadside buildings, awnings, signs ("OCEANVIEW GRAND"), and LOD towers
           hideAllProceduralBuildings();
 
-          const curbDist = (typeof ROAD_HALF === 'number') ? ROAD_HALF : 9.0;
+          const roadHalfWidth = (typeof ROAD_HALF === 'number') ? ROAD_HALF : 9.0;
+          const sidewalkWidth = 4.2;
+          const safetyBuffer = 6.0;
+          const minNeighborGap = 4.0;
           const rng = mulberry32(99421);
-          const meta1 = window.__dracoBldgMeta.tower1 || window.__dracoBldgMeta.tower2 || { widthX: 16, depthZ: 16 };
-          const meta2 = window.__dracoBldgMeta.tower2 || window.__dracoBldgMeta.tower1 || { widthX: 16, depthZ: 16 };
+
+          const meta2 = window.__dracoBldgMeta.tower2 || { widthX: 16, depthZ: 16 };
+          const meta1 = window.__dracoBldgMeta.tower1 || { widthX: 18, depthZ: 18 };
 
           const s0 = roadSamples[0] || { x: 0, y: 0, z: 0 };
-          // Sort Ocean Drive slots by proximity to showroom/start so hero showroom backdrop is populated first!
           const decoSpots = ((window.__rebuiltArchData && window.__rebuiltArchData.decoPlacements) || [])
             .slice()
             .sort((a, b) => Math.hypot(a.x - s0.x, a.z - s0.z) - Math.hypot(b.x - s0.x, b.z - s0.z));
@@ -10501,97 +10509,137 @@
             .slice()
             .sort((a, b) => Math.hypot(a.x - s0.x, a.z - s0.z) - Math.hypot(b.x - s0.x, b.z - s0.z));
 
-          const placedCenters = [];
-          let count = 0;
+          const placedBoxes = []; // { x, z, radius, footprintMax, roadClearance }
+          let roadsideCount = 0;
+          let midgroundCount = 0;
 
-          // 1. Dense alternating Ocean Drive beachfront strip right behind the showroom & along both sides (5-9m behind curb)
-          for (let i = 0; i < decoSpots.length && count < 38; i++) {
-            const p = decoSpots[i];
-            const nr = nearestRoadSampleInfo(p.x, p.z);
-            const rs = nr.sample;
-            const outX = p.x - rs.x;
-            const outZ = p.z - rs.z;
-            const outLen = Math.hypot(outX, outZ);
-            if (outLen < 1.0) continue;
-            const ux = outX / outLen;
-            const uz = outZ / outLen;
+          // 1. ROADSIDE SHARP GLASS TOWERS: Use bldg_tower2.glb (26m-52m tall, footprint strictly clamped 12m-16m)
+          if (t2) {
+            const rawMaxXZ2 = Math.max(meta2.widthX || 16, meta2.depthZ || 16, 1.0);
+            for (let i = 0; i < decoSpots.length && roadsideCount < 34; i++) {
+              const p = decoSpots[i];
+              const nr = nearestRoadSampleInfo(p.x, p.z);
+              const rs = nr.sample;
+              const outX = p.x - rs.x;
+              const outZ = p.z - rs.z;
+              const outLen = Math.hypot(outX, outZ);
+              if (outLen < 1.0) continue;
+              const ux = outX / outLen;
+              const uz = outZ / outLen;
 
-            const useFirst = (count % 2 === 0);
-            const tmpl = useFirst ? t1 : t2;
-            const meta = useFirst ? meta1 : meta2;
+              // Strictly clamp horizontal footprint (size.x / size.z) to 12m-16m max
+              const desiredFoot = 12.0 + rng() * 4.0;
+              const xzMul = desiredFoot / rawMaxXZ2;
+              const scaledW = (meta2.widthX || rawMaxXZ2) * xzMul;
+              const scaledD = (meta2.depthZ || rawMaxXZ2) * xzMul;
+              // Circumscribed half-extent guarantees clearance regardless of 90-deg rotation
+              const maxHalfHorizontalExtent = Math.hypot(scaledW * 0.5, scaledD * 0.5);
 
-            // Varied heights 30m-75m (template normalized to 50m) & varied footprints
-            const targetH = 30 + rng() * 45;
-            const yMul = targetH / 50.0;
-            const rawFoot = Math.max(meta.widthX || 16, meta.depthZ || 16, 10);
-            const desiredFoot = 14.0 + rng() * 7.5;
-            const xzMul = Math.max(0.55, Math.min(1.35, desiredFoot / rawFoot));
-            const halfExtent = (rawFoot * xzMul) * 0.5;
+              // Exact required offset: roadHalfWidth + sidewalkWidth + maxHalfHorizontalExtent + 6m safety buffer
+              const minSafeCenterDist = roadHalfWidth + sidewalkWidth + maxHalfHorizontalExtent + safetyBuffer;
+              const extraJitter = rng() * 2.5;
+              const px = rs.x + ux * (minSafeCenterDist + extraJitter);
+              const pz = rs.z + uz * (minSafeCenterDist + extraJitter);
 
-            // Place building front facade strictly 5.0m to 9.0m behind the sidewalk curb
-            const curbGap = 5.0 + rng() * 4.0;
-            const targetCenterDist = curbDist + curbGap + halfExtent;
-            const px = rs.x + ux * targetCenterDist;
-            const pz = rs.z + uz * targetCenterDist;
+              // Verify against the ENTIRE circuit loop so zero buildings overlap the road or turns
+              const actualRoadDist = minDistToRoadCenter(px, pz);
+              if (actualRoadDist < minSafeCenterDist) continue;
 
-            // Verify clearance against ALL road segments so curves never clip the road or OBB boundaries
-            if (minDistToRoadCenter(px, pz) < curbDist + 4.5 + halfExtent * 0.85) continue;
-
-            // Prevent overlapping adjacent clones
-            let overlaps = false;
-            for (const prev of placedCenters) {
-              if (Math.hypot(px - prev.x, pz - prev.z) < (halfExtent + prev.r) * 0.90) {
-                overlaps = true;
-                break;
+              // Enforce minimum 4m gap between adjacent building bounding boxes
+              let overlaps = false;
+              for (const prev of placedBoxes) {
+                if (Math.hypot(px - prev.x, pz - prev.z) < prev.radius + maxHalfHorizontalExtent + minNeighborGap) {
+                  overlaps = true;
+                  break;
+                }
               }
-            }
-            if (overlaps) continue;
+              if (overlaps) continue;
 
-            const inst = tmpl.clone(true);
-            inst.name = 'draco_roadside_' + (useFirst ? 'tower1_' : 'tower2_') + count;
-            inst.scale.set(xzMul, yMul, xzMul);
-            inst.position.set(px, 0, pz);
-            // Distinct 90-degree architectural rotations aligned to the street grid
-            const rotStep = Math.floor(rng() * 4) * (Math.PI * 0.5);
-            inst.rotation.y = (p.yaw || Math.atan2(-ux, -uz)) + rotStep;
-            dracoBldgGroup.add(inst);
-            placedCenters.push({ x: px, z: pz, r: halfExtent });
-            count++;
+              // Height 26m-52m (template normalized to 50m)
+              const targetH = 26 + rng() * 26;
+              const yMul = targetH / 50.0;
+
+              const inst = t2.clone(true);
+              inst.name = 'draco_roadside_tower2_' + roadsideCount;
+              inst.scale.set(xzMul, yMul, xzMul);
+              inst.position.set(px, 0, pz);
+              inst.rotation.y = (p.yaw || Math.atan2(-ux, -uz)) + Math.floor(rng() * 4) * (Math.PI * 0.5);
+              dracoBldgGroup.add(inst);
+              placedBoxes.push({
+                x: px,
+                z: pz,
+                radius: maxHalfHorizontalExtent,
+                footprintMax: Number(Math.max(scaledW, scaledD).toFixed(2)),
+                roadClearance: Number(actualRoadDist.toFixed(2)),
+                minSafeCenterDist: Number(minSafeCenterDist.toFixed(2))
+              });
+              roadsideCount++;
+            }
           }
 
-          // 2. Second-row downtown skyline towers (48m-78m) behind the beachfront strip for deep parallax
-          let bgCount = 0;
-          for (let i = 0; i < towerSpots.length && bgCount < 14; i++) {
-            const tp = towerSpots[i];
-            if (minDistToRoadCenter(tp.x, tp.z) < curbDist + 24) continue;
-            let overlaps = false;
-            for (const prev of placedCenters) {
-              if (Math.hypot(tp.x - prev.x, tp.z - prev.z) < 26) { overlaps = true; break; }
+          // 2. MID-GROUND SKYLINE: Push bldg_tower1.glb back 45m-80m off-road (45m-78m tall)
+          if (t1) {
+            const rawMaxXZ1 = Math.max(meta1.widthX || 18, meta1.depthZ || 18, 1.0);
+            for (let i = 0; i < towerSpots.length && midgroundCount < 16; i++) {
+              const tp = towerSpots[i];
+              const nr = nearestRoadSampleInfo(tp.x, tp.z);
+              const rs = nr.sample;
+              const outX = tp.x - rs.x;
+              const outZ = tp.z - rs.z;
+              const outLen = Math.hypot(outX, outZ);
+              if (outLen < 1.0) continue;
+              const ux = outX / outLen;
+              const uz = outZ / outLen;
+
+              // Push outward to 45m-80m off-road
+              const targetOffRoad = 45 + rng() * 35;
+              const px = rs.x + ux * (roadHalfWidth + targetOffRoad);
+              const pz = rs.z + uz * (roadHalfWidth + targetOffRoad);
+
+              const actualRoadDist = minDistToRoadCenter(px, pz);
+              if (actualRoadDist < roadHalfWidth + 45 || actualRoadDist > roadHalfWidth + 85) continue;
+
+              const desiredFoot = 18.0 + rng() * 8.0;
+              const xzMul = desiredFoot / rawMaxXZ1;
+              const scaledW = (meta1.widthX || rawMaxXZ1) * xzMul;
+              const scaledD = (meta1.depthZ || rawMaxXZ1) * xzMul;
+              const radius1 = Math.hypot(scaledW * 0.5, scaledD * 0.5);
+
+              let overlaps = false;
+              for (const prev of placedBoxes) {
+                if (Math.hypot(px - prev.x, pz - prev.z) < prev.radius + radius1 + minNeighborGap) {
+                  overlaps = true;
+                  break;
+                }
+              }
+              if (overlaps) continue;
+
+              const targetH = 45 + rng() * 33;
+              const yMul = targetH / 50.0;
+
+              const inst = t1.clone(true);
+              inst.name = 'draco_midground_tower1_' + midgroundCount;
+              inst.scale.set(xzMul, yMul, xzMul);
+              inst.position.set(px, 0, pz);
+              inst.rotation.y = (tp.yaw || 0) + Math.floor(rng() * 4) * (Math.PI * 0.5);
+              dracoBldgGroup.add(inst);
+              placedBoxes.push({
+                x: px,
+                z: pz,
+                radius: radius1,
+                footprintMax: Number(Math.max(scaledW, scaledD).toFixed(2)),
+                roadClearance: Number(actualRoadDist.toFixed(2)),
+                minSafeCenterDist: Number((roadHalfWidth + 45).toFixed(2))
+              });
+              midgroundCount++;
             }
-            if (overlaps) continue;
-
-            const useFirst = (bgCount % 2 === 1);
-            const tmpl = useFirst ? t1 : t2;
-            const meta = useFirst ? meta1 : meta2;
-            const targetH = 48 + rng() * 30;
-            const yMul = targetH / 50.0;
-            const rawFoot = Math.max(meta.widthX || 18, meta.depthZ || 18, 12);
-            const xzMul = Math.max(0.75, Math.min(1.45, (18 + rng() * 8) / rawFoot));
-
-            const inst = tmpl.clone(true);
-            inst.name = 'draco_skyline_' + (useFirst ? 'tower1_' : 'tower2_') + bgCount;
-            inst.scale.set(xzMul, yMul, xzMul);
-            inst.position.set(tp.x, 0, tp.z);
-            inst.rotation.y = (tp.yaw || 0) + Math.floor(rng() * 4) * (Math.PI * 0.5);
-            dracoBldgGroup.add(inst);
-            placedCenters.push({ x: tp.x, z: tp.z, r: 12 });
-            bgCount++;
           }
 
+          window.__dracoPlacedBoxes = placedBoxes;
           window.__dracoStreetscapeActive = true;
-          if (window.__dracoBldgCache.tower1) window.__dracoBldgStatus.tower1 = 'loaded_glb_streetscape';
-          if (window.__dracoBldgCache.tower2) window.__dracoBldgStatus.tower2 = 'loaded_glb_streetscape';
-          return count + bgCount;
+          if (t2) window.__dracoBldgStatus.tower2 = 'loaded_glb_roadside_' + roadsideCount;
+          if (t1) window.__dracoBldgStatus.tower1 = 'loaded_glb_midground_' + midgroundCount;
+          return roadsideCount + midgroundCount;
         }
         window.__rebuildDenseDracoStreetscape = rebuildDenseDracoStreetscape;
 
