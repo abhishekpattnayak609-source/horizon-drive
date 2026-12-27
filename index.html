@@ -1989,7 +1989,8 @@
       const container = document.getElementById('canvas-container');
       const scene = new THREE.Scene();
 
-      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.25, 7500);
+      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.25, 4500);
+      camera.updateProjectionMatrix();
       scene.fog = new THREE.FogExp2(0xe6846e, 0.00026);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -2574,14 +2575,48 @@
             )
           );
           window.__hdrRenderTargetType = canHalfFloatHDR ? 'HalfFloatType' : 'UnsignedByteType';
-          const mainRT = new THREE.WebGLRenderTarget(rtW, rtH, {
-            minFilter: THREE.LinearFilter,
-            magFilter: THREE.LinearFilter,
-            format: THREE.RGBAFormat,
-            type: canHalfFloatHDR ? THREE.HalfFloatType : THREE.UnsignedByteType,
-            depthBuffer: true,
-            depthTexture: depthTex
-          });
+          const canWebGL2MSAA = Boolean(
+            renderer.capabilities && renderer.capabilities.isWebGL2 &&
+            typeof THREE.WebGLMultisampleRenderTarget === 'function'
+          );
+          let mainRT;
+          let msaaActive = false;
+          let msaaSamples = 0;
+          if (canWebGL2MSAA) {
+            try {
+              const msaaRT = new THREE.WebGLMultisampleRenderTarget(rtW, rtH, {
+                minFilter: THREE.LinearFilter,
+                magFilter: THREE.LinearFilter,
+                format: THREE.RGBAFormat,
+                type: canHalfFloatHDR ? THREE.HalfFloatType : THREE.UnsignedByteType,
+                depthBuffer: true
+              });
+              msaaRT.samples = 4;
+              mainRT = msaaRT;
+              msaaActive = true;
+              msaaSamples = 4;
+            } catch (msaaErr) {
+              mainRT = null;
+            }
+          }
+          if (!mainRT) {
+            mainRT = new THREE.WebGLRenderTarget(rtW, rtH, {
+              minFilter: THREE.LinearFilter,
+              magFilter: THREE.LinearFilter,
+              format: THREE.RGBAFormat,
+              type: canHalfFloatHDR ? THREE.HalfFloatType : THREE.UnsignedByteType,
+              depthBuffer: true,
+              depthTexture: depthTex
+            });
+          }
+          window.__aaAudit = {
+            msaaActive,
+            msaaSamples,
+            fxaaActive: true,
+            dpr,
+            hdrRT: window.__hdrRenderTargetType,
+            cameraFar: camera.far
+          };
           composer = new THREE.EffectComposer(renderer, mainRT);
           if (typeof composer.setPixelRatio === 'function') composer.setPixelRatio(dpr);
           composer.addPass(new THREE.RenderPass(scene, camera));
@@ -2693,8 +2728,14 @@
               r.render(aoCompScene, aoQuadCam);
             }
           };
-          composer.addPass(ssaoPass);
-          window.__ssaoPass = ssaoPass;
+          // WebGL2 MSAA renderbuffers cannot bind a DepthTexture directly; when 4x MSAA is active, rely on baked PBR AO + instanced contact shadows + 2048px shadows
+          if (!msaaActive) {
+            composer.addPass(ssaoPass);
+            window.__ssaoPass = ssaoPass;
+          } else {
+            ssaoPass = null;
+            window.__ssaoPass = null;
+          }
 
           // Half-Resolution (0.5x) Selective UnrealBloomPass for Snappy 90-120+ FPS
           bloomPass = new THREE.UnrealBloomPass(
@@ -2775,6 +2816,11 @@
                   col = mix(col, crossAvg, subpixSmooth * subpixSmooth * 0.22);
                 }
 
+                // Ultra HDR Contrast-Adaptive Micro-Sharpening (crisp car paint, palm fronds & skyline detail with zero haloing)
+                vec3 blurCross = 0.25 * (rgbN + rgbS + rgbW + rgbE);
+                vec3 sharpDelta = clamp(col - blurCross, vec3(-0.08), vec3(0.08));
+                col = clamp(col + sharpDelta * 0.22, 0.0, 1.0);
+
                 // Subtle horizontal anamorphic lens flare streaks strictly on HDR highlights (sun, headlights, taillights, Nitro)
                 if (uAnamorphicStrength > 0.01) {
                   float hx = uResolution.x;
@@ -2836,7 +2882,7 @@
       // 5. SKYBOX, PMREM ENVIRONMENT, CASCADED SHADOWS & VOLUMETRIC GOD RAYS
       // =========================================================================
       const sunDir = new THREE.Vector3(0.55, 0.52, -0.65).normalize();
-      const skyGeo = new THREE.SphereGeometry(6200, 32, 20);
+      const skyGeo = new THREE.SphereGeometry(3900, 32, 20);
       const skyMat = new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
@@ -5409,7 +5455,7 @@
         {
           name: 'DAY',
           top: 0x073688, mid: 0x227ed8, horizon: 0xcbe8ff,
-          fogColor: 0xa6d6f8, fogDensity: 0.00028,
+          fogColor: 0xa6d6f8, fogDensity: 0.000155,
           sunDir: new THREE.Vector3(0.62, 0.58, -0.52).normalize(),
           sunCol: 0xfff0c4, sunNear: 1.96, sunFar: 0.66,
           hemiSky: 0x99d2ff, hemiGround: 0x594e3f, hemiIntensity: 0.70,
@@ -5423,7 +5469,7 @@
         {
           name: 'SUNSET',
           top: 0x26124a, mid: 0xd6486e, horizon: 0xffa64d,
-          fogColor: 0xf29f74, fogDensity: 0.00042,
+          fogColor: 0xf29f74, fogDensity: 0.00023,
           sunDir: new THREE.Vector3(-0.74, 0.15, -0.65).normalize(),
           sunCol: 0xff9d47, sunNear: 1.28, sunFar: 0.52,
           hemiSky: 0xffa6be, hemiGround: 0x4f2e45, hemiIntensity: 0.78,
@@ -5437,7 +5483,7 @@
         {
           name: 'WET NIGHT',
           top: 0x02050d, mid: 0x0a132c, horizon: 0x1c1438,
-          fogColor: 0x0d1230, fogDensity: 0.00062,
+          fogColor: 0x0d1230, fogDensity: 0.00034,
           sunDir: new THREE.Vector3(-0.45, 0.52, -0.72).normalize(),
           sunCol: 0x7daeff, sunNear: 0.26, sunFar: 0.14,
           hemiSky: 0x3b589e, hemiGround: 0x1e2542, hemiIntensity: 0.54,
@@ -13266,27 +13312,31 @@
 
         fwdSpeed = Math.max(-maxReverseSpeed, Math.min(maxForwardSpeed, fwdSpeed));
 
-        // Progressive, speed-sensitive supercar steering with smooth ramp-in and natural self-centering return
+        // Faster, snappier speed-sensitive steering (~2.2x faster ramp-in, ~1.8x faster self-centering, +35% low-to-mid yaw authority)
         const speedMag = Math.abs(fwdSpeed);
         const steerInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-        const speedSteerCurve = 1.0 / (1.0 + speedMag * 0.016);
-        const targetSteer = steerInput * 0.48 * speedSteerCurve;
-        const steerRate = Math.abs(steerInput) > 0.01 ? 6.8 : 9.4; // Smooth weighty ramp-in, crisp natural self-centering
+        const speedSteerCurve = 1.0 / (1.0 + speedMag * 0.0155);
+        const targetSteer = steerInput * 0.50 * speedSteerCurve;
+        const steerRate = Math.abs(steerInput) > 0.01 ? 15.0 : 17.0; // Instant agile turn-in & crisp self-centering
         carState.steerAngle += (targetSteer - carState.steerAngle) * (1 - Math.exp(-steerRate * dt));
 
         if (speedMag > 0.25) {
           const dirSign = fwdSpeed >= 0 ? 1 : -1;
-          const turnAuthority = Math.min(1, speedMag / 8.5);
-          const highSpeedPlanted = 1 / (1 + speedMag * 0.010);
-          const driftBoost = keys.handbrake ? 1.36 : 1.0;
-          carState.yaw += carState.steerAngle * 2.48 * turnAuthority * highSpeedPlanted * driftBoost * dirSign * dt;
+          const turnAuthority = Math.min(1, speedMag / 5.2);
+          // +35% yaw authority at 0-150 km/h (0-42 m/s), smoothly tamed above 180-200+ km/h for rock-solid high-speed control
+          const highSpeedExcess = Math.max(0, speedMag - 42.0);
+          const highSpeedPlanted = 1 / (1 + speedMag * 0.0125 + highSpeedExcess * 0.014);
+          const driftBoost = keys.handbrake ? 1.56 : 1.0;
+          carState.yaw += carState.steerAngle * 3.35 * turnAuthority * highSpeedPlanted * driftBoost * dirSign * dt;
 
-          if (keys.handbrake && Math.abs(steerInput) > 0 && speedMag > 8) {
-            latSpeed += -steerInput * 12.2 * dt;
+          if (keys.handbrake && Math.abs(steerInput) > 0 && speedMag > 7) {
+            latSpeed += -steerInput * 16.5 * dt;
           }
         }
 
-        const lateralGrip = keys.handbrake ? 1.7 : (9.2 * curCarSpec.gripMul);
+        // Responsive handbrake drift with quick counter-steer recovery
+        const isCounterSteer = keys.handbrake && Math.abs(steerInput) > 0 && (steerInput * latSpeed > 0);
+        const lateralGrip = keys.handbrake ? (isCounterSteer ? 3.8 : 1.45) : (10.4 * curCarSpec.gripMul);
         latSpeed *= Math.max(0, 1 - lateralGrip * dt);
 
         const newFwdX = Math.sin(carState.yaw), newFwdZ = Math.cos(carState.yaw);
@@ -13370,7 +13420,7 @@
         let dVisYaw = carState.yaw - carState.visualYaw;
         while (dVisYaw > Math.PI) dVisYaw -= Math.PI * 2;
         while (dVisYaw < -Math.PI) dVisYaw += Math.PI * 2;
-        carState.visualYaw += dVisYaw * (1 - Math.exp(-16 * dt));
+        carState.visualYaw += dVisYaw * (1 - Math.exp(-22 * dt));
 
         // Realistic chassis weight transfer: gentle nose lift on hard accel/Nitro, subtle nose dip on braking, smooth cornering roll
         const rawAccel = (fwdSpeed - (carState.prevSpeed || 0)) / Math.max(dt, 0.004);
