@@ -5543,6 +5543,9 @@
             fu.uGradeWarmth.value = -0.06; fu.uContrast.value = 1.15; fu.uHighlightRolloff.value = 0.28; fu.uSaturation.value = 1.14;
           }
         }
+        if (typeof window.__updateDracoBuildingLighting === 'function') {
+          window.__updateDracoBuildingLighting(timeIndex);
+        }
         if (window.__palmSssUniforms && timeIndex === 1) {
           window.__palmSssUniforms.uSssIntensity.value = 1.06;
         }
@@ -10163,6 +10166,314 @@
           clubs: placements.club.length,
           towers: nT0 + nT1
         };
+
+        // =========================================================================
+        // 3D ARCHITECTURAL BACKDROP UPGRADE: DRACO-COMPRESSED .GLB BUILDINGS
+        // =========================================================================
+        const BLDG_GLB_PATHS = {
+          tower1: './assets/models/bldg_tower1.glb',
+          tower2: './assets/models/bldg_tower2.glb',
+          hotel: './assets/models/bldg_hotel.glb'
+        };
+        window.__BLDG_GLB_PATHS = BLDG_GLB_PATHS;
+        window.__dracoBldgCache = {};
+        window.__dracoBldgStatus = {
+          tower1: 'fallback',
+          tower2: 'fallback',
+          hotel: 'fallback'
+        };
+        window.__dracoBldgGlassMats = [];
+        window.__dracoBldgMatteMats = [];
+
+        const dracoBldgGroup = new THREE.Group();
+        dracoBldgGroup.name = 'draco_glb_skyline_backdrop';
+        scene.add(dracoBldgGroup);
+        window.__dracoBldgGroup = dracoBldgGroup;
+
+        function minDistToRoadCenter(x, z) {
+          let bestSq = Infinity;
+          for (let i = 0; i < roadSamples.length; i += 2) {
+            const rs = roadSamples[i];
+            const dx = x - rs.x;
+            const dz = z - rs.z;
+            const dSq = dx * dx + dz * dz;
+            if (dSq < bestSq) bestSq = dSq;
+          }
+          return Math.sqrt(bestSq);
+        }
+
+        function isGlassBuildingMaterial(mesh, mat) {
+          const nameStr = ((mesh.name || '') + ' ' + ((mat && mat.name) || '')).toLowerCase();
+          if (/(glass|window|glazing|curtain|vitre|mirror|pane|reflect|sky_glass)/.test(nameStr)) {
+            return true;
+          }
+          if (mat && (mat.transparent === true || (typeof mat.opacity === 'number' && mat.opacity < 0.92))) {
+            return true;
+          }
+          if (mat && typeof mat.metalness === 'number' && typeof mat.roughness === 'number' &&
+              mat.metalness > 0.58 && mat.roughness < 0.35) {
+            return true;
+          }
+          return false;
+        }
+
+        function updateDracoBuildingLighting(tIdx) {
+          const isNight = (tIdx === 2);
+          const isSunset = (tIdx === 0);
+          const glassEnv = isNight ? 2.05 : (isSunset ? 1.75 : 1.45);
+          const glassEmissive = isNight ? 0.42 : (isSunset ? 0.07 : 0.0);
+          const matteEnv = isNight ? 0.18 : (isSunset ? 0.26 : 0.30);
+
+          for (const gm of window.__dracoBldgGlassMats) {
+            if (!gm) continue;
+            if ('envMapIntensity' in gm) gm.envMapIntensity = glassEnv;
+            if ('emissiveIntensity' in gm) gm.emissiveIntensity = glassEmissive;
+          }
+          for (const mm of window.__dracoBldgMatteMats) {
+            if (!mm) continue;
+            if ('envMapIntensity' in mm) mm.envMapIntensity = matteEnv;
+            if ('roughness' in mm) mm.roughness = Math.max(mm.roughness || 0.82, isNight ? 0.86 : 0.80);
+            if ('emissiveIntensity' in mm) mm.emissiveIntensity = 0.0;
+          }
+        }
+        window.__updateDracoBuildingLighting = updateDracoBuildingLighting;
+
+        function normalizeAndUpgradeBuildingGLB(sourceScene, bldgKey, targetHeight) {
+          const desiredH = targetHeight || (bldgKey === 'hotel' ? 72 : 58);
+          const cloned = sourceScene.clone(true);
+          cloned.position.set(0, 0, 0);
+          cloned.rotation.set(0, 0, 0);
+          cloned.scale.set(1, 1, 1);
+          cloned.updateMatrixWorld(true);
+
+          // Robust outlier-resistant bounds (reuses computeRobustCarBounds when available)
+          const rawBox = (typeof window.__computeRobustCarBounds === 'function')
+            ? window.__computeRobustCarBounds(cloned, true).box
+            : new THREE.Box3().setFromObject(cloned);
+          const rawSize = new THREE.Vector3();
+          rawBox.getSize(rawSize);
+          const rawH = Math.max(rawSize.y, 0.001);
+          const scaleFactor = desiredH / rawH;
+          cloned.scale.setScalar(scaleFactor);
+          cloned.updateMatrixWorld(true);
+
+          const scaledBox = (typeof window.__computeRobustCarBounds === 'function')
+            ? window.__computeRobustCarBounds(cloned, false).box
+            : new THREE.Box3().setFromObject(cloned);
+          const scaledCenter = new THREE.Vector3();
+          scaledBox.getCenter(scaledCenter);
+          // Center horizontally at (0, 0) and ground base flush at y = 0
+          cloned.position.x -= scaledCenter.x;
+          cloned.position.z -= scaledCenter.z;
+          cloned.position.y -= scaledBox.min.y;
+          cloned.updateMatrixWorld(true);
+
+          const verifyBox = (typeof window.__computeRobustCarBounds === 'function')
+            ? window.__computeRobustCarBounds(cloned, false).box
+            : new THREE.Box3().setFromObject(cloned);
+          const verifySize = new THREE.Vector3();
+          verifyBox.getSize(verifySize);
+
+          // Upgrade materials once per cached building template (shared across clones for lean draw calls)
+          const sharedMatCache = new Map();
+          let glassCount = 0;
+          let matteCount = 0;
+          let meshCount = 0;
+
+          cloned.traverse((obj) => {
+            if (!obj || !obj.isMesh || !obj.visible) return;
+            meshCount++;
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+            obj.frustumCulled = true;
+
+            const origMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            const upgradedMats = origMats.map((m, mIdx) => {
+              if (!m) return m;
+              const cacheKey = (m.uuid || ('m_' + mIdx)) + '_' + (isGlassBuildingMaterial(obj, m) ? 'g' : 'f');
+              if (sharedMatCache.has(cacheKey)) return sharedMatCache.get(cacheKey);
+
+              const clonedMat = m.clone ? m.clone() : m;
+              if (isGlassBuildingMaterial(obj, m)) {
+                glassCount++;
+                if ('roughness' in clonedMat) clonedMat.roughness = Math.min(clonedMat.roughness !== undefined ? clonedMat.roughness : 0.12, 0.14);
+                if ('metalness' in clonedMat) clonedMat.metalness = Math.max(clonedMat.metalness || 0.25, 0.65);
+                if ('envMap' in clonedMat) {
+                  clonedMat.envMap = cubeRenderTarget.texture;
+                  clonedMat.envMapIntensity = 1.75;
+                }
+                if ('emissive' in clonedMat) {
+                  const warmTint = ((glassCount % 3) === 0) ? 0xa8d4ff : 0xffe4b8;
+                  clonedMat.emissive = new THREE.Color(warmTint);
+                  clonedMat.emissiveIntensity = (timeIndex === 2) ? 0.42 : (timeIndex === 0 ? 0.07 : 0.0);
+                }
+                window.__dracoBldgGlassMats.push(clonedMat);
+              } else {
+                matteCount++;
+                // Keep concrete/stone facades strictly matte so Wet Night + Rain never blows out into glare
+                if ('roughness' in clonedMat) clonedMat.roughness = Math.max(clonedMat.roughness !== undefined ? clonedMat.roughness : 0.85, 0.82);
+                if ('metalness' in clonedMat) clonedMat.metalness = Math.min(clonedMat.metalness || 0.0, 0.12);
+                if ('envMap' in clonedMat) {
+                  clonedMat.envMap = cubeRenderTarget.texture;
+                  clonedMat.envMapIntensity = 0.26;
+                }
+                if ('emissiveIntensity' in clonedMat) clonedMat.emissiveIntensity = 0.0;
+                window.__dracoBldgMatteMats.push(clonedMat);
+              }
+              sharedMatCache.set(cacheKey, clonedMat);
+              return clonedMat;
+            });
+            obj.material = Array.isArray(obj.material) ? upgradedMats : upgradedMats[0];
+          });
+
+          const wrapper = new THREE.Group();
+          wrapper.name = 'draco_bldg_template_' + bldgKey;
+          wrapper.add(cloned);
+
+          updateDracoBuildingLighting(typeof timeIndex !== 'undefined' ? timeIndex : 0);
+
+          return {
+            template: wrapper,
+            metrics: {
+              heightY: Number(verifySize.y.toFixed(2)),
+              widthX: Number(verifySize.x.toFixed(2)),
+              depthZ: Number(verifySize.z.toFixed(2)),
+              minY: Number(verifyBox.min.y.toFixed(4)),
+              meshCount,
+              glassCount,
+              matteCount
+            }
+          };
+        }
+        window.__normalizeAndUpgradeBuildingGLB = normalizeAndUpgradeBuildingGLB;
+
+        function computeWaterfrontLandmarkPose() {
+          const s0 = roadSamples[0] || { x: 0, y: 0, z: 0, tx: -1, tz: 0 };
+          // Forward along the main showroom straightaway is (-tx, -tz)
+          const fwdX = -s0.tx;
+          const fwdZ = -s0.tz;
+          // Right-hand side of starting straightaway (coastal/waterfront side)
+          const rightX = -fwdZ;
+          const rightZ = fwdX;
+
+          // Candidate waterfront plaza spots visible from showroom & straightaway, strictly >= 58m off road
+          const candidates = [
+            { fwd: 155, side: 82 },
+            { fwd: 165, side: -86 },
+            { fwd: 195, side: 95 },
+            { fwd: 140, side: 105 }
+          ];
+          for (const c of candidates) {
+            const cx = s0.x + fwdX * c.fwd + rightX * c.side;
+            const cz = s0.z + fwdZ * c.fwd + rightZ * c.side;
+            const clearDist = minDistToRoadCenter(cx, cz);
+            if (clearDist >= 58) {
+              return {
+                x: cx,
+                y: 0,
+                z: cz,
+                yaw: Math.atan2(s0.x - cx, s0.z - cz),
+                roadClearance: Number(clearDist.toFixed(1))
+              };
+            }
+          }
+          // Guaranteed safe fallback well outside track
+          const fx = s0.x + fwdX * 180 + rightX * 125;
+          const fz = s0.z + fwdZ * 180 + rightZ * 125;
+          return {
+            x: fx,
+            y: 0,
+            z: fz,
+            yaw: Math.atan2(s0.x - fx, s0.z - fz),
+            roadClearance: Number(minDistToRoadCenter(fx, fz).toFixed(1))
+          };
+        }
+        window.__computeWaterfrontLandmarkPose = computeWaterfrontLandmarkPose;
+
+        function placeDracoBuildingClones(bldgKey, normalizedTemplate) {
+          const rng = mulberry32(bldgKey === 'tower1' ? 88101 : (bldgKey === 'tower2' ? 88202 : 88303));
+          let placed = 0;
+
+          if (bldgKey === 'hotel') {
+            const pose = computeWaterfrontLandmarkPose();
+            const inst = normalizedTemplate.clone(true);
+            inst.name = 'draco_landmark_hotel';
+            inst.position.set(pose.x, 0, pose.z);
+            inst.rotation.y = pose.yaw;
+            dracoBldgGroup.add(inst);
+            placed = 1;
+          } else {
+            // Place hero clones of tower1/tower2 along verified skyline footprints (35m-85m height, strictly outside road/sidewalk)
+            const allTowers = (window.__rebuiltArchData && window.__rebuiltArchData.towerPlacements) || [];
+            const wantParity = (bldgKey === 'tower1') ? 0 : 1;
+            const chosenSpots = [];
+            for (let i = 0; i < allTowers.length && chosenSpots.length < 7; i++) {
+              if (i % 2 !== wantParity) continue;
+              const tp = allTowers[i];
+              if (minDistToRoadCenter(tp.x, tp.z) < 28) continue;
+              let tooClose = false;
+              for (const cs of chosenSpots) {
+                if (Math.hypot(tp.x - cs.x, tp.z - cs.z) < 38) { tooClose = true; break; }
+              }
+              if (tooClose) continue;
+              chosenSpots.push(tp);
+            }
+
+            for (const sp of chosenSpots) {
+              const inst = normalizedTemplate.clone(true);
+              // Height scale jitter across realistic 35m-85m range (template normalized to 58m)
+              const targetH = 38 + rng() * 46;
+              const yMul = targetH / 58.0;
+              const xzMul = 0.88 + rng() * 0.24;
+              inst.scale.set(xzMul, yMul, xzMul);
+              inst.position.set(sp.x, 0, sp.z);
+              inst.rotation.y = (sp.yaw || 0) + (rng() - 0.5) * 0.22;
+              dracoBldgGroup.add(inst);
+              placed++;
+            }
+          }
+          return placed;
+        }
+
+        function loadHostedBuildingGLB(bldgKey) {
+          const url = BLDG_GLB_PATHS[bldgKey];
+          const loader = window.__dracoGltfLoader;
+          if (!url || !loader) return Promise.resolve(null);
+          if (window.__dracoBldgCache[bldgKey]) return Promise.resolve(window.__dracoBldgCache[bldgKey]);
+          // Guard against file://, blob:, about:srcdoc (Canvas preview) so zero 404/CORS console errors occur
+          if (typeof location === 'undefined' || !/^https?:$/i.test(location.protocol)) {
+            return Promise.resolve(null);
+          }
+          return fetch(url, { method: 'HEAD' })
+            .then((res) => {
+              const ct = (res.headers && res.headers.get('content-type')) || '';
+              if (!res.ok || ct.includes('text/html')) return null;
+              return new Promise((resolve) => {
+                loader.load(
+                  url,
+                  (gltf) => {
+                    if (!gltf || !gltf.scene) { resolve(null); return; }
+                    const norm = normalizeAndUpgradeBuildingGLB(gltf.scene, bldgKey, bldgKey === 'hotel' ? 72 : 58);
+                    window.__dracoBldgCache[bldgKey] = norm.template;
+                    const count = placeDracoBuildingClones(bldgKey, norm.template);
+                    window.__dracoBldgStatus[bldgKey] = 'loaded_glb_' + count;
+                    resolve(norm.template);
+                  },
+                  undefined,
+                  () => resolve(null)
+                );
+              });
+            })
+            .catch(() => null);
+        }
+        window.__loadHostedBuildingGLB = loadHostedBuildingGLB;
+
+        // Non-blocking background preload of the 3 hosted Draco-compressed .glb buildings
+        // Existing procedural trim-sheet Art Deco hotels & skyline towers stay visible immediately as zero-error fallback
+        for (const bk of ['tower1', 'tower2', 'hotel']) {
+          loadHostedBuildingGLB(bk);
+        }
+
         onAssetReady();
       })();
 
@@ -13995,6 +14306,10 @@
               carGlbYawConfig: window.CAR_GLB_YAW || null,
               carGlbStatus: window.__dracoCarStatus || null,
               dracoNormalizeReady: typeof window.__normalizeAndUpgradeCarGLB === 'function',
+              dracoBldgPaths: window.__BLDG_GLB_PATHS || null,
+              dracoBldgStatus: window.__dracoBldgStatus || null,
+              dracoBldgNormalizeReady: typeof window.__normalizeAndUpgradeBuildingGLB === 'function',
+              waterfrontLandmarkPose: typeof window.__computeWaterfrontLandmarkPose === 'function' ? window.__computeWaterfrontLandmarkPose() : null,
               bridgeDisposedLegacy: window.__bridgeDisposedCount || 0,
               bridgeDeckSegments: window.__rebuiltBridgeData ? window.__rebuiltBridgeData.deckSegments : 0,
               bridgePierBents: window.__rebuiltBridgeData ? window.__rebuiltBridgeData.pierBents : 0,
