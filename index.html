@@ -2475,8 +2475,8 @@
             aData[p4 + 2] = baseLuma + 7;
             aData[p4 + 3] = 255;
 
-            // 1) DRY MATTE Roughness (0.82 - 0.88 => 209..225): uniform fine-grain matte tarmac, zero mirror puddles when Rain is OFF
-            const dryRough = Math.max(209, Math.min(225, Math.floor(213 + gFine * 11)));
+            // 1) DRY MATTE Roughness (0.86 - 0.94 => 219..240): uniform fine-grain matte tarmac, zero mirror puddles when Rain is OFF
+            const dryRough = Math.max(219, Math.min(240, Math.floor(222 + gFine * 16)));
             drData[p4] = dryRough;
             drData[p4 + 1] = dryRough;
             drData[p4 + 2] = dryRough;
@@ -2502,8 +2502,8 @@
           }
         }
 
-        // Compute crisp Tangent-Space Normal Map from 2048x2048 heightfield (attenuated smoothly inside mirror puddles!)
-        const strength = 2.6;
+        // Compute subtle fine-grain Tangent-Space Normal Map from 2048x2048 heightfield (attenuated smoothly inside mirror puddles!)
+        const strength = 0.85;
         for (let y = 0; y < sz; y++) {
           const ym = (y - 1 + sz) & (sz - 1);
           const yp = (y + 1) & (sz - 1);
@@ -3556,8 +3556,8 @@
       dirLightNear.shadow.camera.right = nearExt;
       dirLightNear.shadow.camera.top = nearExt;
       dirLightNear.shadow.camera.bottom = -nearExt;
-      dirLightNear.shadow.bias = -0.00022;
-      dirLightNear.shadow.normalBias = 0.022;
+      dirLightNear.shadow.bias = -0.00038;
+      dirLightNear.shadow.normalBias = 0.038;
       scene.add(dirLightNear);
       scene.add(dirLightNear.target);
 
@@ -3572,8 +3572,8 @@
       dirLightFar.shadow.camera.right = farExt;
       dirLightFar.shadow.camera.top = farExt;
       dirLightFar.shadow.camera.bottom = -farExt;
-      dirLightFar.shadow.bias = -0.00028;
-      dirLightFar.shadow.normalBias = 0.028;
+      dirLightFar.shadow.bias = -0.00048;
+      dirLightFar.shadow.normalBias = 0.048;
       scene.add(dirLightFar);
       scene.add(dirLightFar.target);
 
@@ -7951,14 +7951,12 @@
                 let aSeed = 9187;
                 const arnd = () => { aSeed = (aSeed * 1664525 + 1013904223) >>> 0; return aSeed / 4294967296; };
 
-                // High-frequency aggregate grain + subtle darker tire-wear tracks + asphalt patches
+                // High-frequency, fine-grain photoscanned tarmac aggregate (zero coarse sine waves or blotchy ripples)
                 for (let y = 0; y < sz; y++) {
                   for (let x = 0; x < sz; x++) {
-                    const u = x / sz, v = y / sz;
-                    const coarse = Math.sin(u * Math.PI * 12.0 + Math.cos(v * Math.PI * 8.0)) * 0.12;
-                    const grit = (arnd() - 0.5) * 0.72;
-                    const micro = (arnd() > 0.92 ? 0.25 : (arnd() < 0.08 ? -0.22 : 0.0));
-                    hBuf[y * sz + x] = Math.max(0.0, Math.min(1.0, 0.52 + coarse + grit * 0.45 + micro));
+                    const gritFine = (arnd() - 0.5) * 0.42;
+                    const microPebble = (arnd() > 0.94 ? 0.11 : (arnd() < 0.06 ? -0.10 : 0.0));
+                    hBuf[y * sz + x] = Math.max(0.0, Math.min(1.0, 0.50 + gritFine * 0.35 + microPebble));
                   }
                 }
 
@@ -8000,17 +7998,17 @@
                     const p4 = idx * 4;
                     imgAlb.data[p4] = r; imgAlb.data[p4 + 1] = g; imgAlb.data[p4 + 2] = b; imgAlb.data[p4 + 3] = 255;
 
-                    // Crisp photoscanned-style micro-aggregate normal map
-                    const dx = (hBuf[y * sz + xm] - hBuf[y * sz + xp]) * 2.25;
-                    const dy = (hBuf[ym * sz + x] - hBuf[yp * sz + x]) * 2.25;
+                    // Subtle, physically plausible fine-grain micro-aggregate normal map (zero low-sun ripples)
+                    const dx = (hBuf[y * sz + xm] - hBuf[y * sz + xp]) * 0.82;
+                    const dy = (hBuf[ym * sz + x] - hBuf[yp * sz + x]) * 0.82;
                     const inv = 1.0 / Math.hypot(dx, dy, 1.0);
                     imgNrm.data[p4]     = Math.round((dx * inv * 0.5 + 0.5) * 255);
                     imgNrm.data[p4 + 1] = Math.round((dy * inv * 0.5 + 0.5) * 255);
                     imgNrm.data[p4 + 2] = Math.round((inv * 0.5 + 0.5) * 255);
                     imgNrm.data[p4 + 3] = 255;
 
-                    // Realistic dry matte micro-roughness variation (0.79 in tire tracks to 0.90 on aggregate => 201..230)
-                    const rghVal = Math.max(201, Math.min(230, Math.round(220 - tireWear * 14 + (0.5 - h) * 18)));
+                    // Strictly dry matte micro-roughness variation (0.86 in tire tracks to 0.94 on aggregate => 219..240)
+                    const rghVal = Math.max(219, Math.min(240, Math.round(232 - tireWear * 11 + (0.5 - h) * 10)));
                     imgRgh.data[p4] = rghVal; imgRgh.data[p4 + 1] = rghVal; imgRgh.data[p4 + 2] = rghVal; imgRgh.data[p4 + 3] = 255;
 
                     // Aggregate micro-cavity AO
@@ -8066,28 +8064,28 @@
                 color: 0xffffff,
                 map: proAsp.map,
                 normalMap: proAsp.normalMap,
-                normalScale: new THREE.Vector2(1.36, 1.36),
+                normalScale: new THREE.Vector2(0.20, 0.20),
                 roughnessMap: proAsp.roughnessMap,
                 aoMap: proAsp.aoMap,
-                aoMapIntensity: 0.60,
-                roughness: 0.86,
+                aoMapIntensity: 0.42,
+                roughness: 0.90,
                 metalness: 0.0,
                 clearcoat: 0.0,
                 clearcoatRoughnessMap: asphaltRoughness,
                 clearcoatRoughness: 1.0,
                 envMap: cubeRenderTarget.texture,
-                envMapIntensity: 0.14,
+                envMapIntensity: 0.08,
                 polygonOffset: true,
                 polygonOffsetFactor: -1,
                 polygonOffsetUnits: -1
               });
-              // 4-Step Photoscanned Asphalt Parallax Occlusion Mapping (POM) + Aggregate Micro-Cavity AO
+              // Minimal Parallax Occlusion Mapping (POM) + subtle fine-grain micro-cavity AO
               if (aspHgtTex) {
                 const pudTexRef = window.__pbrWearTextures ? window.__pbrWearTextures.puddleMask : aspHgtTex;
                 window.__asphaltPomUniforms = {
                   uAspHeightMap: { value: aspHgtTex },
                   uPuddleMaskMap: { value: pudTexRef },
-                  uPomScale: { value: 0.011 },
+                  uPomScale: { value: 0.0022 },
                   uWetness: { value: 0.0 },
                   uTime: { value: 0.0 }
                 };
@@ -8130,8 +8128,8 @@
                           if (ah < aCur) { aspUv -= aP * 0.25; aCur -= 0.25; }
                         }
                         vec4 sampledDiffuseColor = texture2D(map, aspUv);
-                        float microAo = smoothstep(0.18, 0.78, texture2D(uAspHeightMap, aspUv).r);
-                        sampledDiffuseColor.rgb *= (0.84 + 0.16 * microAo);
+                        float microAo = smoothstep(0.25, 0.75, texture2D(uAspHeightMap, aspUv).r);
+                        sampledDiffuseColor.rgb *= (0.94 + 0.06 * microAo);
                         diffuseColor *= sampledDiffuseColor;
                       #endif`)
                     .replace('#include <dithering_fragment>', `
@@ -8744,12 +8742,12 @@
                 color: 0xd8cbb8,
                 map: swPbr.map,
                 normalMap: swPbr.normalMap,
-                normalScale: new THREE.Vector2(1.25, 1.25),
+                normalScale: new THREE.Vector2(0.24, 0.24),
                 aoMap: swPbr.aoMap,
-                aoMapIntensity: 0.90,
+                aoMapIntensity: 0.72,
                 roughnessMap: swTex ? swTex.sidewalkRough : null,
                 bumpMap: swTex ? swTex.sidewalkHeight : concreteBump,
-                bumpScale: 0.18,
+                bumpScale: 0.008,
                 roughness: 0.88,
                 metalness: 0.02,
                 envMapIntensity: 0.24
@@ -17471,7 +17469,7 @@ varying vec3 vGlbLeafLocalPos;`)
             // Masked localized puddle reflections (mirror-smooth rain pools contrasting with damp aggregate)
             window.__asphaltMat.color.setHex(0xc8d0de);
             window.__asphaltMat.normalMap = asphaltNormal;
-            window.__asphaltMat.normalScale.set(1.25, 1.25);
+            window.__asphaltMat.normalScale.set(0.24, 0.24);
             window.__asphaltMat.roughnessMap = puddleTex;
             window.__asphaltMat.roughness = 0.82;
             window.__asphaltMat.metalness = 0.18;
@@ -17481,17 +17479,17 @@ varying vec3 vGlbLeafLocalPos;`)
             window.__asphaltMat.envMap = cubeRenderTarget.texture;
             window.__asphaltMat.envMapIntensity = 2.95;
           } else {
-            // Clean, smooth dry matte asphalt when Rain is OFF in Day / Sunset (roughness ~0.85, zero glossiness)
+            // Clean, smooth dry matte asphalt when Rain is OFF in Day / Sunset (roughness 0.90, subtle fine-grain normalScale 0.20)
             window.__asphaltMat.color.setHex(0xffffff);
             window.__asphaltMat.normalMap = window.__photorealAsphaltPBR ? window.__photorealAsphaltPBR.normalMap : asphaltDryNormal;
-            window.__asphaltMat.normalScale.set(1.15, 1.15);
+            window.__asphaltMat.normalScale.set(0.20, 0.20);
             window.__asphaltMat.roughnessMap = window.__photorealAsphaltPBR ? window.__photorealAsphaltPBR.roughnessMap : asphaltDryRoughness;
-            window.__asphaltMat.roughness = 0.85;
+            window.__asphaltMat.roughness = 0.90;
             window.__asphaltMat.metalness = 0.0;
             window.__asphaltMat.clearcoat = 0.0;
             window.__asphaltMat.clearcoatRoughnessMap = asphaltRoughness;
             window.__asphaltMat.clearcoatRoughness = 1.0;
-            window.__asphaltMat.envMapIntensity = 0.12;
+            window.__asphaltMat.envMapIntensity = 0.08;
           }
           if (window.__asphaltPomUniforms) {
             window.__asphaltPomUniforms.uWetness.value = isWet ? 1.0 : 0.0;
