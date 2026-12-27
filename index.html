@@ -5436,13 +5436,13 @@
 
         hemiLight.color.setHex(p.hemiSky);
         hemiLight.groundColor.setHex(p.hemiGround).multiplyScalar(0.76);
-        hemiLight.intensity = p.hemiIntensity * 1.12;
+        hemiLight.intensity = (timeIndex === 0 || timeIndex === 1) ? (p.hemiIntensity * 1.12 * 1.20) : (p.hemiIntensity * 1.12);
 
         cloudMat.color.setHex(p.cloudColor);
         cloudMat.opacity = p.cloudOpacity;
 
         godRayUniforms.uColor.value.setHex(p.godRayCol);
-        godRayUniforms.uOpacity.value = (timeIndex === 1) ? Math.min(0.46, p.godRayOp * 1.30) : p.godRayOp;
+        godRayUniforms.uOpacity.value = (timeIndex === 0) ? 0.0 : ((timeIndex === 1) ? Math.min(0.46, p.godRayOp * 1.30) : p.godRayOp);
         lensFlareMat.opacity = (timeIndex === 2) ? 0.0 : (timeIndex === 1 ? 0.76 : 0.42);
         if (window.__headlightBeamUniforms) {
           const isFoggyWet = Boolean(p.autoRain) || timeIndex === 2;
@@ -5525,7 +5525,8 @@
           window.__lampAlumMat.envMapIntensity = (timeIndex === 2) ? 2.15 : 1.90;
         }
         if (window.__bridgeVolShaftMat) {
-          window.__bridgeVolShaftMat.opacity = (timeIndex === 0) ? 0.06 : (timeIndex === 1 ? 0.24 : 0.34);
+          window.__bridgeVolShaftMat.visible = (timeIndex !== 0);
+          window.__bridgeVolShaftMat.opacity = (timeIndex === 0) ? 0.0 : (timeIndex === 1 ? 0.24 : 0.34);
           window.__bridgeVolShaftMat.color.setHex(timeIndex === 2 ? 0x67e8f9 : 0xffc682);
         }
         if (window.__coastalMistMat) {
@@ -8683,16 +8684,28 @@
           });
           window.__glbDarkGlassMat = glbDarkGlassMat;
 
+          function liftDarkGlbPaintColor(colorHex) {
+            const c = new THREE.Color(colorHex !== undefined ? colorHex : 0x525a68);
+            const hsl = { h: 0, s: 0, l: 0 };
+            c.getHSL(hsl);
+            if (hsl.l < 0.36) {
+              const liftedL = Math.max(0.36, Math.min(0.52, hsl.l + 0.14));
+              c.setHSL(hsl.h, Math.min(0.85, hsl.s * 1.05), liftedL);
+            }
+            return c;
+          }
+          window.__liftDarkGlbPaintColor = liftDarkGlbPaintColor;
+
           function createCleanGlbPaintMaterial(colorHex) {
             return new THREE.MeshPhysicalMaterial({
-              color: new THREE.Color(colorHex !== undefined ? colorHex : 0x262a33),
+              color: liftDarkGlbPaintColor(colorHex),
               map: null,
-              metalness: 0.52,
-              roughness: 0.20,
+              metalness: 0.30,
+              roughness: 0.24,
               clearcoat: 1.0,
               clearcoatRoughness: 0.05,
               envMap: cubeRenderTarget.texture,
-              envMapIntensity: 1.35
+              envMapIntensity: 2.1
             });
           }
           window.__createCleanGlbPaintMaterial = createCleanGlbPaintMaterial;
@@ -10269,7 +10282,12 @@
           const rawSize = new THREE.Vector3();
           rawBox.getSize(rawSize);
           const rawH = Math.max(rawSize.y, 0.001);
-          const scaleFactor = desiredH / rawH;
+          const rawMaxXZ = Math.max(rawSize.x, rawSize.z, 0.001);
+          let scaleFactor = desiredH / rawH;
+          // Strictly cap roadside building horizontal footprint at 14m max via uniform scale
+          if (bldgKey === 'tower2' && rawMaxXZ * scaleFactor > 14.0) {
+            scaleFactor = 14.0 / rawMaxXZ;
+          }
           cloned.scale.setScalar(scaleFactor);
           cloned.updateMatrixWorld(true);
 
@@ -10298,7 +10316,7 @@
           cloned.traverse((obj) => {
             if (!obj || !obj.isMesh || !obj.visible) return;
             meshCount++;
-            obj.castShadow = true;
+            obj.castShadow = false;    // Eliminates glitchy striped shadows across the highway
             obj.receiveShadow = false; // Eliminates directional shadow-map self-shadowing (diagonal acne striping)
             obj.frustumCulled = true;
 
@@ -10314,8 +10332,8 @@
                 glassCount++;
                 // Prevent Z-fighting / flickering between glass curtain walls and backing facade layers
                 clonedMat.polygonOffset = true;
-                clonedMat.polygonOffsetFactor = 1;
-                clonedMat.polygonOffsetUnits = 1;
+                clonedMat.polygonOffsetFactor = -1;
+                clonedMat.polygonOffsetUnits = -1;
                 if ('roughness' in clonedMat) clonedMat.roughness = Math.min(clonedMat.roughness !== undefined ? clonedMat.roughness : 0.10, 0.11);
                 if ('metalness' in clonedMat) clonedMat.metalness = Math.max(clonedMat.metalness || 0.35, 0.68);
                 if ('envMap' in clonedMat) {
@@ -10387,12 +10405,12 @@
           const rightZ = fwdX;
           const curbDist = (typeof ROAD_HALF === 'number') ? ROAD_HALF : 9.0;
 
-          // Target 48m-76m off the coastal edge of the main straightaway, verified across entire circuit loop
+          // Keep Marina Bay Sands strictly in the distant waterfront skyline (>= 65m from EVERY road sample)
           const candidates = [
-            { fwd: 120, offRoad: 54 },
-            { fwd: 145, offRoad: 58 },
-            { fwd: 105, offRoad: 62 },
-            { fwd: 165, offRoad: 68 }
+            { fwd: 135, offRoad: 68 },
+            { fwd: 160, offRoad: 74 },
+            { fwd: 115, offRoad: 78 },
+            { fwd: 185, offRoad: 85 }
           ];
           for (const c of candidates) {
             const sideDist = curbDist + c.offRoad;
@@ -10400,7 +10418,7 @@
             const cz = s0.z + fwdZ * c.fwd + rightZ * sideDist;
             const clearDist = minDistToRoadCenter(cx, cz);
             const offRoadM = clearDist - curbDist;
-            if (offRoadM >= 45 && offRoadM <= 82) {
+            if (clearDist >= 65.0) {
               const trackPtX = s0.x + fwdX * c.fwd;
               const trackPtZ = s0.z + fwdZ * c.fwd;
               return {
@@ -10413,7 +10431,7 @@
               };
             }
           }
-          const sideDist = curbDist + 60;
+          const sideDist = curbDist + 78;
           const fx = s0.x + fwdX * 140 + rightX * sideDist;
           const fz = s0.z + fwdZ * 140 + rightZ * sideDist;
           const clearDist = minDistToRoadCenter(fx, fz);
@@ -10494,7 +10512,7 @@
 
           const roadHalfWidth = (typeof ROAD_HALF === 'number') ? ROAD_HALF : 9.0;
           const sidewalkWidth = 4.2;
-          const safetyBuffer = 6.0;
+          const safetyBuffer = 12.0;
           const minNeighborGap = 4.0;
           const rng = mulberry32(99421);
 
@@ -10528,7 +10546,7 @@
               const uz = outZ / outLen;
 
               // Strictly clamp horizontal footprint (size.x / size.z) to 12m-16m max
-              const desiredFoot = 12.0 + rng() * 4.0;
+              const desiredFoot = 11.0 + rng() * 3.0; // Strictly capped <= 14m max
               const xzMul = desiredFoot / rawMaxXZ2;
               const scaledW = (meta2.widthX || rawMaxXZ2) * xzMul;
               const scaledD = (meta2.depthZ || rawMaxXZ2) * xzMul;
@@ -10555,9 +10573,10 @@
               }
               if (overlaps) continue;
 
-              // Height 26m-52m (template normalized to 50m)
-              const targetH = 26 + rng() * 26;
-              const yMul = targetH / 50.0;
+              // Height 26m-50m while preserving strict <= 14m horizontal footprint cap
+              const baseH2 = Math.max(meta2.heightY || 35, 1.0);
+              const targetH = 26 + rng() * 24;
+              const yMul = targetH / baseH2;
 
               const inst = t2.clone(true);
               inst.name = 'draco_roadside_tower2_' + roadsideCount;
@@ -13095,7 +13114,8 @@
           window.__bridgeBaseWetMat.needsUpdate = true;
         }
         if (window.__lampConeMat) {
-          window.__lampConeMat.opacity = isDay ? 0.06 : (isWet ? 0.80 : 0.48);
+          window.__lampConeMat.visible = !isDay;
+          window.__lampConeMat.opacity = isDay ? 0.0 : (isWet ? 0.80 : 0.48);
         }
         if (window.__wetLampPoolMat) {
           window.__wetLampPoolMat.opacity = isDay ? 0.10 : (isWet ? 0.96 : 0.66);
@@ -14565,10 +14585,10 @@
 
       // Live 5-Swatch Vehicle Livery Selector (Stealth Gunmetal, Pearl White, Rosso Crimson, Midnight Blue, Neon Cyan)
       const SHOWROOM_LIVERIES = [
-        { name: 'Stealth Gunmetal', color: 0x3b404a, metalness: 0.80, roughness: 0.22 },
+        { name: 'Stealth Gunmetal', color: 0x565e6d, metalness: 0.38, roughness: 0.24 },
         { name: 'Pearl White',      color: 0xe6ecf5, metalness: 0.42, roughness: 0.16 },
         { name: 'Rosso Crimson',    color: 0xb01222, metalness: 0.72, roughness: 0.18 },
-        { name: 'Midnight Blue',    color: 0x0f2d6e, metalness: 0.82, roughness: 0.18 },
+        { name: 'Midnight Blue',    color: 0x1e4ba8, metalness: 0.42, roughness: 0.22 },
         { name: 'Neon Cyan',        color: 0x06b6d4, metalness: 0.68, roughness: 0.16 }
       ];
       let activeLiveryIdx = 0;
@@ -14593,13 +14613,16 @@
           window.__playerPaintMat.needsUpdate = true;
         }
         if (window.__glbHeroPaintMat) {
-          window.__glbHeroPaintMat.color.setHex(liv.color);
+          const lifted = (typeof window.__liftDarkGlbPaintColor === 'function')
+            ? window.__liftDarkGlbPaintColor(liv.color)
+            : new THREE.Color(liv.color);
+          window.__glbHeroPaintMat.color.copy(lifted);
           window.__glbHeroPaintMat.map = null;
-          window.__glbHeroPaintMat.metalness = 0.52;
-          window.__glbHeroPaintMat.roughness = 0.20;
+          window.__glbHeroPaintMat.metalness = 0.30;
+          window.__glbHeroPaintMat.roughness = 0.24;
           window.__glbHeroPaintMat.clearcoat = 1.0;
           window.__glbHeroPaintMat.clearcoatRoughness = 0.05;
-          window.__glbHeroPaintMat.envMapIntensity = 1.35;
+          window.__glbHeroPaintMat.envMapIntensity = 2.1;
           window.__glbHeroPaintMat.needsUpdate = true;
         }
         document.querySelectorAll('.livery-item, .car-hud-swatch').forEach((btn) => {
