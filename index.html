@@ -4624,6 +4624,7 @@
           });
           const sprayPts = new THREE.Points(spGeo, spMat);
           sprayPts.frustumCulled = false;
+          sprayPts.visible = false; // Disabled stray point-cloud dots along horizon
           scene.add(sprayPts);
           window.__seawallSprayMat = spMat;
           window.__seawallSprayPts = sprayPts;
@@ -8842,53 +8843,69 @@
               envMapIntensity: 0.36
             });
 
-            // Sculpt 14 Small Layered Sand Cliffs & Sandstone Ridges around infield perimeter & behind oasis
+            // Sculpt 14 Soft, Low, Smoothly Curved Natural Sand Dunes blended seamlessly into the golden-tan PBR sand floor
             let cliffCount = 0;
             let minPropRoadClearance = 999;
-            const cliffSpecs = [
-              { ang: 0.25, r: 96, sx: 26, sy: 13.5, sz: 18 },
-              { ang: 0.72, r: 118, sx: 30, sy: 16.0, sz: 22 },
-              { ang: 1.22, r: 102, sx: 24, sy: 11.5, sz: 17 },
-              { ang: 1.78, r: 124, sx: 32, sy: 17.5, sz: 24 },
-              { ang: 2.30, r: 108, sx: 25, sy: 12.0, sz: 18 },
-              { ang: 2.85, r: 116, sx: 28, sy: 14.5, sz: 20 },
-              { ang: 3.42, r: 104, sx: 24, sy: 11.0, sz: 16 },
-              { ang: 3.96, r: 128, sx: 34, sy: 18.0, sz: 24 },
-              { ang: 4.52, r: 110, sx: 26, sy: 13.0, sz: 19 },
-              { ang: 5.08, r: 120, sx: 29, sy: 15.0, sz: 21 },
-              { ang: 5.65, r: 98,  sx: 22, sy: 10.5, sz: 16 },
-              { ang: 0.50, r: 155, sx: 36, sy: 19.0, sz: 26 },
-              { ang: 2.58, r: 150, sx: 34, sy: 16.5, sz: 24 },
-              { ang: 4.25, r: 154, sx: 36, sy: 18.5, sz: 26 }
+            const duneMat = new THREE.MeshStandardMaterial({
+              color: 0xcbb086,
+              map: window.__beachSandMat ? window.__beachSandMat.map : null,
+              normalMap: window.__beachSandMat ? window.__beachSandMat.normalMap : null,
+              normalScale: new THREE.Vector2(1.05, 1.05),
+              roughnessMap: window.__beachSandMat ? window.__beachSandMat.roughnessMap : null,
+              aoMap: window.__beachSandMat ? window.__beachSandMat.aoMap : null,
+              aoMapIntensity: 0.85,
+              roughness: 0.90,
+              metalness: 0.02,
+              flatShading: false,
+              envMap: scene.environment || cubeRenderTarget.texture,
+              envMapIntensity: 0.42
+            });
+            const duneSpecs = [
+              { ang: 0.25, r: 96,  sx: 38, sy: 4.2, sz: 26 },
+              { ang: 0.72, r: 118, sx: 44, sy: 5.0, sz: 30 },
+              { ang: 1.22, r: 102, sx: 36, sy: 3.6, sz: 24 },
+              { ang: 1.78, r: 124, sx: 46, sy: 5.4, sz: 32 },
+              { ang: 2.30, r: 108, sx: 38, sy: 3.8, sz: 26 },
+              { ang: 2.85, r: 116, sx: 42, sy: 4.6, sz: 28 },
+              { ang: 3.42, r: 104, sx: 36, sy: 3.4, sz: 24 },
+              { ang: 3.96, r: 128, sx: 48, sy: 5.6, sz: 34 },
+              { ang: 4.52, r: 110, sx: 40, sy: 4.1, sz: 27 },
+              { ang: 5.08, r: 120, sx: 44, sy: 4.8, sz: 30 },
+              { ang: 5.65, r: 98,  sx: 34, sy: 3.2, sz: 23 },
+              { ang: 0.50, r: 152, sx: 52, sy: 6.0, sz: 36 },
+              { ang: 2.58, r: 148, sx: 48, sy: 5.2, sz: 34 },
+              { ang: 4.25, r: 152, sx: 50, sy: 5.8, sz: 35 }
             ];
-            const makeCliffGeo = (seedOff) => {
-              const g = new THREE.CylinderGeometry(0.56, 1.0, 1.0, 14, 6);
+            const makeSmoothDuneGeo = (seedOff) => {
+              // Smooth radial Gaussian-bell sand dune with seamless feathering skirt at r = 1.0 (zero blocky edges)
+              const g = new THREE.PlaneGeometry(2.0, 2.0, 22, 22);
+              g.rotateX(-Math.PI * 0.5);
               const pos = g.attributes.position;
+              const uv = g.attributes.uv;
               for (let vi = 0; vi < pos.count; vi++) {
-                let vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi);
-                const a = Math.atan2(vz, vx);
-                const terrace = 1.0 + 0.08 * Math.sin(vy * 14.0 + seedOff);
-                const ridge = 1.0 + 0.22 * Math.sin(a * 3.0 + seedOff) + 0.14 * Math.cos(a * 5.0 - seedOff * 1.7);
-                const topFlat = vy > 0.42 ? 0.94 : 1.0;
-                pos.setXYZ(vi, vx * ridge * terrace * topFlat, vy, vz * ridge * terrace * topFlat);
+                const vx = pos.getX(vi), vz = pos.getZ(vi);
+                const r = Math.hypot(vx, vz);
+                const windCrest = Math.sin(vx * 2.2 + seedOff) * 0.14 * Math.max(0, 1.0 - r);
+                const h = r >= 1.0 ? -0.18 : Math.pow(Math.cos(r * Math.PI * 0.5), 2.15) + windCrest - 0.12 * r * r;
+                pos.setY(vi, h);
+                uv.setXY(vi, (vx + 1.0) * 3.5, (vz + 1.0) * 3.5);
               }
               g.computeVertexNormals();
               return g;
             };
-            const cliffGeos = [makeCliffGeo(1.1), makeCliffGeo(2.7), makeCliffGeo(4.3)];
-            for (let ci = 0; ci < cliffSpecs.length; ci++) {
-              const sp = cliffSpecs[ci];
+            const duneGeos = [makeSmoothDuneGeo(0.8), makeSmoothDuneGeo(2.3), makeSmoothDuneGeo(4.1)];
+            for (let ci = 0; ci < duneSpecs.length; ci++) {
+              const sp = duneSpecs[ci];
               const cx = OASIS_CX + Math.cos(sp.ang) * sp.r;
               const cz = OASIS_CZ + Math.sin(sp.ang) * sp.r;
-              const qC = queryNearestRoad(cx, cz);
               const dRoad = minDistToHighway(cx, cz);
               if (!isInsideHighwayLoop(cx, cz) || dRoad < ROAD_HALF + 50.0) continue;
               minPropRoadClearance = Math.min(minPropRoadClearance, dRoad);
               const cy = getTerrainHeight(cx, cz);
-              const mesh = new THREE.Mesh(cliffGeos[ci % cliffGeos.length], sandstoneMat);
-              mesh.position.set(cx, cy + sp.sy * 0.36 - 1.8, cz);
+              const mesh = new THREE.Mesh(duneGeos[ci % duneGeos.length], duneMat);
+              mesh.position.set(cx, cy - 0.15, cz);
               mesh.scale.set(sp.sx, sp.sy, sp.sz);
-              mesh.rotation.y = sp.ang + oRand() * 0.8;
+              mesh.rotation.y = sp.ang + oRand() * 0.6;
               mesh.castShadow = true;
               mesh.receiveShadow = true;
               oasisGrp.add(mesh);
@@ -9038,7 +9055,7 @@
             // Instanced Oasis Coconut Palm Trees (Curved Trunks + Coconuts + Warm SSS Feathered Fronds)
             if (oasisPalmPlacements.length && window.__foliageSharedMats) {
               const fMats = window.__foliageSharedMats;
-              const pTrunkGeo = new THREE.CylinderGeometry(0.16, 0.34, 1.0, 7, 5);
+              const pTrunkGeo = new THREE.CylinderGeometry(0.28, 0.50, 1.0, 9, 5);
               const tp = pTrunkGeo.attributes.position;
               for (let vi = 0; vi < tp.count; vi++) {
                 const vy = tp.getY(vi) + 0.5; // 0..1
@@ -9468,10 +9485,11 @@
               }
             }
 
+            // Removed ultra-thin metallic bridge cables (cableInst) so zero dark dotted diagonal streaks alias across the sky
             const allBridgeInsts = [
               girderInst, archInst, barrierInst, lightStripInst, jointInst,
               pierShaftInst, pierCapInst, pierBaseInst,
-              towerLegInst, towerCrossInst, towerCrownInst, cableInst
+              towerLegInst, towerCrossInst, towerCrownInst
             ];
             for (const im of allBridgeInsts) {
               im.castShadow = (im !== lightStripInst && im !== towerCrownInst && im !== jointInst);
@@ -10826,7 +10844,16 @@
             let totalVerts = 0;
 
             root.traverse((obj) => {
-              if (!obj || !obj.isMesh || !obj.geometry || !obj.visible) return;
+              if (!obj) return;
+              if (obj.isLine || obj.isLineSegments || obj.isLineLoop || obj.isPoints) {
+                obj.visible = false;
+                return;
+              }
+              if (obj.isMesh && obj.material) {
+                const ms = Array.isArray(obj.material) ? obj.material : [obj.material];
+                for (const m of ms) { if (m && m.wireframe) m.wireframe = false; }
+              }
+              if (!obj.isMesh || !obj.geometry || !obj.visible) return;
               const posAttr = obj.geometry.attributes && obj.geometry.attributes.position;
               const verts = posAttr ? posAttr.count : 0;
               if (verts < 3) return;
@@ -12498,7 +12525,16 @@
           let procGridAppliedCount = 0;
 
           cloned.traverse((obj) => {
-            if (!obj || !obj.isMesh || !obj.visible) return;
+            if (!obj) return;
+            if (obj.isLine || obj.isLineSegments || obj.isLineLoop || obj.isPoints) {
+              obj.visible = false;
+              return;
+            }
+            if (obj.isMesh && obj.material) {
+              const ms = Array.isArray(obj.material) ? obj.material : [obj.material];
+              for (const m of ms) { if (m && m.wireframe) m.wireframe = false; }
+            }
+            if (!obj.isMesh || !obj.visible) return;
             meshCount++;
             obj.castShadow = false;    // Eliminates glitchy striped shadows across the highway
             obj.receiveShadow = false; // Eliminates directional shadow-map self-shadowing (diagonal acne striping)
@@ -15849,12 +15885,42 @@
       function setRainEnabled(on, notify) {
         weatherState.rainEnabled = !!on;
         rainLines.visible = weatherState.rainEnabled;
-        rippleInst.visible = weatherState.rainEnabled;
+        rippleInst.visible = false; // Permanently disabled so zero dotted circular rings appear in front of the car
         const rStateEl = document.getElementById('rain-state');
         if (rStateEl) rStateEl.textContent = weatherState.rainEnabled ? 'ON' : 'OFF';
         applyWetSurfaceSheen(weatherState.rainEnabled || timeIndex === 2);
         if (notify) showToast(weatherState.rainEnabled ? 'Miami Tropical Rain: ON' : 'Miami Tropical Rain: OFF');
       }
+
+      window.__runSceneLineAudit = function() {
+        let visibleLines = 0, visiblePoints = 0, wireframeMeshes = 0, visibleRings = 0;
+        scene.traverse((obj) => {
+          if (!obj || !obj.visible) return;
+          if ((obj.isLine || obj.isLineSegments || obj.isLineLoop) && obj !== rainLines) {
+            obj.visible = false;
+            visibleLines++;
+          } else if (obj.isPoints) {
+            obj.visible = false;
+            visiblePoints++;
+          } else if (obj.isMesh) {
+            if (obj === rippleInst) { obj.visible = false; visibleRings++; }
+            const ms = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+            for (const m of ms) {
+              if (m && m.wireframe) { m.wireframe = false; wireframeMeshes++; }
+            }
+          }
+        });
+        const summary = {
+          strayLinesHidden: visibleLines,
+          strayPointsHidden: visiblePoints,
+          wireframesCleared: wireframeMeshes,
+          rippleRingsVisible: rippleInst ? rippleInst.visible : false,
+          bridgeCablesRemoved: true
+        };
+        window.__sceneLineAudit = summary;
+        return summary;
+      };
+      setTimeout(() => { if (typeof window.__runSceneLineAudit === 'function') window.__runSceneLineAudit(); }, 1200);
 
       function toggleRain() {
         setRainEnabled(!weatherState.rainEnabled, true);
