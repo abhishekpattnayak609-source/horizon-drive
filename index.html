@@ -1272,6 +1272,112 @@
           rgba(90,225,255,0.11) 4.7deg 5.2deg,
           rgba(255,255,255,0.0) 5.5deg 9.5deg);
     }
+
+    /* 2.39:1 Widescreen Cinema Letterbox Bars (Key: B) - Zero WebGL Distortion */
+    :root {
+      --cinema-bar-h: clamp(38px, calc((100vh - (100vw / 2.39)) * 0.5), 14vh);
+    }
+    .cinema-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      height: var(--cinema-bar-h);
+      background: #000000;
+      z-index: 45;
+      pointer-events: none;
+      will-change: transform;
+      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #cinema-bar-top {
+      top: 0;
+      transform: translateY(-100%);
+    }
+    #cinema-bar-bottom {
+      bottom: 0;
+      transform: translateY(100%);
+    }
+    body.cinema-letterbox #cinema-bar-top,
+    body.cinema-letterbox #cinema-bar-bottom {
+      transform: translateY(0);
+    }
+    /* Keep HUD cleanly inside the safe frame when 2.39:1 letterbox bars are active */
+    #hud {
+      transition: padding-top 280ms cubic-bezier(0.22, 1, 0.36, 1),
+                  padding-bottom 280ms cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 160ms ease;
+    }
+    body.cinema-letterbox #hud {
+      padding-top: calc(var(--cinema-bar-h) + 10px);
+      padding-bottom: calc(var(--cinema-bar-h) + 10px);
+    }
+    #race-hud-pill {
+      transition: top 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+    }
+    body.cinema-letterbox #race-hud-pill {
+      top: calc(var(--cinema-bar-h) + 14px) !important;
+    }
+
+    /* Hide-HUD Photo Mode (Key: P) */
+    body.photo-mode #hud,
+    body.photo-mode #race-hud-pill,
+    body.photo-mode #toast,
+    body.photo-mode #finish-banner,
+    body.photo-mode #countdown-overlay {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+    }
+
+    /* Minimal Auto-Fading Photo Mode Bottom-Corner Pill */
+    #photo-mode-pill {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 52;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(8, 12, 22, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: rgba(240, 246, 255, 0.92);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 320ms ease, bottom 280ms cubic-bezier(0.22, 1, 0.36, 1);
+      user-select: none;
+    }
+    body.photo-mode #photo-mode-pill {
+      display: flex;
+      opacity: 0.92;
+    }
+    body.photo-mode.cinema-letterbox #photo-mode-pill {
+      bottom: calc(var(--cinema-bar-h) + 14px);
+    }
+    body.photo-mode #photo-mode-pill.faded {
+      opacity: 0.20;
+    }
+    body.photo-mode.photo-hint-hidden #photo-mode-pill {
+      opacity: 0 !important;
+      visibility: hidden !important;
+    }
+    #photo-mode-pill .pm-k {
+      display: inline-block;
+      padding: 1px 5px;
+      margin-right: 3px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #7ee8ff;
+      font-weight: 700;
+      font-size: 10.5px;
+    }
   </style>
 </head>
 <body>
@@ -1284,6 +1390,14 @@
   <div id="toast">Lighting: Day</div>
 
   <div id="speed-vignette-fx"></div>
+  <div id="cinema-bar-top" class="cinema-bar"></div>
+  <div id="cinema-bar-bottom" class="cinema-bar"></div>
+  <div id="photo-mode-pill">
+    <span><span class="pm-k">P</span>Exit</span>
+    <span><span class="pm-k">B</span>Letterbox</span>
+    <span><span class="pm-k">S</span>Save PNG</span>
+    <span><span class="pm-k">H</span>Hide Hint</span>
+  </div>
   <div id="hud">
     <div class="hud-top">
       <div class="top-left-stack">
@@ -1352,6 +1466,12 @@
 
           <div class="key-group"><span class="key">H</span></div>
           <div class="key-desc">Hide / Show Controls</div>
+
+          <div class="key-group"><span class="key">P</span></div>
+          <div class="key-desc">Photo Mode (Hide HUD &amp; Orbit)</div>
+
+          <div class="key-group"><span class="key">B</span></div>
+          <div class="key-desc">Cinema Letterbox (2.39:1)</div>
         </div>
       </div>
 
@@ -5500,6 +5620,7 @@
 
       window.__cinExhaustFxState = { heatIntensity: 0, nitroFlameOpacity: 0, ledTrailOpacity: 0, ledTrailLen: 0 };
       window.__updateCinExhaustFx = function(dt, elapsed) {
+        if (typeof photoModeState !== 'undefined' && photoModeState.active && (typeof raceState === 'undefined' || raceState.mode === 'solo')) return;
         const inLobby = typeof raceState !== 'undefined' && raceState.phase === 'lobby';
         if (inLobby) {
           cinExhaustFxGroup.visible = false;
@@ -6725,22 +6846,156 @@
         }
       };
 
+      // =========================================================================
+      // HIDE-HUD PHOTO MODE (Key: P) & 2.39:1 CINEMA LETTERBOX BARS (Key: B)
+      // =========================================================================
+      const photoModeState = {
+        active: false,
+        letterbox: false,
+        hintHidden: false,
+        savedCamModeIndex: 0,
+        savedFov: 58,
+        frozenElapsed: 0,
+        yaw: 0,
+        targetYaw: 0,
+        pitch: 0.16,
+        targetPitch: 0.16,
+        dist: 6.2,
+        targetDist: 6.2,
+        heightOffset: 0.88,
+        targetHeightOffset: 0.88,
+        fov: 52,
+        targetFov: 52,
+        dragButton: -1,
+        fadeTimer: null,
+        lastSnapshotBytes: 0
+      };
+      window.__photoMode = photoModeState;
+
+      function wakePhotoPill() {
+        const pill = document.getElementById('photo-mode-pill');
+        if (!pill) return;
+        pill.classList.remove('faded');
+        if (photoModeState.fadeTimer) clearTimeout(photoModeState.fadeTimer);
+        if (photoModeState.active) {
+          photoModeState.fadeTimer = setTimeout(() => {
+            if (photoModeState.active) pill.classList.add('faded');
+          }, 3500);
+        }
+      }
+
+      function toggleCinemaLetterbox() {
+        photoModeState.letterbox = !photoModeState.letterbox;
+        document.body.classList.toggle('cinema-letterbox', photoModeState.letterbox);
+        if (photoModeState.active) wakePhotoPill();
+        else if (typeof showToast === 'function') {
+          showToast(photoModeState.letterbox ? 'Cinema Letterbox 2.39:1 ON' : 'Cinema Letterbox OFF');
+        }
+        return photoModeState.letterbox;
+      }
+      window.__toggleCinemaLetterbox = toggleCinemaLetterbox;
+
+      function capturePhotoModePNG() {
+        try {
+          // On-demand render immediately before toDataURL so full-res WebGL buffer is captured cleanly at 60+ FPS
+          if (composer) composer.render();
+          else renderer.render(scene, camera);
+          const dataUrl = renderer.domElement.toDataURL('image/png');
+          photoModeState.lastSnapshotBytes = dataUrl.length;
+          const a = document.createElement('a');
+          const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+          a.href = dataUrl;
+          a.download = 'horizon-drive-miami-' + ts + '.png';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          wakePhotoPill();
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+      window.__capturePhotoModePNG = capturePhotoModePNG;
+
+      function togglePhotoMode() {
+        // Ignore in showroom lobby (showroom already has its own orbit turntable)
+        if (typeof raceState !== 'undefined' && raceState.phase === 'lobby') return false;
+        photoModeState.active = !photoModeState.active;
+        if (photoModeState.active) {
+          photoModeState.savedCamModeIndex = cameraModeIndex;
+          photoModeState.savedFov = camera.fov;
+          photoModeState.hintHidden = false;
+          photoModeState.frozenElapsed = performance.now() * 0.001;
+          document.body.classList.add('photo-mode');
+          document.body.classList.remove('photo-hint-hidden');
+
+          // Initialize smooth Photo Orbit cleanly from current camera vector around carState.pos
+          const relX = camera.position.x - carState.pos.x;
+          const relY = camera.position.y - (carState.pos.y + 0.88);
+          const relZ = camera.position.z - carState.pos.z;
+          const horiz = Math.max(2.2, Math.hypot(relX, relZ));
+          photoModeState.yaw = photoModeState.targetYaw = Math.atan2(relX, relZ);
+          photoModeState.pitch = photoModeState.targetPitch = Math.max(-0.08, Math.min(0.85, Math.atan2(relY, horiz)));
+          photoModeState.dist = photoModeState.targetDist = Math.max(3.2, Math.min(18.0, Math.hypot(horiz, relY)));
+          photoModeState.heightOffset = photoModeState.targetHeightOffset = 0.88;
+          photoModeState.fov = photoModeState.targetFov = Math.max(35, Math.min(75, camera.fov));
+
+          // Release driving keys when freezing Solo so car doesn't lurch on exit
+          if (typeof raceState === 'undefined' || raceState.mode === 'solo') {
+            keys.up = keys.down = keys.left = keys.right = keys.handbrake = keys.nitro = false;
+          }
+          wakePhotoPill();
+        } else {
+          document.body.classList.remove('photo-mode');
+          document.body.classList.remove('photo-hint-hidden');
+          if (photoModeState.fadeTimer) { clearTimeout(photoModeState.fadeTimer); photoModeState.fadeTimer = null; }
+          photoModeState.dragButton = -1;
+          // Restore chase cam cleanly
+          cameraModeIndex = photoModeState.savedCamModeIndex;
+          camInitialized = false;
+          camera.fov = photoModeState.savedFov || 58;
+          camera.updateProjectionMatrix();
+        }
+        return photoModeState.active;
+      }
+      window.__togglePhotoMode = togglePhotoMode;
+
       window.addEventListener('keydown', (e) => {
         const code = e.code;
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) e.preventDefault();
+
+        // Photo Mode hotkeys take precedence when Photo Mode is active
+        if (photoModeState.active) {
+          if (!e.repeat) {
+            if (code === 'KeyP' || code === 'Escape') { togglePhotoMode(); return; }
+            if (code === 'KeyB') { toggleCinemaLetterbox(); return; }
+            if (code === 'KeyH') {
+              photoModeState.hintHidden = !photoModeState.hintHidden;
+              document.body.classList.toggle('photo-hint-hidden', photoModeState.hintHidden);
+              if (!photoModeState.hintHidden) wakePhotoPill();
+              return;
+            }
+            if (code === 'KeyS') { capturePhotoModePNG(); return; }
+            if (code === 'KeyT') { applyTimePreset(timeIndex + 1, false); wakePhotoPill(); return; }
+          }
+          return;
+        }
+
         if (code === 'KeyW' || code === 'ArrowUp') keys.up = true;
         if (code === 'KeyS' || code === 'ArrowDown') keys.down = true;
         if (code === 'KeyA' || code === 'ArrowLeft') keys.left = true;
         if (code === 'KeyD' || code === 'ArrowRight') keys.right = true;
         if (code === 'Space') keys.handbrake = true;
         if (!e.repeat) {
+          if (code === 'KeyP') togglePhotoMode();
+          if (code === 'KeyB') toggleCinemaLetterbox();
           if (code === 'KeyC') cycleCamera();
           if (code === 'KeyT') applyTimePreset(timeIndex + 1, true);
           if (code === 'KeyR') { resetCar(); showToast('Car Reset to Highway'); }
           if (code === 'KeyH') toggleControls();
           if (code === 'KeyL' && window.__openLobby) window.__openLobby();
           if (code === 'KeyM') toggleAudio();
-        if (code === 'KeyB') toggleBgm();
+          if (code === 'KeyN' && typeof toggleBgm === 'function') toggleBgm();
           if (code === 'KeyV' && typeof toggleRain === 'function') toggleRain();
         }
       });
@@ -6754,14 +7009,44 @@
         if (code === 'Space') keys.handbrake = false;
       });
 
-      window.addEventListener('blur', () => { keys.up = keys.down = keys.left = keys.right = keys.handbrake = false; });
+      window.addEventListener('blur', () => { keys.up = keys.down = keys.left = keys.right = keys.handbrake = false; photoModeState.dragButton = -1; });
 
+      renderer.domElement.addEventListener('contextmenu', (e) => {
+        if (photoModeState.active) e.preventDefault();
+      });
       renderer.domElement.addEventListener('pointerdown', (e) => {
         isPointerDragging = true;
+        photoModeState.dragButton = e.button;
         lastPointerX = e.clientX;
         lastPointerY = e.clientY;
+        if (photoModeState.active) wakePhotoPill();
       });
+      window.addEventListener('pointerup', () => {
+        photoModeState.dragButton = -1;
+      });
+      renderer.domElement.addEventListener('wheel', (e) => {
+        if (!photoModeState.active) return;
+        e.preventDefault();
+        photoModeState.targetFov = Math.max(35, Math.min(75, photoModeState.targetFov + e.deltaY * 0.032));
+        wakePhotoPill();
+      }, { passive: false });
       window.addEventListener('pointermove', (e) => {
+        if (photoModeState.active && isPointerDragging) {
+          const dx = e.clientX - lastPointerX;
+          const dy = e.clientY - lastPointerY;
+          lastPointerX = e.clientX;
+          lastPointerY = e.clientY;
+          if (photoModeState.dragButton === 2 || e.buttons === 2) {
+            // Right-drag adjusts vertical height / elevation cleanly
+            photoModeState.targetHeightOffset = Math.max(-0.25, Math.min(5.2, photoModeState.targetHeightOffset - dy * 0.012));
+          } else {
+            // Left-drag orbits 360° around player car
+            photoModeState.targetYaw -= dx * 0.0068;
+            photoModeState.targetPitch = Math.max(-0.08, Math.min(0.95, photoModeState.targetPitch + dy * 0.0052));
+          }
+          wakePhotoPill();
+          return;
+        }
         if (!isPointerDragging || CAMERA_MODES[cameraModeIndex] !== 'ORBIT') return;
         const dx = e.clientX - lastPointerX;
         const dy = e.clientY - lastPointerY;
@@ -12716,6 +13001,33 @@
         if (window.__showroomRacer) window.__showroomRacer.visible = false;
         if (window.__showroomTurntable) window.__showroomTurntable.visible = false;
 
+        if (typeof photoModeState !== 'undefined' && photoModeState.active) {
+          const k = 1 - Math.exp(-9.5 * dt);
+          photoModeState.yaw += (photoModeState.targetYaw - photoModeState.yaw) * k;
+          photoModeState.pitch += (photoModeState.targetPitch - photoModeState.pitch) * k;
+          photoModeState.dist += (photoModeState.targetDist - photoModeState.dist) * k;
+          photoModeState.heightOffset += (photoModeState.targetHeightOffset - photoModeState.heightOffset) * k;
+          photoModeState.fov += (photoModeState.targetFov - photoModeState.fov) * k;
+
+          const horiz = Math.cos(photoModeState.pitch) * photoModeState.dist;
+          const lookY = carState.pos.y + photoModeState.heightOffset;
+          const camY = Math.max(carState.pos.y + 0.28, lookY + Math.sin(photoModeState.pitch) * photoModeState.dist);
+          camera.position.set(
+            carState.pos.x + Math.sin(photoModeState.yaw) * horiz,
+            camY,
+            carState.pos.z + Math.cos(photoModeState.yaw) * horiz
+          );
+          camera.lookAt(carState.pos.x, lookY, carState.pos.z);
+          camPosCurrent.copy(camera.position);
+          camLookCurrent.set(carState.pos.x, lookY, carState.pos.z);
+          lastCamDist = camera.position.distanceTo(carState.pos);
+          if (Math.abs(camera.fov - photoModeState.fov) > 0.03) {
+            camera.fov = photoModeState.fov;
+            camera.updateProjectionMatrix();
+          }
+          return;
+        }
+
         const mode = CAMERA_MODES[cameraModeIndex];
         const speedKmh = Math.abs(carState.speed) * 3.6;
         const speedRatio = Math.min(Math.abs(carState.speed) / 72, 1);
@@ -15443,19 +15755,25 @@
         lastTime = now;
         frameCount++;
 
-        stepPhysics(dt);
-        updateMultiplayerAndRivals(dt);
-        updateCarCollisionsAndSparks(dt);
-        updateTropicalRain(dt);
+        const isPhotoSoloFreeze = (
+          typeof photoModeState !== 'undefined' &&
+          photoModeState.active &&
+          (typeof raceState === 'undefined' || raceState.mode === 'solo')
+        );
+        if (!isPhotoSoloFreeze) {
+          stepPhysics(dt);
+          updateMultiplayerAndRivals(dt);
+          updateCarCollisionsAndSparks(dt);
+          updateTropicalRain(dt);
+        }
         updateCamera(dt);
         if (typeof window.__updateSkylineLODs === 'function') window.__updateSkylineLODs(camera.position);
-        if (typeof window.__updateMovieCityProps === 'function') window.__updateMovieCityProps(now * 0.001);
+        const elapsed = isPhotoSoloFreeze ? photoModeState.frozenElapsed : (now * 0.001);
+        if (typeof window.__updateMovieCityProps === 'function') window.__updateMovieCityProps(elapsed);
         if (window.__asphaltPomUniforms && window.__asphaltPomUniforms.uWetness.value > 0.01) {
-          window.__asphaltPomUniforms.uTime.value = performance.now() * 0.001;
+          window.__asphaltPomUniforms.uTime.value = elapsed;
         }
-        updateAudio();
-
-        const elapsed = now * 0.001;
+        if (!isPhotoSoloFreeze) updateAudio();
         godRayUniforms.uTime.value = elapsed;
         lensFlareSprite.position.copy(camera.position).addScaledVector(sunDir, 1200);
         // Gentle ocean-breeze sway on Miami palm fronds (throttled & zero per-frame allocation)
@@ -15556,7 +15874,7 @@
 
         // Speed Vignette & Peripheral Motion Blur (strictly invisible below 140 km/h & in showroom)
         {
-          const inLobby = typeof raceState !== 'undefined' && raceState.phase === 'lobby';
+          const inLobby = (typeof raceState !== 'undefined' && raceState.phase === 'lobby') || (typeof photoModeState !== 'undefined' && photoModeState.active);
           const speedKmh = Math.abs(carState.speed) * 3.6;
           const isNitro = !!carState.isNitro;
           const speedRamp = inLobby ? 0.0 : Math.max(0.0, Math.min(1.0, (speedKmh - 140.0) / 145.0));
