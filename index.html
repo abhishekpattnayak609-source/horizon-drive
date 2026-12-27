@@ -4284,19 +4284,18 @@
             }
           }
 
-          // 5. Lively Beachfront: Colorful Beach Umbrellas, Lounge Chairs, Lifeguard Towers & Cruising Yachts!
+          // 5. Lively Beachfront: Strictly clamped to coastal dry-sand strip grounded to getTerrainHeight (ZERO infield/floating props!)
           if (i % 3 === 0) {
-            // Beach umbrella + twin lounge chairs strictly inside narrow dry-sand zone (>= 4.5m outside boardwalk, >= 5.2m behind shoreline)
-            const uDist = ROAD_HALF + 14.5 + cRand() * 6.8;
+            const uDist = ROAD_HALF + 14.2 + cRand() * 6.0;
             const ux = s.x + rx * oceanSign * uDist;
             const uz = s.z + rz * oceanSign * uDist;
+            const qU = queryNearestRoad(ux, uz);
             const uy = getTerrainHeight(ux, uz);
-            if (uy > WATER_Y + 0.55) {
+            if (qU.sample && qU.outward && qU.dist >= ROAD_HALF + 11.5 && qU.dist <= ROAD_HALF + 22.5 && uy > WATER_Y + 0.75) {
               umbrellaPlacements.push({ x: ux, y: uy, z: uz, yaw: yaw + cRand() * 0.4, colorIdx: i % 4, isCafe: false });
             }
           }
           if (i % 5 === 2) {
-            // Inland sidewalk café patio umbrella right outside Art Deco hotels/clubs
             umbrellaPlacements.push({
               x: s.x + rx * inlandSign * (ROAD_HALF + 6.8),
               y: s.y + 0.24,
@@ -4305,12 +4304,12 @@
             });
           }
           if (i % 10 === 4) {
-            // Classic Miami pastel lifeguard tower centered on the dry-sand strip (7.5m outside boardwalk, 9m behind shoreline)
-            const lDist = ROAD_HALF + 17.5;
+            const lDist = ROAD_HALF + 16.8;
             const lx = s.x + rx * oceanSign * lDist;
             const lz = s.z + rz * oceanSign * lDist;
+            const qL = queryNearestRoad(lx, lz);
             const ly = getTerrainHeight(lx, lz);
-            if (ly > WATER_Y + 0.7) {
+            if (qL.sample && qL.outward && qL.dist >= ROAD_HALF + 12.0 && qL.dist <= ROAD_HALF + 21.5 && ly > WATER_Y + 0.90) {
               lifeguardPlacements.push({ x: lx, y: ly, z: lz, yaw: yaw + (oceanSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5), colorIdx: i % 3 });
             }
           }
@@ -4668,15 +4667,7 @@
               });
             }
 
-            // Distant parked / cruising boulevard traffic silhouettes on parallel inland service avenue (never on race track!)
-            const tDist = ROAD_HALF + 17.6 + ((i % 2) * 3.1);
-            trafficPlacements.push({
-              x: s.x + rx * inSign * tDist,
-              y: s.y + 0.08,
-              z: s.z + rz * inSign * tDist,
-              yaw: yaw + ((i % 2 === 0) ? 0 : Math.PI),
-              colorIdx: i % 5
-            });
+            // Removed placeholder boxy traffic silhouettes so zero floating blue/black blocks ever appear in the sandy infield
           }
 
           const dObj = new THREE.Object3D();
@@ -5997,12 +5988,25 @@
           oceanMatRef.uniforms.uSkyTopColor.value.setHex(p.top);
           oceanMatRef.uniforms.uHorizonColor.value.setHex(p.horizon);
           // Rich Miami turquoise near beach -> deep vibrant cerulean/cobalt offshore (midnight indigo + neon shimmer at night)
-          oceanMatRef.uniforms.uDeepColor.value.setHex(p.name === 'WET NIGHT' ? 0x020b29 : (p.name === 'DAY' ? 0x023078 : 0x042860));
-          oceanMatRef.uniforms.uShallowColor.value.setHex(p.name === 'WET NIGHT' ? 0x0b3c6c : (p.name === 'DAY' ? 0x00c2d4 : 0x06a2ba));
+          // Vibrant sunlit Miami turquoise shallows -> luminous cerulean blue offshore in Day & Sunset; moody neon indigo at Wet Night
+          oceanMatRef.uniforms.uDeepColor.value.setHex(p.name === 'WET NIGHT' ? 0x04153d : (p.name === 'DAY' ? 0x0e7ad0 : 0x115ea8));
+          oceanMatRef.uniforms.uShallowColor.value.setHex(p.name === 'WET NIGHT' ? 0x0d467a : (p.name === 'DAY' ? 0x1ee6ec : 0x16c2cf));
           if (oceanMatRef.uniforms.uNightMode) oceanMatRef.uniforms.uNightMode.value = (timeIndex === 2) ? 1.0 : 0.0;
           oceanMatRef.uniforms.uFogColor.value.setHex(p.fogColor);
           // Keep offshore cobalt vibrant instead of washing into pale horizon fog
           oceanMatRef.uniforms.uFogDensity.value = p.fogDensity * 0.58;
+        }
+        if (window.__oasisWaterMat && window.__oasisWaterMat.uniforms) {
+          const ou = window.__oasisWaterMat.uniforms;
+          ou.uSunDir.value.copy(p.sunDir);
+          ou.uSunColor.value.setHex(p.sunCol);
+          ou.uSkyTopColor.value.setHex(p.top);
+          ou.uHorizonColor.value.setHex(p.horizon);
+          ou.uDeepColor.value.setHex(p.name === 'WET NIGHT' ? 0x061f4a : (p.name === 'DAY' ? 0x0b84cc : 0x0e6aaa));
+          ou.uShallowColor.value.setHex(p.name === 'WET NIGHT' ? 0x105478 : (p.name === 'DAY' ? 0x24efe4 : 0x1ccac4));
+          ou.uFogColor.value.setHex(p.fogColor);
+          ou.uFogDensity.value = p.fogDensity * 0.62;
+          ou.uNightMode.value = (timeIndex === 2) ? 1.0 : 0.0;
         }
         if (window.__seawallSprayMat) {
           window.__seawallSprayMat.uniforms.uTint.value.setHex(p.name === 'WET NIGHT' ? 0x9ec5e8 : p.horizon);
@@ -7675,28 +7679,30 @@
                     vec3 rippleN = vec3((n1 - 0.5) * 0.36 + (n2 - 0.5) * 0.22, 1.0, (n2 - 0.5) * 0.36 - (n1 - 0.5) * 0.22);
                     vec3 N = normalize(mix(vNormal, normalize(vNormal + rippleN * 0.55), detailFade));
 
-                    // Physical Beer-Lambert depth absorption aligned with the pulled-in ~16.5m beach shoreline
+                    // Luminous Physical Beer-Lambert depth absorption (vibrant Miami turquoise shallows -> rich sunlit cerulean offshore)
                     float radial = length(wp);
-                    float approxDepth = clamp((radial - 204.0) * 0.082, 0.08, 24.0);
-                    vec3 transmittance = exp(-approxDepth * vec3(0.48, 0.16, 0.055));
-                    float shallowMix = clamp(transmittance.g * 0.85 + transmittance.r * 0.22, 0.0, 1.0);
+                    float approxDepth = clamp((radial - 204.0) * 0.068, 0.06, 22.0);
+                    vec3 transmittance = exp(-approxDepth * vec3(0.32, 0.095, 0.032));
+                    float shallowMix = clamp(transmittance.g * 0.88 + transmittance.r * 0.24, 0.0, 1.0);
                     vec3 waterBody = mix(uDeepColor, uShallowColor, shallowMix);
-                    // Rich turquoise subsurface wave-crest scatter when backlit by sun
-                    float sss = pow(max(0.0, dot(V, -uSunDir + N * 0.38)), 2.8) * max(0.0, vWaveH + 0.40) * 0.52;
-                    waterBody += uShallowColor * mix(uSunColor, vec3(0.25, 0.95, 1.0), 0.45) * sss;
+                    // Sunlit tropical turquoise subsurface wave-crest scatter (glows on backlit rolling swells in Day/Sunset)
+                    float dayLift = 1.0 - uNightMode * 0.72;
+                    float sss = pow(max(0.0, dot(V, -uSunDir + N * 0.42)), 2.4) * max(0.0, vWaveH + 0.48) * 0.78 * dayLift;
+                    waterBody += uShallowColor * mix(uSunColor, vec3(0.18, 0.98, 1.0), 0.55) * sss;
+                    waterBody += vec3(0.02, 0.11, 0.16) * (0.35 + 0.65 * shallowMix) * dayLift;
 
-                    // Balanced Fresnel HDRI sky reflection (capped so deep blue ocean NEVER washes out white/sand at low camera angles!)
+                    // Crisp Fresnel HDRI sky reflection (luminous coastal blue-cyan sheen without washing out white or crushing dark)
                     float ndv = max(dot(N, V), 0.001);
-                    float fresnel = 0.03 + 0.97 * pow(1.0 - ndv, 4.2);
+                    float fresnel = 0.04 + 0.96 * pow(1.0 - ndv, 3.8);
                     vec3 R = reflect(-V, N);
-                    vec3 skyRefl = mix(uHorizonColor, uSkyTopColor, clamp(pow(max(R.y, 0.0), 0.42), 0.0, 1.0));
-                    skyRefl = mix(uDeepColor * 1.45, skyRefl, 0.68);
+                    vec3 skyRefl = mix(uHorizonColor, uSkyTopColor, clamp(pow(max(R.y, 0.0), 0.38), 0.0, 1.0));
+                    skyRefl = mix(uDeepColor * 1.38 + vec3(0.04, 0.12, 0.20) * dayLift, skyRefl, 0.72);
 
                     // Sparkling dual-lobe solar specular sun-path glitter + Wet Night cyan/magenta neon water shimmer
                     vec3 sDir = normalize(uSunDir);
-                    float specSparkle = pow(max(dot(R, sDir), 0.0), 280.0) * 3.1;
-                    float specPath = pow(max(dot(R, sDir), 0.0), 34.0) * 0.48;
-                    vec3 col = mix(waterBody, skyRefl, clamp(fresnel * 0.54, 0.05, 0.52));
+                    float specSparkle = pow(max(dot(R, sDir), 0.0), 220.0) * 3.8;
+                    float specPath = pow(max(dot(R, sDir), 0.0), 28.0) * 0.62;
+                    vec3 col = mix(waterBody, skyRefl, clamp(fresnel * 0.58, 0.08, 0.56));
                     col += uSunColor * (specSparkle + specPath);
                     if (uNightMode > 0.5) {
                       float neonWave = pow(max(0.0, sin(wp.x * 0.08 + n1 * 5.0 - uTime * 1.8) * 0.5 + 0.5), 4.0);
@@ -8545,6 +8551,569 @@
               streetSignsAndSignals: signPos.length,
               trashBins: binPos.length,
               palmPlanterGrates: planterPos.length
+            };
+          }
+
+          // =========================================================================
+          // DESERT SAND INFIELD: CENTRAL TURQUOISE OASIS POND, LAYERED SAND CLIFFS,
+          // GPU-INSTANCED SAGUARO CACTI, COCONUT PALMS & DESERT SCRUB (100% CLEAR OF ROAD)
+          // =========================================================================
+          if (!window.__desertOasisBuilt && typeof roadSamples !== 'undefined' && roadSamples.length > 0) {
+            window.__desertOasisBuilt = true;
+            const oasisGrp = new THREE.Group();
+            oasisGrp.name = 'Desert_Oasis_Infield';
+            const anisoMax = window.__maxGpuAnisotropy || 1;
+            let oSeed = 918273;
+            const oRand = () => { oSeed = (oSeed * 1664525 + 1013904223) >>> 0; return oSeed / 4294967296; };
+
+            // Exact centroid of the closed highway loop (~250m clear of every road point)
+            const OASIS_CX = -11.0;
+            const OASIS_CZ = 6.0;
+            const OASIS_RX = 54.0;
+            const OASIS_RZ = 40.0;
+            const oasisCenterGroundY = getTerrainHeight(OASIS_CX, OASIS_CZ);
+            const OASIS_WATER_Y = oasisCenterGroundY - 0.55;
+
+            // Helper: organic oval radius multiplier for natural lagoon shape
+            const oasisOutline = (ang) => 1.0 + 0.14 * Math.sin(ang * 2.0 + 0.5) + 0.08 * Math.cos(ang * 3.0 - 0.9) + 0.05 * Math.sin(ang * 5.0 + 1.1);
+            const oasisNormDist = (x, z) => {
+              const dx = (x - OASIS_CX) / OASIS_RX;
+              const dz = (z - OASIS_CZ) / OASIS_RZ;
+              const ang = Math.atan2(dz, dx);
+              return Math.hypot(dx, dz) / oasisOutline(ang);
+            };
+            const minDistToHighway = (x, z) => {
+              let minD2 = Infinity;
+              for (let k = 0; k < roadSamples.length; k++) {
+                const s = roadSamples[k];
+                const d2 = (x - s.x) * (x - s.x) + (z - s.z) * (z - s.z);
+                if (d2 < minD2) minD2 = d2;
+              }
+              return Math.sqrt(minD2);
+            };
+            const isInsideHighwayLoop = (x, z) => {
+              let inside = false;
+              const n = roadSamples.length;
+              for (let i = 0, j = n - 1; i < n; j = i++) {
+                const xi = roadSamples[i].x, zi = roadSamples[i].z;
+                const xj = roadSamples[j].x, zj = roadSamples[j].z;
+                if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / ((zj - zi) || 1e-6) + xi)) {
+                  inside = !inside;
+                }
+              }
+              return inside;
+            };
+
+            // 1) Sculpted Sunken Oasis Basin & Dark Damp Wet-Sand Shoreline Ring
+            const RINGS = 28, SEGS = 64;
+            const basinPos = [], basinUvs = [], basinCols = [], basinIdx = [];
+            for (let ri = 0; ri <= RINGS; ri++) {
+              const frac = ri / RINGS; // 0 = center, 1 = outer blend (1.58x oasis radius)
+              const nr = frac * 1.58;
+              for (let si = 0; si <= SEGS; si++) {
+                const ang = (si / SEGS) * Math.PI * 2;
+                const radScale = oasisOutline(ang);
+                const wx = OASIS_CX + Math.cos(ang) * OASIS_RX * radScale * nr;
+                const wz = OASIS_CZ + Math.sin(ang) * OASIS_RZ * radScale * nr;
+                const baseH = getTerrainHeight(wx, wz);
+                let wy;
+                if (nr < 1.0) {
+                  // Sunken lagoon bed (-2.6m at center rising cleanly to water edge)
+                  const bedT = Math.pow(nr, 1.7);
+                  wy = (OASIS_WATER_Y - 2.6) * (1.0 - bedT) + (OASIS_WATER_Y + 0.12) * bedT;
+                } else if (nr < 1.24) {
+                  // Gentle raised damp-to-dry sandy berm around the oasis shoreline
+                  const bermT = (nr - 1.0) / 0.24;
+                  const bermArch = Math.sin(bermT * Math.PI) * 0.65;
+                  wy = (OASIS_WATER_Y + 0.12) * (1.0 - bermT) + (baseH + 0.12) * bermT + bermArch;
+                } else {
+                  // Seamless feather back into surrounding terrain height
+                  const fadeT = (nr - 1.24) / 0.34;
+                  wy = (baseH + 0.12) * (1.0 - fadeT) + (baseH - 0.15) * fadeT;
+                }
+                basinPos.push(wx, wy, wz);
+                basinUvs.push(wx * 0.06, wz * 0.06);
+
+                // Vertex color tint: dark damp wet-sand shoreline ring right around nr = 0.85..1.14
+                const wetBand = nr < 1.02 ? 1.0 : Math.max(0.0, 1.0 - (nr - 1.02) / 0.18);
+                const cr = 0.84 * (1.0 - wetBand * 0.44);
+                const cg = 0.72 * (1.0 - wetBand * 0.48);
+                const cb = 0.54 * (1.0 - wetBand * 0.52);
+                basinCols.push(cr, cg, cb);
+              }
+            }
+            for (let ri = 0; ri < RINGS; ri++) {
+              for (let si = 0; si < SEGS; si++) {
+                const a = ri * (SEGS + 1) + si;
+                const b = a + (SEGS + 1);
+                basinIdx.push(a, b, a + 1, b, b + 1, a + 1);
+              }
+            }
+            const basinGeo = new THREE.BufferGeometry();
+            basinGeo.setAttribute('position', new THREE.Float32BufferAttribute(basinPos, 3));
+            basinGeo.setAttribute('uv', new THREE.Float32BufferAttribute(basinUvs, 2));
+            basinGeo.setAttribute('color', new THREE.Float32BufferAttribute(basinCols, 3));
+            basinGeo.setIndex(basinIdx);
+            basinGeo.computeVertexNormals();
+            const basinMat = new THREE.MeshStandardMaterial({
+              vertexColors: true,
+              map: window.__beachSandMat ? window.__beachSandMat.map : null,
+              normalMap: window.__beachSandMat ? window.__beachSandMat.normalMap : null,
+              normalScale: new THREE.Vector2(0.95, 0.95),
+              roughness: 0.48,
+              metalness: 0.04,
+              envMap: scene.environment || cubeRenderTarget.texture,
+              envMapIntensity: 0.55
+            });
+            const basinMesh = new THREE.Mesh(basinGeo, basinMat);
+            basinMesh.receiveShadow = true;
+            oasisGrp.add(basinMesh);
+
+            // 2) Shimmering Turquoise Desert Oasis Pond (Animated Ripples, Depth Absorption, Fresnel & Shore Foam)
+            const wPos = [], wUvs = [], wDepth = [], wIdx = [];
+            const WR = 18, WS = 64;
+            for (let ri = 0; ri <= WR; ri++) {
+              const nr = (ri / WR) * 1.03;
+              for (let si = 0; si <= WS; si++) {
+                const ang = (si / WS) * Math.PI * 2;
+                const radScale = oasisOutline(ang);
+                const wx = OASIS_CX + Math.cos(ang) * OASIS_RX * radScale * nr;
+                const wz = OASIS_CZ + Math.sin(ang) * OASIS_RZ * radScale * nr;
+                wPos.push(wx, OASIS_WATER_Y, wz);
+                wUvs.push(wx * 0.08, wz * 0.08);
+                wDepth.push(Math.max(0.0, 1.0 - nr * nr));
+              }
+            }
+            for (let ri = 0; ri < WR; ri++) {
+              for (let si = 0; si < WS; si++) {
+                const a = ri * (WS + 1) + si;
+                const b = a + (WS + 1);
+                wIdx.push(a, b, a + 1, b, b + 1, a + 1);
+              }
+            }
+            const oasisWaterGeo = new THREE.BufferGeometry();
+            oasisWaterGeo.setAttribute('position', new THREE.Float32BufferAttribute(wPos, 3));
+            oasisWaterGeo.setAttribute('uv', new THREE.Float32BufferAttribute(wUvs, 2));
+            oasisWaterGeo.setAttribute('aDepth', new THREE.Float32BufferAttribute(wDepth, 1));
+            oasisWaterGeo.setIndex(wIdx);
+            oasisWaterGeo.computeVertexNormals();
+
+            const oasisWaterMat = new THREE.ShaderMaterial({
+              uniforms: {
+                uTime: { value: 0 },
+                uSunDir: { value: sunDir.clone() },
+                uSunColor: { value: new THREE.Color(0xffb86c) },
+                uSkyTopColor: { value: new THREE.Color(0x073688) },
+                uHorizonColor: { value: new THREE.Color(0xcbe8ff) },
+                uDeepColor: { value: new THREE.Color(0x0b84cc) },
+                uShallowColor: { value: new THREE.Color(0x24efe4) },
+                uFogColor: { value: new THREE.Color(0xf29f74) },
+                uFogDensity: { value: 0.00018 },
+                uNightMode: { value: 0.0 }
+              },
+              vertexShader: `
+                uniform float uTime;
+                attribute float aDepth;
+                varying vec3 vWorldPos;
+                varying float vDepth;
+                void main() {
+                  vec4 wp = modelMatrix * vec4(position, 1.0);
+                  float rippleY = (sin(wp.x * 0.35 + uTime * 2.1) * cos(wp.z * 0.31 - uTime * 1.7)) * 0.045 * aDepth;
+                  wp.y += rippleY;
+                  vWorldPos = wp.xyz;
+                  vDepth = aDepth;
+                  gl_Position = projectionMatrix * viewMatrix * wp;
+                }
+              `,
+              fragmentShader: `
+                uniform float uTime;
+                uniform vec3 uSunDir;
+                uniform vec3 uSunColor;
+                uniform vec3 uSkyTopColor;
+                uniform vec3 uHorizonColor;
+                uniform vec3 uDeepColor;
+                uniform vec3 uShallowColor;
+                uniform vec3 uFogColor;
+                uniform float uFogDensity;
+                uniform float uNightMode;
+                varying vec3 vWorldPos;
+                varying float vDepth;
+                void main() {
+                  vec2 wp = vWorldPos.xz;
+                  // Animated multi-directional pond surface ripples
+                  float r1 = sin(wp.x * 0.65 + wp.y * 0.42 + uTime * 2.4) * cos(wp.x * 0.38 - wp.y * 0.58 - uTime * 1.9);
+                  float r2 = sin(wp.x * 1.35 - wp.y * 1.12 - uTime * 3.1) * 0.5;
+                  vec3 N = normalize(vec3((r1 + r2) * 0.12, 1.0, (r1 - r2) * 0.12));
+                  vec3 V = normalize(cameraPosition - vWorldPos);
+                  float ndv = max(dot(N, V), 0.001);
+                  float fresnel = 0.05 + 0.95 * pow(1.0 - ndv, 3.6);
+
+                  // Physical depth absorption: crystal-clear sunlit teal shallows -> luminous cerulean center
+                  float dAbsorb = clamp(pow(vDepth, 0.68), 0.0, 1.0);
+                  vec3 body = mix(uShallowColor, uDeepColor, dAbsorb);
+                  vec3 R = reflect(-V, N);
+                  vec3 skyRefl = mix(uHorizonColor, uSkyTopColor, clamp(pow(max(R.y, 0.0), 0.42), 0.0, 1.0));
+                  vec3 col = mix(body, skyRefl, clamp(fresnel * 0.56, 0.08, 0.58));
+
+                  // Sparkling sun specular & delicate shore-edge ripple foam
+                  vec3 sDir = normalize(uSunDir);
+                  float spec = pow(max(dot(R, sDir), 0.0), 190.0) * 3.2 + pow(max(dot(R, sDir), 0.0), 26.0) * 0.36;
+                  col += uSunColor * spec;
+                  float shoreFoam = smoothstep(0.16, 0.02, vDepth) * (0.55 + 0.45 * sin(wp.x * 0.9 + wp.y * 0.7 - uTime * 2.5));
+                  col = mix(col, mix(vec3(0.92, 0.98, 1.0), uSunColor, 0.2), shoreFoam * 0.58 * (1.0 - uNightMode * 0.5));
+
+                  float distCam = length(cameraPosition - vWorldPos);
+                  float fogF = 1.0 - exp(-pow(distCam * uFogDensity, 2.0));
+                  col = mix(col, uFogColor, clamp(fogF, 0.0, 1.0));
+                  gl_FragColor = vec4(col, smoothstep(0.0, 0.05, vDepth));
+                }
+              `,
+              transparent: true,
+              depthWrite: true,
+              side: THREE.DoubleSide
+            });
+            window.__oasisWaterMat = oasisWaterMat;
+            const oasisWaterMesh = new THREE.Mesh(oasisWaterGeo, oasisWaterMat);
+            oasisWaterMesh.receiveShadow = true;
+            oasisGrp.add(oasisWaterMesh);
+
+            // 3) Procedural Layered Sandstone PBR Material for Small Sand Cliffs & Rock Ridges
+            const ssSize = 512;
+            const ssAlbC = document.createElement('canvas'); ssAlbC.width = ssSize; ssAlbC.height = ssSize;
+            const ssNrmC = document.createElement('canvas'); ssNrmC.width = ssSize; ssNrmC.height = ssSize;
+            const ssRghC = document.createElement('canvas'); ssRghC.width = ssSize; ssRghC.height = ssSize;
+            const ssAlbG = ssAlbC.getContext('2d'), ssNrmG = ssNrmC.getContext('2d'), ssRghG = ssRghC.getContext('2d');
+            const ssAImg = ssAlbG.createImageData(ssSize, ssSize);
+            const ssNImg = ssNrmG.createImageData(ssSize, ssSize);
+            const ssRImg = ssRghG.createImageData(ssSize, ssSize);
+            const ssH = new Float32Array(ssSize * ssSize);
+            for (let y = 0; y < ssSize; y++) {
+              const v = y / ssSize;
+              // Wind-carved horizontal sedimentary strata bands
+              const strata = 0.5 + 0.24 * Math.sin(v * Math.PI * 16.0) + 0.14 * Math.sin(v * Math.PI * 38.0 + 1.4) + 0.08 * Math.cos(v * Math.PI * 74.0);
+              for (let x = 0; x < ssSize; x++) {
+                const u = x / ssSize;
+                const warp = Math.sin(u * Math.PI * 4.0 + v * 6.0) * 0.10;
+                const grain = (oRand() - 0.5) * 0.14;
+                ssH[y * ssSize + x] = Math.max(0.0, Math.min(1.0, strata + warp + grain));
+              }
+            }
+            for (let y = 0; y < ssSize; y++) {
+              const ym = (y - 1 + ssSize) & (ssSize - 1), yp = (y + 1) & (ssSize - 1);
+              for (let x = 0; x < ssSize; x++) {
+                const xm = (x - 1 + ssSize) & (ssSize - 1), xp = (x + 1) & (ssSize - 1);
+                const idx = y * ssSize + x;
+                const h = ssH[idx];
+                const p4 = idx * 4;
+                // Warm golden-ochre / terracotta sandstone strata
+                ssAImg.data[p4]     = Math.round(162 + h * 46);
+                ssAImg.data[p4 + 1] = Math.round(122 + h * 42);
+                ssAImg.data[p4 + 2] = Math.round(82  + h * 34);
+                ssAImg.data[p4 + 3] = 255;
+
+                const dx = (ssH[y * ssSize + xm] - ssH[y * ssSize + xp]) * 3.4;
+                const dy = (ssH[ym * ssSize + x] - ssH[yp * ssSize + x]) * 4.2;
+                const inv = 1.0 / Math.hypot(dx, dy, 1.0);
+                ssNImg.data[p4]     = Math.round((dx * inv * 0.5 + 0.5) * 255);
+                ssNImg.data[p4 + 1] = Math.round((dy * inv * 0.5 + 0.5) * 255);
+                ssNImg.data[p4 + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+                ssNImg.data[p4 + 3] = 255;
+
+                const rv = Math.round(212 + (1.0 - h) * 34);
+                ssRImg.data[p4] = rv; ssRImg.data[p4 + 1] = rv; ssRImg.data[p4 + 2] = rv; ssRImg.data[p4 + 3] = 255;
+              }
+            }
+            ssAlbG.putImageData(ssAImg, 0, 0); ssNrmG.putImageData(ssNImg, 0, 0); ssRghG.putImageData(ssRImg, 0, 0);
+            const mkSsTex = (cv, isSRGB) => {
+              const t = new THREE.CanvasTexture(cv);
+              t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+              t.repeat.set(3, 2); t.anisotropy = anisoMax;
+              if (isSRGB && 'encoding' in t) t.encoding = THREE.sRGBEncoding;
+              return t;
+            };
+            const sandstoneMat = new THREE.MeshStandardMaterial({
+              map: mkSsTex(ssAlbC, true),
+              normalMap: mkSsTex(ssNrmC, false),
+              normalScale: new THREE.Vector2(1.45, 1.45),
+              roughnessMap: mkSsTex(ssRghC, false),
+              roughness: 0.90,
+              metalness: 0.03,
+              envMap: scene.environment || cubeRenderTarget.texture,
+              envMapIntensity: 0.36
+            });
+
+            // Sculpt 14 Small Layered Sand Cliffs & Sandstone Ridges around infield perimeter & behind oasis
+            let cliffCount = 0;
+            let minPropRoadClearance = 999;
+            const cliffSpecs = [
+              { ang: 0.25, r: 96, sx: 26, sy: 13.5, sz: 18 },
+              { ang: 0.72, r: 118, sx: 30, sy: 16.0, sz: 22 },
+              { ang: 1.22, r: 102, sx: 24, sy: 11.5, sz: 17 },
+              { ang: 1.78, r: 124, sx: 32, sy: 17.5, sz: 24 },
+              { ang: 2.30, r: 108, sx: 25, sy: 12.0, sz: 18 },
+              { ang: 2.85, r: 116, sx: 28, sy: 14.5, sz: 20 },
+              { ang: 3.42, r: 104, sx: 24, sy: 11.0, sz: 16 },
+              { ang: 3.96, r: 128, sx: 34, sy: 18.0, sz: 24 },
+              { ang: 4.52, r: 110, sx: 26, sy: 13.0, sz: 19 },
+              { ang: 5.08, r: 120, sx: 29, sy: 15.0, sz: 21 },
+              { ang: 5.65, r: 98,  sx: 22, sy: 10.5, sz: 16 },
+              { ang: 0.50, r: 155, sx: 36, sy: 19.0, sz: 26 },
+              { ang: 2.58, r: 150, sx: 34, sy: 16.5, sz: 24 },
+              { ang: 4.25, r: 154, sx: 36, sy: 18.5, sz: 26 }
+            ];
+            const makeCliffGeo = (seedOff) => {
+              const g = new THREE.CylinderGeometry(0.56, 1.0, 1.0, 14, 6);
+              const pos = g.attributes.position;
+              for (let vi = 0; vi < pos.count; vi++) {
+                let vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi);
+                const a = Math.atan2(vz, vx);
+                const terrace = 1.0 + 0.08 * Math.sin(vy * 14.0 + seedOff);
+                const ridge = 1.0 + 0.22 * Math.sin(a * 3.0 + seedOff) + 0.14 * Math.cos(a * 5.0 - seedOff * 1.7);
+                const topFlat = vy > 0.42 ? 0.94 : 1.0;
+                pos.setXYZ(vi, vx * ridge * terrace * topFlat, vy, vz * ridge * terrace * topFlat);
+              }
+              g.computeVertexNormals();
+              return g;
+            };
+            const cliffGeos = [makeCliffGeo(1.1), makeCliffGeo(2.7), makeCliffGeo(4.3)];
+            for (let ci = 0; ci < cliffSpecs.length; ci++) {
+              const sp = cliffSpecs[ci];
+              const cx = OASIS_CX + Math.cos(sp.ang) * sp.r;
+              const cz = OASIS_CZ + Math.sin(sp.ang) * sp.r;
+              const qC = queryNearestRoad(cx, cz);
+              const dRoad = minDistToHighway(cx, cz);
+              if (!isInsideHighwayLoop(cx, cz) || dRoad < ROAD_HALF + 50.0) continue;
+              minPropRoadClearance = Math.min(minPropRoadClearance, dRoad);
+              const cy = getTerrainHeight(cx, cz);
+              const mesh = new THREE.Mesh(cliffGeos[ci % cliffGeos.length], sandstoneMat);
+              mesh.position.set(cx, cy + sp.sy * 0.36 - 1.8, cz);
+              mesh.scale.set(sp.sx, sp.sy, sp.sz);
+              mesh.rotation.y = sp.ang + oRand() * 0.8;
+              mesh.castShadow = true;
+              mesh.receiveShadow = true;
+              oasisGrp.add(mesh);
+              cliffCount++;
+            }
+
+            // 4) GPU-Instanced Desert Saguaro Cacti (Fluted Ribs + Branching Arms), Scrub & Sandstone Boulders
+            const cactiPlacements = [];
+            const scrubPlacements = [];
+            const rockPlacements = [];
+            const oasisPalmPlacements = [];
+
+            // Clustered coconut palms around the oasis shoreline ring
+            const PALM_COUNT = 44;
+            for (let pi = 0; pi < PALM_COUNT; pi++) {
+              const baseAng = (pi / PALM_COUNT) * Math.PI * 2 + (oRand() - 0.5) * 0.18;
+              const nr = 1.06 + oRand() * 0.34;
+              const radS = oasisOutline(baseAng);
+              const px = OASIS_CX + Math.cos(baseAng) * OASIS_RX * radS * nr;
+              const pz = OASIS_CZ + Math.sin(baseAng) * OASIS_RZ * radS * nr;
+              const dRoad = minDistToHighway(px, pz);
+              const qP = queryNearestRoad(px, pz);
+              if (!isInsideHighwayLoop(px, pz) || dRoad < ROAD_HALF + 36.0) continue;
+              minPropRoadClearance = Math.min(minPropRoadClearance, dRoad);
+              const py = Math.max(OASIS_WATER_Y + 0.15, getTerrainHeight(px, pz));
+              oasisPalmPlacements.push({
+                x: px, y: py, z: pz,
+                h: 7.2 + oRand() * 4.8,
+                lean: 0.10 + oRand() * 0.14,
+                yaw: baseAng + (oRand() - 0.5) * 1.4
+              });
+            }
+
+            // Scatter saguaro cacti, desert scrub, and sandstone boulders across the sandy infield
+            for (let attempt = 0; attempt < 420 && cactiPlacements.length < 86; attempt++) {
+              const ang = oRand() * Math.PI * 2;
+              const r = 64.0 + oRand() * 145.0;
+              const x = OASIS_CX + Math.cos(ang) * r;
+              const z = OASIS_CZ + Math.sin(ang) * r;
+              if (oasisNormDist(x, z) < 1.18) continue;
+              const q = queryNearestRoad(x, z);
+              const dRoad = minDistToHighway(x, z);
+              if (!isInsideHighwayLoop(x, z) || dRoad < ROAD_HALF + 38.0) continue;
+              minPropRoadClearance = Math.min(minPropRoadClearance, dRoad);
+              const y = getTerrainHeight(x, z);
+              cactiPlacements.push({ x, y, z, s: 0.78 + oRand() * 0.72, yaw: oRand() * Math.PI * 2 });
+            }
+            for (let attempt = 0; attempt < 360 && scrubPlacements.length < 110; attempt++) {
+              const ang = oRand() * Math.PI * 2;
+              const r = 54.0 + oRand() * 155.0;
+              const x = OASIS_CX + Math.cos(ang) * r;
+              const z = OASIS_CZ + Math.sin(ang) * r;
+              if (oasisNormDist(x, z) < 1.06) continue;
+              const q = queryNearestRoad(x, z);
+              const dRoad = minDistToHighway(x, z);
+              if (!isInsideHighwayLoop(x, z) || dRoad < ROAD_HALF + 36.0) continue;
+              const y = getTerrainHeight(x, z);
+              scrubPlacements.push({ x, y, z, s: 0.7 + oRand() * 0.9, yaw: oRand() * Math.PI * 2 });
+            }
+            for (let attempt = 0; attempt < 300 && rockPlacements.length < 90; attempt++) {
+              const ang = oRand() * Math.PI * 2;
+              const r = 56.0 + oRand() * 155.0;
+              const x = OASIS_CX + Math.cos(ang) * r;
+              const z = OASIS_CZ + Math.sin(ang) * r;
+              if (oasisNormDist(x, z) < 1.05) continue;
+              const q = queryNearestRoad(x, z);
+              const dRoad = minDistToHighway(x, z);
+              if (!isInsideHighwayLoop(x, z) || dRoad < ROAD_HALF + 36.0) continue;
+              const y = getTerrainHeight(x, z);
+              rockPlacements.push({ x, y, z, sx: 1.2 + oRand() * 2.4, sy: 0.8 + oRand() * 1.5, sz: 1.2 + oRand() * 2.2, yaw: oRand() * Math.PI * 2 });
+            }
+
+            const oDummy = new THREE.Object3D();
+
+            // Instanced Saguaro Cacti (Main ribbed trunk + 2 curved branching arms)
+            if (cactiPlacements.length) {
+              const cactusMat = new THREE.MeshStandardMaterial({
+                color: 0x3f6e38, roughness: 0.82, metalness: 0.02,
+                emissive: new THREE.Color(0x162e10), emissiveIntensity: 0.14
+              });
+              const trunkGeo = new THREE.CylinderGeometry(0.24, 0.30, 4.2, 8);
+              const armGeo = new THREE.CylinderGeometry(0.16, 0.19, 1.55, 7);
+              const cTrunkInst = new THREE.InstancedMesh(trunkGeo, cactusMat, cactiPlacements.length);
+              const cArm1Inst = new THREE.InstancedMesh(armGeo, cactusMat, cactiPlacements.length);
+              const cArm2Inst = new THREE.InstancedMesh(armGeo, cactusMat, cactiPlacements.length);
+              cTrunkInst.castShadow = true; cTrunkInst.receiveShadow = true;
+              cArm1Inst.castShadow = true; cArm2Inst.castShadow = true;
+              cactiPlacements.forEach((p, idx) => {
+                oDummy.position.set(p.x, p.y + 2.0 * p.s, p.z);
+                oDummy.rotation.set(0, p.yaw, 0);
+                oDummy.scale.set(p.s, p.s, p.s);
+                oDummy.updateMatrix();
+                cTrunkInst.setMatrixAt(idx, oDummy.matrix);
+
+                const cosY = Math.cos(p.yaw), sinY = Math.sin(p.yaw);
+                oDummy.position.set(p.x + cosY * 0.42 * p.s, p.y + 2.45 * p.s, p.z - sinY * 0.42 * p.s);
+                oDummy.rotation.set(0, p.yaw, -0.28);
+                oDummy.scale.set(p.s, p.s, p.s);
+                oDummy.updateMatrix();
+                cArm1Inst.setMatrixAt(idx, oDummy.matrix);
+
+                oDummy.position.set(p.x - cosY * 0.40 * p.s, p.y + 1.95 * p.s, p.z + sinY * 0.40 * p.s);
+                oDummy.rotation.set(0, p.yaw, 0.32);
+                oDummy.scale.set(p.s * 0.88, p.s * 0.88, p.s * 0.88);
+                oDummy.updateMatrix();
+                cArm2Inst.setMatrixAt(idx, oDummy.matrix);
+              });
+              cTrunkInst.instanceMatrix.needsUpdate = true;
+              cArm1Inst.instanceMatrix.needsUpdate = true;
+              cArm2Inst.instanceMatrix.needsUpdate = true;
+              oasisGrp.add(cTrunkInst, cArm1Inst, cArm2Inst);
+            }
+
+            // Instanced Desert Scrub / Agave Rosettes
+            if (scrubPlacements.length) {
+              const scrubGeo = new THREE.DodecahedronGeometry(0.85, 0);
+              const scrubMat = new THREE.MeshStandardMaterial({ color: 0x5c7538, roughness: 0.90, metalness: 0.0 });
+              const scrubInst = new THREE.InstancedMesh(scrubGeo, scrubMat, scrubPlacements.length);
+              scrubInst.castShadow = true; scrubInst.receiveShadow = true;
+              scrubPlacements.forEach((p, idx) => {
+                oDummy.position.set(p.x, p.y + 0.35 * p.s, p.z);
+                oDummy.rotation.set(0.12, p.yaw, 0);
+                oDummy.scale.set(p.s * 1.15, p.s * 0.62, p.s * 1.15);
+                oDummy.updateMatrix();
+                scrubInst.setMatrixAt(idx, oDummy.matrix);
+              });
+              scrubInst.instanceMatrix.needsUpdate = true;
+              oasisGrp.add(scrubInst);
+            }
+
+            // Instanced Weathered Sandstone Boulders
+            if (rockPlacements.length) {
+              const rockGeo = new THREE.DodecahedronGeometry(1.0, 1);
+              const rockInst = new THREE.InstancedMesh(rockGeo, sandstoneMat, rockPlacements.length);
+              rockInst.castShadow = true; rockInst.receiveShadow = true;
+              rockPlacements.forEach((p, idx) => {
+                oDummy.position.set(p.x, p.y + p.sy * 0.32, p.z);
+                oDummy.rotation.set(0.2, p.yaw, 0.15);
+                oDummy.scale.set(p.sx, p.sy, p.sz);
+                oDummy.updateMatrix();
+                rockInst.setMatrixAt(idx, oDummy.matrix);
+              });
+              rockInst.instanceMatrix.needsUpdate = true;
+              oasisGrp.add(rockInst);
+            }
+
+            // Instanced Oasis Coconut Palm Trees (Curved Trunks + Coconuts + Warm SSS Feathered Fronds)
+            if (oasisPalmPlacements.length && window.__foliageSharedMats) {
+              const fMats = window.__foliageSharedMats;
+              const pTrunkGeo = new THREE.CylinderGeometry(0.16, 0.34, 1.0, 7, 5);
+              const tp = pTrunkGeo.attributes.position;
+              for (let vi = 0; vi < tp.count; vi++) {
+                const vy = tp.getY(vi) + 0.5; // 0..1
+                tp.setXYZ(vi, tp.getX(vi) + vy * vy * 0.18, vy, tp.getZ(vi));
+              }
+              pTrunkGeo.computeVertexNormals();
+              const pTrunkInst = new THREE.InstancedMesh(pTrunkGeo, fMats.barkMat, oasisPalmPlacements.length);
+              pTrunkInst.castShadow = true; pTrunkInst.receiveShadow = true;
+
+              const pCocoGeo = new THREE.SphereGeometry(0.24, 6, 5);
+              const pCocoInst = new THREE.InstancedMesh(pCocoGeo, fMats.coconutMat, oasisPalmPlacements.length * 3);
+
+              // Arched feathered coconut palm frond geometry
+              const pFrondGeo = new THREE.PlaneGeometry(1.45, 4.4, 2, 6);
+              pFrondGeo.translate(0, 2.2, 0);
+              const fp = pFrondGeo.attributes.position;
+              for (let vi = 0; vi < fp.count; vi++) {
+                const fy = fp.getY(vi) / 4.4;
+                const droop = -fy * fy * 1.55;
+                fp.setXYZ(vi, fp.getX(vi) * (1.0 - fy * 0.55), fp.getY(vi), fp.getZ(vi) + droop);
+              }
+              pFrondGeo.rotateX(Math.PI * 0.38);
+              pFrondGeo.computeVertexNormals();
+              const FRONDS_PER_PALM = 7;
+              const pFrondInst = new THREE.InstancedMesh(pFrondGeo, fMats.frondMat, oasisPalmPlacements.length * FRONDS_PER_PALM);
+              pFrondInst.castShadow = true;
+
+              let fIdx = 0, cIdx = 0;
+              oasisPalmPlacements.forEach((p, idx) => {
+                oDummy.position.set(p.x, p.y - 0.3, p.z);
+                oDummy.rotation.set(0, p.yaw, 0);
+                oDummy.scale.set(1.0, p.h, 1.0);
+                oDummy.updateMatrix();
+                pTrunkInst.setMatrixAt(idx, oDummy.matrix);
+
+                const topX = p.x + Math.cos(p.yaw) * 0.18 * p.h;
+                const topY = p.y - 0.3 + p.h;
+                const topZ = p.z - Math.sin(p.yaw) * 0.18 * p.h;
+
+                for (let ci = 0; ci < 3; ci++) {
+                  const ca = p.yaw + ci * 2.09;
+                  oDummy.position.set(topX + Math.cos(ca) * 0.28, topY - 0.35, topZ + Math.sin(ca) * 0.28);
+                  oDummy.rotation.set(0, 0, 0);
+                  oDummy.scale.set(1, 1, 1);
+                  oDummy.updateMatrix();
+                  pCocoInst.setMatrixAt(cIdx++, oDummy.matrix);
+                }
+
+                for (let fi = 0; fi < FRONDS_PER_PALM; fi++) {
+                  const fa = p.yaw + (fi / FRONDS_PER_PALM) * Math.PI * 2;
+                  oDummy.position.set(topX, topY, topZ);
+                  oDummy.rotation.set(0, fa, 0);
+                  const fs = 0.85 + (fi % 3) * 0.12;
+                  oDummy.scale.set(fs, fs, fs);
+                  oDummy.updateMatrix();
+                  pFrondInst.setMatrixAt(fIdx++, oDummy.matrix);
+                }
+              });
+              pTrunkInst.instanceMatrix.needsUpdate = true;
+              pCocoInst.instanceMatrix.needsUpdate = true;
+              pFrondInst.instanceMatrix.needsUpdate = true;
+              oasisGrp.add(pTrunkInst, pCocoInst, pFrondInst);
+            }
+
+            scene.add(oasisGrp);
+            window.__infieldOasisAudit = {
+              oasisCenter: [OASIS_CX, OASIS_CZ],
+              oasisWaterY: +OASIS_WATER_Y.toFixed(2),
+              sandCliffs: cliffCount,
+              saguaroCacti: cactiPlacements.length,
+              oasisCoconutPalms: oasisPalmPlacements.length,
+              desertScrub: scrubPlacements.length,
+              sandstoneBoulders: rockPlacements.length,
+              minClearanceToRoad: +minPropRoadClearance.toFixed(1),
+              floatingTrafficBlocksRemoved: true
             };
           }
 
@@ -13312,31 +13881,30 @@
 
         fwdSpeed = Math.max(-maxReverseSpeed, Math.min(maxForwardSpeed, fwdSpeed));
 
-        // Faster, snappier speed-sensitive steering (~2.2x faster ramp-in, ~1.8x faster self-centering, +35% low-to-mid yaw authority)
+        // Ultra-responsive steering (+45% ramp-in, +35% self-centering, +25% overall yaw authority & tighter cornering grip)
         const speedMag = Math.abs(fwdSpeed);
         const steerInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-        const speedSteerCurve = 1.0 / (1.0 + speedMag * 0.0155);
-        const targetSteer = steerInput * 0.50 * speedSteerCurve;
-        const steerRate = Math.abs(steerInput) > 0.01 ? 15.0 : 17.0; // Instant agile turn-in & crisp self-centering
+        const speedSteerCurve = 1.0 / (1.0 + speedMag * 0.0135);
+        const targetSteer = steerInput * 0.52 * speedSteerCurve;
+        const steerRate = Math.abs(steerInput) > 0.01 ? 21.8 : 23.0; // Near-instant turn-in & crisp self-centering return
         carState.steerAngle += (targetSteer - carState.steerAngle) * (1 - Math.exp(-steerRate * dt));
 
         if (speedMag > 0.25) {
           const dirSign = fwdSpeed >= 0 ? 1 : -1;
-          const turnAuthority = Math.min(1, speedMag / 5.2);
-          // +35% yaw authority at 0-150 km/h (0-42 m/s), smoothly tamed above 180-200+ km/h for rock-solid high-speed control
-          const highSpeedExcess = Math.max(0, speedMag - 42.0);
-          const highSpeedPlanted = 1 / (1 + speedMag * 0.0125 + highSpeedExcess * 0.014);
-          const driftBoost = keys.handbrake ? 1.56 : 1.0;
-          carState.yaw += carState.steerAngle * 3.35 * turnAuthority * highSpeedPlanted * driftBoost * dirSign * dt;
+          const turnAuthority = Math.min(1, speedMag / 4.6);
+          const highSpeedExcess = Math.max(0, speedMag - 44.0);
+          const highSpeedPlanted = 1 / (1 + speedMag * 0.0120 + highSpeedExcess * 0.0125);
+          const driftBoost = keys.handbrake ? 1.58 : 1.0;
+          carState.yaw += carState.steerAngle * 4.19 * turnAuthority * highSpeedPlanted * driftBoost * dirSign * dt;
 
           if (keys.handbrake && Math.abs(steerInput) > 0 && speedMag > 7) {
-            latSpeed += -steerInput * 16.5 * dt;
+            latSpeed += -steerInput * 17.0 * dt;
           }
         }
 
-        // Responsive handbrake drift with quick counter-steer recovery
+        // Tighter cornering lateral grip + snappy handbrake drift with fast counter-steer recovery
         const isCounterSteer = keys.handbrake && Math.abs(steerInput) > 0 && (steerInput * latSpeed > 0);
-        const lateralGrip = keys.handbrake ? (isCounterSteer ? 3.8 : 1.45) : (10.4 * curCarSpec.gripMul);
+        const lateralGrip = keys.handbrake ? (isCounterSteer ? 4.4 : 1.45) : (12.2 * curCarSpec.gripMul);
         latSpeed *= Math.max(0, 1 - lateralGrip * dt);
 
         const newFwdX = Math.sin(carState.yaw), newFwdZ = Math.cos(carState.yaw);
@@ -13420,7 +13988,7 @@
         let dVisYaw = carState.yaw - carState.visualYaw;
         while (dVisYaw > Math.PI) dVisYaw -= Math.PI * 2;
         while (dVisYaw < -Math.PI) dVisYaw += Math.PI * 2;
-        carState.visualYaw += dVisYaw * (1 - Math.exp(-22 * dt));
+        carState.visualYaw += dVisYaw * (1 - Math.exp(-28 * dt));
 
         // Realistic chassis weight transfer: gentle nose lift on hard accel/Nitro, subtle nose dip on braking, smooth cornering roll
         const rawAccel = (fwdSpeed - (carState.prevSpeed || 0)) / Math.max(dt, 0.004);
@@ -16482,6 +17050,7 @@
 
         // Step Custom Gerstner Ocean Shader, GPU Seawall Spray & Buoyancy Bobbing (Zero Allocations!)
         if (window.__oceanShaderMat) window.__oceanShaderMat.uniforms.uTime.value = elapsed;
+        if (window.__oasisWaterMat) window.__oasisWaterMat.uniforms.uTime.value = elapsed;
         if (window.__seawallSprayMat) window.__seawallSprayMat.uniforms.uTime.value = elapsed;
         if (frameCount % 2 === 0 && (window.__buoyantBuoys || window.__buoyantYachts)) {
           const bDummy = window.__buoyDummy || (window.__buoyDummy = new THREE.Object3D());
