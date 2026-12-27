@@ -1877,7 +1877,38 @@
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.96;
+      renderer.toneMappingExposure = 1.02;
+
+      // Maximum supported GPU anisotropic filtering (capped at 16) for razor-sharp angled facades, cars & asphalt
+      const MAX_GPU_ANISO = Math.min(16, (renderer.capabilities && typeof renderer.capabilities.getMaxAnisotropy === 'function')
+        ? Math.max(1, renderer.capabilities.getMaxAnisotropy()) : 1);
+      window.__maxGpuAnisotropy = MAX_GPU_ANISO;
+      const ANISO_TEX_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'bumpMap', 'clearcoatNormalMap', 'alphaMap'];
+      window.__applyMaxAnisotropy = function(target) {
+        if (!target) return 0;
+        let count = 0;
+        const applyMat = (m) => {
+          if (!m) return;
+          for (let i = 0; i < ANISO_TEX_SLOTS.length; i++) {
+            const t = m[ANISO_TEX_SLOTS[i]];
+            if (t && t.isTexture && t.anisotropy !== MAX_GPU_ANISO) {
+              t.anisotropy = MAX_GPU_ANISO;
+              t.needsUpdate = true;
+              count++;
+            }
+          }
+        };
+        if (target.isMaterial) {
+          applyMat(target);
+        } else if (typeof target.traverse === 'function') {
+          target.traverse((node) => {
+            if (!node || !node.isMesh || !node.material) return;
+            if (Array.isArray(node.material)) node.material.forEach(applyMat);
+            else applyMat(node.material);
+          });
+        }
+        return count;
+      };
       if ('outputColorSpace' in renderer && THREE.SRGBColorSpace) {
         renderer.outputColorSpace = THREE.SRGBColorSpace;
       } else {
@@ -1896,6 +1927,7 @@
         const tex = new THREE.CanvasTexture(c);
         tex.wrapS = THREE.RepeatWrapping;
         tex.wrapT = THREE.RepeatWrapping;
+        tex.anisotropy = MAX_GPU_ANISO;
         tex.repeat.set(repeatX, repeatY);
         if (isColor) {
           if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
@@ -2427,10 +2459,19 @@
           const rtH = Math.max(1, Math.floor(window.innerHeight * dpr));
           const depthTex = new THREE.DepthTexture(rtW, rtH);
           depthTex.type = THREE.UnsignedShortType;
+          const canHalfFloatHDR = Boolean(
+            THREE.HalfFloatType && (
+              (renderer.capabilities && renderer.capabilities.isWebGL2 &&
+                (renderer.extensions.get('EXT_color_buffer_float') || renderer.extensions.get('EXT_color_buffer_half_float'))) ||
+              (renderer.extensions.get('OES_texture_half_float') && renderer.extensions.get('EXT_color_buffer_half_float'))
+            )
+          );
+          window.__hdrRenderTargetType = canHalfFloatHDR ? 'HalfFloatType' : 'UnsignedByteType';
           const mainRT = new THREE.WebGLRenderTarget(rtW, rtH, {
             minFilter: THREE.LinearFilter,
             magFilter: THREE.LinearFilter,
             format: THREE.RGBAFormat,
+            type: canHalfFloatHDR ? THREE.HalfFloatType : THREE.UnsignedByteType,
             depthBuffer: true,
             depthTexture: depthTex
           });
@@ -5228,11 +5269,12 @@
           top: 0x0c4294, mid: 0x3e92df, horizon: 0xdcf1ff,
           fogColor: 0xb8e0fa, fogDensity: 0.00032,
           sunDir: new THREE.Vector3(0.62, 0.58, -0.52).normalize(),
-          sunCol: 0xfff1cc, sunNear: 1.85, sunFar: 0.62,
-          hemiSky: 0x99d0ff, hemiGround: 0x3b3632, hemiIntensity: 0.58,
-          groundBounce: 0x4f473e, cloudColor: 0xffffff, cloudOpacity: 0.82,
+          sunCol: 0xfff1cc, sunNear: 1.88, sunFar: 0.64,
+          hemiSky: 0xa6d8ff, hemiGround: 0x5c5346, hemiIntensity: 0.72,
+          ambientFillCol: 0xdceeff, ambientFillInt: 0.24,
+          groundBounce: 0x5c5346, cloudColor: 0xffffff, cloudOpacity: 0.82,
           waterColor: 0x0688bf, stars: 0.0,
-          exposure: 1.04, bloomStrength: 0.24, bloomThreshold: 1.05,
+          exposure: 1.06, bloomStrength: 0.20, bloomThreshold: 1.18,
           headlightIntensity: 0.0, streetLampIntensity: 0.35, windowGlow: 0.08,
           godRayCol: 0xfff4d4, godRayOp: 0.16, foliageSSS: 0.34, autoRain: false
         },
@@ -5241,28 +5283,33 @@
           top: 0x26124a, mid: 0xd6486e, horizon: 0xffa64d,
           fogColor: 0xf29f74, fogDensity: 0.00042,
           sunDir: new THREE.Vector3(-0.74, 0.15, -0.65).normalize(),
-          sunCol: 0xff9d47, sunNear: 1.22, sunFar: 0.48,
-          hemiSky: 0xff94b2, hemiGround: 0x3d2236, hemiIntensity: 0.68,
-          groundBounce: 0x5c2f3b, cloudColor: 0xffb399, cloudOpacity: 0.72,
+          sunCol: 0xff9d47, sunNear: 1.28, sunFar: 0.52,
+          hemiSky: 0xffa6be, hemiGround: 0x4f2e45, hemiIntensity: 0.78,
+          ambientFillCol: 0xffe0cc, ambientFillInt: 0.22,
+          groundBounce: 0x663442, cloudColor: 0xffb399, cloudOpacity: 0.72,
           waterColor: 0x1c698c, stars: 0.14,
-          exposure: 0.98, bloomStrength: 0.34, bloomThreshold: 0.98,
+          exposure: 1.02, bloomStrength: 0.28, bloomThreshold: 1.15,
           headlightIntensity: 2.2, streetLampIntensity: 2.6, windowGlow: 0.82,
-          godRayCol: 0xffb366, godRayOp: 0.20, foliageSSS: 0.38
+          godRayCol: 0xffb366, godRayOp: 0.22, foliageSSS: 0.38
         },
         {
           name: 'WET NIGHT',
           top: 0x02050d, mid: 0x0a132c, horizon: 0x1c1438,
           fogColor: 0x0d1230, fogDensity: 0.00062,
           sunDir: new THREE.Vector3(-0.45, 0.52, -0.72).normalize(),
-          sunCol: 0x7daeff, sunNear: 0.24, sunFar: 0.12,
-          hemiSky: 0x2a3f78, hemiGround: 0x14182e, hemiIntensity: 0.40,
-          groundBounce: 0x241d42, cloudColor: 0x1e2945, cloudOpacity: 0.58,
+          sunCol: 0x7daeff, sunNear: 0.26, sunFar: 0.14,
+          hemiSky: 0x3b589e, hemiGround: 0x1e2542, hemiIntensity: 0.54,
+          ambientFillCol: 0x324678, ambientFillInt: 0.18,
+          groundBounce: 0x29214a, cloudColor: 0x1e2945, cloudOpacity: 0.58,
           waterColor: 0x061329, stars: 0.72,
-          exposure: 1.02, bloomStrength: 0.62, bloomThreshold: 0.80,
+          exposure: 1.04, bloomStrength: 0.42, bloomThreshold: 1.12,
           headlightIntensity: 4.8, streetLampIntensity: 4.8, windowGlow: 1.65,
           godRayCol: 0x6ea4ff, godRayOp: 0.03, foliageSSS: 0.14, autoRain: true
         }
       ];
+      const ambientBounceFill = new THREE.AmbientLight(0xffe0cc, 0.22);
+      scene.add(ambientBounceFill);
+      window.__ambientBounceFill = ambientBounceFill;
       let timeIndex = 1;
       let oceanMatRef = null;
       const emissiveLampMats = [];
@@ -5695,9 +5742,16 @@
           window.__headlightBeamUniforms.uColor.value.setHex(timeIndex === 2 ? 0xdbeeff : 0xfff1d6);
           window.__headlightBeamUniforms.uOpacity.value = timeIndex === 2 ? 0.34 : (timeIndex === 1 ? (isFoggyWet ? 0.24 : 0.16) : 0.03);
         }
+        if (window.__ambientBounceFill) {
+          window.__ambientBounceFill.color.setHex(p.ambientFillCol || 0xdceeff);
+          window.__ambientBounceFill.intensity = (typeof p.ambientFillInt === 'number') ? p.ambientFillInt : 0.22;
+        }
         if (window.__fxaaPass && window.__fxaaPass.uniforms && window.__fxaaPass.uniforms.uGradeWarmth) {
-          window.__fxaaPass.uniforms.uGradeWarmth.value = timeIndex === 1 ? 0.08 : (timeIndex === 2 ? -0.07 : 0.02);
-          window.__fxaaPass.uniforms.uVignette.value = timeIndex === 2 ? 0.28 : 0.22;
+          window.__fxaaPass.uniforms.uGradeWarmth.value = timeIndex === 1 ? 0.095 : (timeIndex === 2 ? -0.08 : 0.025);
+          window.__fxaaPass.uniforms.uContrast.value = timeIndex === 2 ? 1.14 : (timeIndex === 1 ? 1.12 : 1.09);
+          window.__fxaaPass.uniforms.uSaturation.value = timeIndex === 1 ? 1.12 : (timeIndex === 2 ? 1.11 : 1.07);
+          window.__fxaaPass.uniforms.uHighlightRolloff.value = timeIndex === 1 ? 0.26 : 0.24;
+          window.__fxaaPass.uniforms.uVignette.value = timeIndex === 2 ? 0.26 : 0.20;
         }
 
         renderer.toneMappingExposure = p.exposure;
@@ -5705,6 +5759,17 @@
           bloomPass.strength = p.bloomStrength;
           bloomPass.threshold = p.bloomThreshold;
         }
+        window.__hdrAmbientTelemetry = {
+          preset: p.name,
+          exposure: p.exposure,
+          bloomStrength: p.bloomStrength,
+          bloomThreshold: p.bloomThreshold,
+          hemiIntensity: Number(hemiLight.intensity.toFixed(2)),
+          ambientFillInt: window.__ambientBounceFill ? window.__ambientBounceFill.intensity : 0,
+          dpr: renderer.getPixelRatio(),
+          maxAniso: window.__maxGpuAnisotropy || 1,
+          hdrRT: window.__hdrRenderTargetType || 'UnsignedByteType'
+        };
         if (oceanMatRef && oceanMatRef.uniforms) {
           oceanMatRef.uniforms.uSunDir.value.copy(p.sunDir);
           oceanMatRef.uniforms.uSunColor.value.setHex(p.sunCol);
@@ -9193,6 +9258,7 @@
                 candidateWheelNodes.push(obj);
               }
               if (!obj.isMesh) return;
+              if (typeof window.__applyMaxAnisotropy === 'function') window.__applyMaxAnisotropy(obj);
 
               obj.castShadow = true;
               obj.receiveShadow = true;
@@ -10496,11 +10562,11 @@
           const isSunset = (tIdx === 1);
           const isNight = (tIdx === 2);
           // Selective glass/window glow ONLY (warm amber/gold or cool cyan in Wet Night; golden-hour rim in Sunset)
-          const glassEnv = isNight ? 2.15 : (isSunset ? 2.25 : 1.80);
+          const glassEnv = isNight ? 2.20 : (isSunset ? 2.35 : 1.95);
           const glassEmissive = isNight ? 0.46 : (isSunset ? 0.34 : 0.0);
           // Opaque concrete/stone walls: moody dark midnight slate in Wet Night (ZERO white washout!)
-          const matteEnv = isNight ? 0.25 : (isSunset ? 0.50 : 0.48);
-          const matteEmissive = isNight ? 0.0 : (isSunset ? 0.12 : 0.0);
+          const matteEnv = isNight ? 0.25 : (isSunset ? 0.52 : 0.50);
+          const matteEmissive = isNight ? 0.0 : (isSunset ? 0.10 : 0.0);
 
           for (const gm of window.__dracoBldgGlassMats) {
             if (!gm) continue;
@@ -10607,18 +10673,40 @@
               const cacheKey = (m.uuid || ('m_' + mIdx)) + '_' + (isGlass ? 'g' : 'f');
               if (sharedMatCache.has(cacheKey)) return sharedMatCache.get(cacheKey);
 
-              const clonedMat = m.clone ? m.clone() : m;
+              let clonedMat = m.clone ? m.clone() : m;
               if (isGlass) {
                 glassCount++;
+                // Upgrade architectural glass to crisp clearcoat Physical material for dynamic HDRI sky reflections
+                if (!clonedMat.isMeshPhysicalMaterial && typeof THREE.MeshPhysicalMaterial === 'function') {
+                  const phys = new THREE.MeshPhysicalMaterial({
+                    name: clonedMat.name || ('bldg_glass_' + glassCount),
+                    color: clonedMat.color ? clonedMat.color.clone() : new THREE.Color(0x7fb4dc),
+                    map: clonedMat.map || null,
+                    normalMap: clonedMat.normalMap || null,
+                    roughnessMap: clonedMat.roughnessMap || null,
+                    metalnessMap: clonedMat.metalnessMap || null,
+                    aoMap: clonedMat.aoMap || null,
+                    alphaMap: clonedMat.alphaMap || null,
+                    transparent: Boolean(clonedMat.transparent),
+                    opacity: clonedMat.opacity !== undefined ? clonedMat.opacity : 1.0,
+                    side: clonedMat.side !== undefined ? clonedMat.side : THREE.FrontSide
+                  });
+                  clonedMat = phys;
+                }
                 // Prevent Z-fighting / flickering between glass curtain walls and backing facade layers
                 clonedMat.polygonOffset = true;
                 clonedMat.polygonOffsetFactor = -1;
                 clonedMat.polygonOffsetUnits = -1;
-                if ('roughness' in clonedMat) clonedMat.roughness = Math.min(clonedMat.roughness !== undefined ? clonedMat.roughness : 0.10, 0.11);
-                if ('metalness' in clonedMat) clonedMat.metalness = Math.max(clonedMat.metalness || 0.35, 0.68);
+                if ('roughness' in clonedMat) clonedMat.roughness = Math.min(clonedMat.roughness !== undefined ? clonedMat.roughness : 0.09, 0.10);
+                if ('metalness' in clonedMat) clonedMat.metalness = Math.max(clonedMat.metalness || 0.40, 0.72);
+                if ('clearcoat' in clonedMat) {
+                  clonedMat.clearcoat = 0.92;
+                  clonedMat.clearcoatRoughness = 0.08;
+                  clonedMat.reflectivity = 1.0;
+                }
                 if ('envMap' in clonedMat) {
-                  clonedMat.envMap = cubeRenderTarget.texture;
-                  clonedMat.envMapIntensity = 2.05;
+                  clonedMat.envMap = scene.environment || cubeRenderTarget.texture;
+                  clonedMat.envMapIntensity = 2.25;
                 }
                 if ('emissive' in clonedMat) {
                   const nightHex = ((glassCount % 3) === 0) ? 0x4de8ff : 0xffbf5e;
@@ -10627,6 +10715,7 @@
                   clonedMat.emissive = new THREE.Color(timeIndex === 1 ? 0xffc675 : nightHex);
                   clonedMat.emissiveIntensity = (timeIndex === 2) ? 0.46 : (timeIndex === 1 ? 0.34 : 0.0);
                 }
+                if (typeof window.__applyMaxAnisotropy === 'function') window.__applyMaxAnisotropy(clonedMat);
                 window.__dracoBldgGlassMats.push(clonedMat);
               } else {
                 matteCount++;
@@ -10648,13 +10737,15 @@
                   clonedMat.userData.__nightSlateColor = nightSlateCol;
                   clonedMat.color.copy(timeIndex === 2 ? nightSlateCol : daySunsetCol);
                 }
-                if ('roughness' in clonedMat) clonedMat.roughness = Math.max(clonedMat.roughness !== undefined ? clonedMat.roughness : 0.78, 0.76);
+                if ('roughness' in clonedMat) clonedMat.roughness = Math.max(clonedMat.roughness !== undefined ? clonedMat.roughness : 0.80, 0.78);
                 if ('metalness' in clonedMat) clonedMat.metalness = Math.min(clonedMat.metalness || 0.0, 0.10);
+                if ('aoMapIntensity' in clonedMat) clonedMat.aoMapIntensity = 1.15;
                 if ('envMap' in clonedMat) {
-                  clonedMat.envMap = cubeRenderTarget.texture;
-                  clonedMat.envMapIntensity = 0.44;
+                  clonedMat.envMap = scene.environment || cubeRenderTarget.texture;
+                  clonedMat.envMapIntensity = 0.46;
                 }
                 if ('emissiveIntensity' in clonedMat) clonedMat.emissiveIntensity = 0.0;
+                if (typeof window.__applyMaxAnisotropy === 'function') window.__applyMaxAnisotropy(clonedMat);
                 window.__dracoBldgMatteMats.push(clonedMat);
               }
               sharedMatCache.set(cacheKey, clonedMat);
@@ -12101,10 +12192,11 @@
       };
       window.__cinCamState = cinCam;
       window.__triggerCamImpulse = function(amp, rollSign) {
-        const a = Math.max(0, Math.min(0.22, Number(amp) || 0));
+        // 50% softer impact impulse amplitude for rock-steady, readable arcade feel
+        const a = Math.max(0, Math.min(0.11, (Number(amp) || 0) * 0.5));
         cinCam.impactAmp = Math.max(cinCam.impactAmp, a);
         if (rollSign) {
-          cinCam.impactRoll = Math.max(-0.032, Math.min(0.032, cinCam.impactRoll + Math.sign(rollSign) * a * 0.22));
+          cinCam.impactRoll = Math.max(-0.016, Math.min(0.016, cinCam.impactRoll + Math.sign(rollSign) * a * 0.18));
         }
       };
 
@@ -12192,38 +12284,38 @@
         const speedRatio = Math.min(Math.abs(carState.speed) / 72, 1);
         const isNitro = !!carState.isNitro;
 
-        // Rising-edge Nitro ignition camera punch + crisp ignition jolt
+        // Rising-edge Nitro ignition camera punch + 50% softer ignition jolt
         if (isNitro && !cinCam.prevIsNitro) {
-          cinCam.nitroPunchVel += 24.0;
-          window.__triggerCamImpulse(0.058, 0);
+          cinCam.nitroPunchVel += 15.0;
+          window.__triggerCamImpulse(0.056, 0);
         }
         cinCam.prevIsNitro = isNitro;
 
-        // Spring-damped Nitro FOV punch (+11.0° expansion on Nitro, smooth non-snapping ease back on release)
-        const targetNitroPunch = isNitro ? 11.0 : 0.0;
-        const springK = isNitro ? 68.0 : 28.0;
-        const springD = isNitro ? 14.5 : 10.2;
+        // Gentler spring-damped Nitro FOV punch (+7.0° expansion on Nitro, smooth non-snapping ease back on release)
+        const targetNitroPunch = isNitro ? 7.0 : 0.0;
+        const springK = isNitro ? 58.0 : 28.0;
+        const springD = isNitro ? 14.5 : 10.5;
         const safeDt = Math.min(dt, 0.04);
         const springAcc = (targetNitroPunch - cinCam.nitroPunch) * springK - cinCam.nitroPunchVel * springD;
         cinCam.nitroPunchVel += springAcc * safeDt;
-        cinCam.nitroPunch = Math.max(0, Math.min(13.0, cinCam.nitroPunch + cinCam.nitroPunchVel * safeDt));
+        cinCam.nitroPunch = Math.max(0, Math.min(9.0, cinCam.nitroPunch + cinCam.nitroPunchVel * safeDt));
 
-        // Subtle longitudinal chase-cam pullback during Nitro (+1.05m), easing back smoothly on release
-        const targetPullback = isNitro ? 1.05 : 0.0;
+        // Subtle longitudinal chase-cam pullback during Nitro (+0.95m), easing back smoothly on release
+        const targetPullback = isNitro ? 0.95 : 0.0;
         cinCam.nitroPullback += (targetPullback - cinCam.nitroPullback) * (1 - Math.exp((isNitro ? -7.5 : -4.2) * dt));
 
-        // Tactile road-surface micro-shake scaling subtly above 190 km/h (zero below 190 km/h)
-        const highSpeedT = Math.max(0, Math.min(1, (speedKmh - 190) / 100));
-        cinCam.microShakeAmp = highSpeedT * (0.017 + (isNitro ? 0.008 : 0));
+        // Subtle road-surface micro-shake (-70% amplitude, active only above 210 km/h, zero jitter at cruising speeds)
+        const highSpeedT = Math.max(0, Math.min(1, (speedKmh - 210) / 90));
+        cinCam.microShakeAmp = highSpeedT * (0.0051 + (isNitro ? 0.0024 : 0));
 
-        // Decay short-duration impact impulse & roll
-        if (cinCam.impactAmp > 0.001) {
-          cinCam.impactAmp *= Math.exp(-24.0 * dt);
-          if (cinCam.impactAmp < 0.001) cinCam.impactAmp = 0;
+        // Faster exponential damping on impact impulse & roll so image stays rock-steady
+        if (cinCam.impactAmp > 0.0008) {
+          cinCam.impactAmp *= Math.exp(-36.0 * dt);
+          if (cinCam.impactAmp < 0.0008) cinCam.impactAmp = 0;
         }
-        if (Math.abs(cinCam.impactRoll) > 0.0005) {
-          cinCam.impactRoll *= Math.exp(-20.0 * dt);
-          if (Math.abs(cinCam.impactRoll) < 0.0005) cinCam.impactRoll = 0;
+        if (Math.abs(cinCam.impactRoll) > 0.0004) {
+          cinCam.impactRoll *= Math.exp(-32.0 * dt);
+          if (Math.abs(cinCam.impactRoll) < 0.0004) cinCam.impactRoll = 0;
         }
 
         if (mode === 'CHASE') {
@@ -12247,7 +12339,7 @@
           const latNorm = Math.max(-1, Math.min(1, (carState.lateralSpeed || 0) / 14.0));
           const cornerFactor = Math.max(-1, Math.min(1, steerNorm * 0.65 + latNorm * 0.55));
           const speedGate = Math.min(1, speedKmh / 65);
-          const maxBankRad = carState.isDrifting ? 0.052 : 0.030; // ~3.0 deg hard drift, ~1.7 deg spirited turn
+          const maxBankRad = carState.isDrifting ? 0.035 : 0.026; // ~2.0 deg hard drift, ~1.5 deg smooth cornering
           const targetBank = -cornerFactor * maxBankRad * speedGate;
           cinCam.bankRad += (targetBank - cinCam.bankRad) * (1 - Math.exp(-7.5 * dt));
 
@@ -12281,17 +12373,17 @@
           }
 
           const combinedImpact = Math.max(
-            (typeof window.__camShakeAmp === 'number' ? window.__camShakeAmp : 0),
+            (typeof window.__camShakeAmp === 'number' ? window.__camShakeAmp * 0.5 : 0),
             cinCam.impactAmp
           );
-          if (combinedImpact > 0.003) {
+          if (combinedImpact > 0.002) {
             camPosCurrent.x += Math.sin(st * 1.9) * combinedImpact;
-            camPosCurrent.y += Math.cos(st * 2.3) * combinedImpact * 0.68;
-            camPosCurrent.z += Math.sin(st * 1.5 + 1.1) * combinedImpact * 0.52;
+            camPosCurrent.y += Math.cos(st * 2.3) * combinedImpact * 0.65;
+            camPosCurrent.z += Math.sin(st * 1.5 + 1.1) * combinedImpact * 0.48;
           }
-          if (typeof window.__camShakeAmp === 'number' && window.__camShakeAmp > 0.004) {
-            window.__camShakeAmp *= Math.exp(-26.0 * dt); // Tight ~120ms impact thump
-            if (window.__camShakeAmp < 0.004) window.__camShakeAmp = 0;
+          if (typeof window.__camShakeAmp === 'number' && window.__camShakeAmp > 0.002) {
+            window.__camShakeAmp *= Math.exp(-38.0 * dt); // Faster crisp damping for steady readability
+            if (window.__camShakeAmp < 0.002) window.__camShakeAmp = 0;
           }
 
           camera.position.copy(camPosCurrent);
@@ -12299,8 +12391,8 @@
           camera.rotateZ(cinCam.bankRad + cinCam.impactRoll);
           lastCamDist = camera.position.distanceTo(carState.pos);
 
-          // Smooth speed FOV (58° idle -> 68° top speed) + spring-damped Nitro punch (+10°..+12°)
-          const targetFov = 58 + speedRatio * 10 + cinCam.nitroPunch;
+          // Smooth speed FOV (58° idle -> 66° top speed) + gentler spring-damped Nitro punch (+7°)
+          const targetFov = 58 + speedRatio * 8 + cinCam.nitroPunch;
           if (Math.abs(camera.fov - targetFov) > 0.03) {
             camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-10 * dt));
             camera.updateProjectionMatrix();
@@ -15500,7 +15592,8 @@
         lastTime = performance.now();
         refreshLobbyUI();
         setTimeout(finalizeStaticInstancedCulling, 600);
-        requestAnimationFrame(animate);
+        if (typeof window.__applyMaxAnisotropy === 'function') window.__applyMaxAnisotropy(scene);
+      requestAnimationFrame(animate);
       };
     })();
   </script>
