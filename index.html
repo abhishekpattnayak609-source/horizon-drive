@@ -1824,17 +1824,18 @@
           return raw;
         }
         if (outward) {
+          // Sleek ~16.5m Miami beach strip between boardwalk (ROAD_HALF + 10m) and shoreline (ROAD_HALF + 26.5m)
           if (dist < ROAD_HALF + 5.5) return sample.y - 0.14;
           if (dist < ROAD_HALF + 10.0) {
             const drop = smoothstep(ROAD_HALF + 5.5, ROAD_HALF + 10.0, dist);
-            return (sample.y - 0.14) * (1.0 - drop) + (sample.y - 2.6) * drop;
+            return (sample.y - 0.14) * (1.0 - drop) + (sample.y - 2.2) * drop;
           }
-          if (dist < ROAD_HALF + 52.0) {
-            const beach = smoothstep(ROAD_HALF + 10.0, ROAD_HALF + 52.0, dist);
-            return (sample.y - 2.6) * (1.0 - beach) + (WATER_Y + 0.35) * beach;
+          if (dist < ROAD_HALF + 26.5) {
+            const beach = smoothstep(ROAD_HALF + 10.0, ROAD_HALF + 26.5, dist);
+            return (sample.y - 2.2) * (1.0 - beach) + (WATER_Y + 0.12) * beach;
           }
-          const oceanDrop = smoothstep(ROAD_HALF + 52.0, ROAD_HALF + 95.0, dist);
-          return (WATER_Y + 0.35) * (1.0 - oceanDrop) + (WATER_Y - 4.2) * oceanDrop;
+          const oceanDrop = smoothstep(ROAD_HALF + 26.5, ROAD_HALF + 42.0, dist);
+          return (WATER_Y + 0.12) * (1.0 - oceanDrop) + (WATER_Y - 4.8) * oceanDrop;
         } else {
           if (dist < ROAD_HALF + 65.0) return sample.y - 0.14;
           const blend = smoothstep(ROAD_HALF + 65.0, ROAD_HALF + 110.0, dist);
@@ -4111,8 +4112,10 @@
             });
           }
           if (i % 6 === 0) {
-            const bx = s.x + rx * oceanSign * (ROAD_HALF + 18.0 + cRand() * 14.0);
-            const bz = s.z + rz * oceanSign * (ROAD_HALF + 18.0 + cRand() * 14.0);
+            // Beach palms strictly inside narrow dry-sand strip (>= 3m outside boardwalk, >= 7m behind wet shoreline)
+            const pDist = ROAD_HALF + 13.0 + cRand() * 6.5;
+            const bx = s.x + rx * oceanSign * pDist;
+            const bz = s.z + rz * oceanSign * pDist;
             const by = getTerrainHeight(bx, bz);
             if (by > WATER_Y + 0.9) {
               palmPlacements.push({ x: bx, y: by - 0.3, z: bz, sc: 1.0 + cRand() * 0.46, yaw: cRand() * Math.PI * 2, phase: cRand() * Math.PI * 2 });
@@ -4121,9 +4124,10 @@
 
           // 5. Lively Beachfront: Colorful Beach Umbrellas, Lounge Chairs, Lifeguard Towers & Cruising Yachts!
           if (i % 3 === 0) {
-            // Beach umbrella + twin lounge chairs on the sandy beach
-            const ux = s.x + rx * oceanSign * (ROAD_HALF + 18.5 + cRand() * 11.0);
-            const uz = s.z + rz * oceanSign * (ROAD_HALF + 18.5 + cRand() * 11.0);
+            // Beach umbrella + twin lounge chairs strictly inside narrow dry-sand zone (>= 4.5m outside boardwalk, >= 5.2m behind shoreline)
+            const uDist = ROAD_HALF + 14.5 + cRand() * 6.8;
+            const ux = s.x + rx * oceanSign * uDist;
+            const uz = s.z + rz * oceanSign * uDist;
             const uy = getTerrainHeight(ux, uz);
             if (uy > WATER_Y + 0.55) {
               umbrellaPlacements.push({ x: ux, y: uy, z: uz, yaw: yaw + cRand() * 0.4, colorIdx: i % 4, isCafe: false });
@@ -4139,17 +4143,19 @@
             });
           }
           if (i % 10 === 4) {
-            const lx = s.x + rx * oceanSign * (ROAD_HALF + 21.5);
-            const lz = s.z + rz * oceanSign * (ROAD_HALF + 21.5);
+            // Classic Miami pastel lifeguard tower centered on the dry-sand strip (7.5m outside boardwalk, 9m behind shoreline)
+            const lDist = ROAD_HALF + 17.5;
+            const lx = s.x + rx * oceanSign * lDist;
+            const lz = s.z + rz * oceanSign * lDist;
             const ly = getTerrainHeight(lx, lz);
             if (ly > WATER_Y + 0.7) {
               lifeguardPlacements.push({ x: lx, y: ly, z: lz, yaw: yaw + (oceanSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5), colorIdx: i % 3 });
             }
           }
           if (i % 14 === 3) {
-            // Luxury yacht / sailboat cruising out on the shimmering Atlantic Ocean
-            const yx = s.x + rx * oceanSign * (ROAD_HALF + 58.0 + cRand() * 65.0);
-            const yz = s.z + rz * oceanSign * (ROAD_HALF + 58.0 + cRand() * 65.0);
+            // Luxury yacht / sailboat cruising out on the closer shimmering Atlantic Ocean
+            const yx = s.x + rx * oceanSign * (ROAD_HALF + 40.0 + cRand() * 55.0);
+            const yz = s.z + rz * oceanSign * (ROAD_HALF + 40.0 + cRand() * 55.0);
             yachtPlacements.push({
               x: yx, y: WATER_Y + 0.35, z: yz,
               yaw: yaw + (cRand() - 0.5) * 0.6,
@@ -4262,6 +4268,8 @@
           const loungerGeo = new THREE.BoxGeometry(0.75, 0.24, 1.95);
           const poleInst = new THREE.InstancedMesh(poleGeo, lampMetalMat, umbrellaPlacements.length);
           const loungerInst = new THREE.InstancedMesh(loungerGeo, loungerMat, umbrellaPlacements.length * 2);
+          loungerInst.castShadow = true;
+          loungerInst.receiveShadow = true;
           poleInst.frustumCulled = false;
           loungerInst.frustumCulled = false;
           const byColor = [[], [], [], []];
@@ -5808,6 +5816,12 @@
         if (window.__seawallSprayMat) {
           window.__seawallSprayMat.uniforms.uTint.value.setHex(p.name === 'WET NIGHT' ? 0x9ec5e8 : p.horizon);
         }
+        if (window.__beachShoreUniforms && window.__beachShoreUniforms.uSunDir) {
+          window.__beachShoreUniforms.uSunDir.value.copy(p.sunDir).normalize();
+        }
+        if (window.__beachSandMat) {
+          window.__beachSandMat.envMapIntensity = (timeIndex === 2) ? 0.30 : (timeIndex === 1 ? 0.46 : 0.48);
+        }
 
         for (const lm of emissiveLampMats) lm.emissiveIntensity = p.streetLampIntensity;
         for (const lm of cityLampMats) lm.emissiveIntensity = p.streetLampIntensity;
@@ -7125,10 +7139,11 @@
                     vec3 B = vec3(0.0, 0.0, 1.0);
                     float jac = 1.0;
 
-                    addGerstner(wp.xz, normalize(vec2( 0.86,  0.51)), 0.34, 68.0, 0.48, 6.2, disp, T, B, jac);
-                    addGerstner(wp.xz, normalize(vec2( 0.32, -0.95)), 0.22, 37.0, 0.44, 4.8, disp, T, B, jac);
-                    addGerstner(wp.xz, normalize(vec2(-0.74,  0.67)), 0.14, 19.5, 0.38, 3.6, disp, T, B, jac);
-                    addGerstner(wp.xz, normalize(vec2( 0.94, -0.34)), 0.08, 11.2, 0.34, 2.9, disp, T, B, jac);
+                    // +20% Gerstner wave swell amplitude for crisp, readable rolling waves at 200+ km/h (strictly below road/sidewalk y <= -0.15m)
+                    addGerstner(wp.xz, normalize(vec2( 0.86,  0.51)), 0.41, 66.0, 0.52, 6.5, disp, T, B, jac);
+                    addGerstner(wp.xz, normalize(vec2( 0.32, -0.95)), 0.265, 36.0, 0.48, 5.0, disp, T, B, jac);
+                    addGerstner(wp.xz, normalize(vec2(-0.74,  0.67)), 0.17, 19.0, 0.42, 3.8, disp, T, B, jac);
+                    addGerstner(wp.xz, normalize(vec2( 0.94, -0.34)), 0.096, 11.0, 0.38, 3.1, disp, T, B, jac);
 
                     wp.xyz += disp;
                     vWorldPos = wp.xyz;
@@ -7194,10 +7209,10 @@
                     vec3 rippleN = vec3((n1 - 0.5) * 0.36 + (n2 - 0.5) * 0.22, 1.0, (n2 - 0.5) * 0.36 - (n1 - 0.5) * 0.22);
                     vec3 N = normalize(mix(vNormal, normalize(vNormal + rippleN * 0.55), detailFade));
 
-                    // Physical Beer-Lambert depth absorption: vibrant Miami turquoise near beach -> deep cerulean/cobalt offshore
+                    // Physical Beer-Lambert depth absorption aligned with the pulled-in ~16.5m beach shoreline
                     float radial = length(wp);
-                    float approxDepth = clamp((radial - 232.0) * 0.068, 0.12, 24.0);
-                    vec3 transmittance = exp(-approxDepth * vec3(0.46, 0.15, 0.055));
+                    float approxDepth = clamp((radial - 204.0) * 0.082, 0.08, 24.0);
+                    vec3 transmittance = exp(-approxDepth * vec3(0.48, 0.16, 0.055));
                     float shallowMix = clamp(transmittance.g * 0.85 + transmittance.r * 0.22, 0.0, 1.0);
                     vec3 waterBody = mix(uDeepColor, uShallowColor, shallowMix);
                     // Rich turquoise subsurface wave-crest scatter when backlit by sun
@@ -7225,13 +7240,13 @@
 
                     // Crisp Jacobian crest foam + animated rolling white-water shoreline surf band
                     float foamNoise = fbm(wp * 0.24 + vec2(uTime * 0.28, uTime * 0.20));
-                    float crestFoam = smoothstep(0.74, 0.34, vJacobian) * smoothstep(0.36, 0.70, foamNoise);
-                    float shoreBand = smoothstep(4.2, 0.20, approxDepth);
-                    float surfRoll1 = smoothstep(0.58, 0.92, 0.5 + 0.5 * sin(approxDepth * 4.4 - uTime * 2.8 + foamNoise * 2.8));
-                    float surfRoll2 = smoothstep(0.68, 0.96, 0.5 + 0.5 * sin(approxDepth * 8.2 - uTime * 4.1 + foamNoise * 4.2));
-                    float edgeWash = smoothstep(0.85, 0.12, approxDepth);
-                    float shoreFoam = shoreBand * clamp(edgeWash * 0.92 + surfRoll1 * 0.72 + surfRoll2 * 0.45, 0.0, 1.0) * smoothstep(0.24, 0.68, foamNoise + 0.28);
-                    float totalFoam = clamp(crestFoam * 0.72 + shoreFoam * 0.95, 0.0, 1.0);
+                    float crestFoam = smoothstep(0.78, 0.32, vJacobian) * smoothstep(0.32, 0.66, foamNoise);
+                    float shoreBand = smoothstep(4.6, 0.16, approxDepth);
+                    float surfRoll1 = smoothstep(0.52, 0.88, 0.5 + 0.5 * sin(approxDepth * 4.8 - uTime * 3.0 + foamNoise * 2.8));
+                    float surfRoll2 = smoothstep(0.64, 0.94, 0.5 + 0.5 * sin(approxDepth * 8.8 - uTime * 4.4 + foamNoise * 4.2));
+                    float edgeWash = smoothstep(0.95, 0.10, approxDepth);
+                    float shoreFoam = shoreBand * clamp(edgeWash * 0.96 + surfRoll1 * 0.78 + surfRoll2 * 0.50, 0.0, 1.0) * smoothstep(0.20, 0.64, foamNoise + 0.30);
+                    float totalFoam = clamp(crestFoam * 0.84 + shoreFoam * 0.98, 0.0, 1.0);
                     vec3 foamCol = mix(vec3(0.92, 0.97, 1.0), uSunColor * 0.42 + vec3(0.68), 0.28);
                     if (uNightMode > 0.5) foamCol *= vec3(0.55, 0.68, 0.86);
                     col = mix(col, foamCol, totalFoam * 0.90);
@@ -7257,30 +7272,170 @@
             }
 
             if (obj.name === 'Terrain') {
+              // Build high-detail 512x512 tiled PBR Miami golden-tan sand maps (16x anisotropy)
+              function buildMiamiSandPBR() {
+                if (window.__miamiSandPBR) return window.__miamiSandPBR;
+                const sz = 512;
+                const hField = new Float32Array(sz * sz);
+                let sSeed = 7731;
+                const srnd = () => { sSeed = (sSeed * 1664525 + 1013904223) >>> 0; return sSeed / 4294967296; };
+
+                // Precompute periodic wind-blown sand ripples + fine quartz grain + subtle coastal foot/tire tracks
+                for (let y = 0; y < sz; y++) {
+                  const v = y / sz;
+                  for (let x = 0; x < sz; x++) {
+                    const u = x / sz;
+                    const warp = Math.sin(u * Math.PI * 4.0 + Math.cos(v * Math.PI * 2.0) * 1.4) * 0.35;
+                    const ripple1 = Math.sin((v * 18.0 + u * 2.0 + warp) * Math.PI * 2.0) * 0.42;
+                    const ripple2 = Math.sin((v * 34.0 - u * 4.0 - warp * 0.6) * Math.PI * 2.0) * 0.18;
+                    const duneSwell = Math.sin(u * Math.PI * 2.0) * Math.cos(v * Math.PI * 2.0) * 0.22;
+                    const grain = (srnd() - 0.5) * 0.34;
+                    // Subtle soft footprint/track dimples
+                    const track = Math.sin(u * Math.PI * 6.0) * Math.sin(v * Math.PI * 10.0);
+                    const trackDip = track > 0.86 ? -0.18 * (track - 0.86) / 0.14 : 0.0;
+                    hField[y * sz + x] = 0.5 + ripple1 * 0.26 + ripple2 * 0.16 + duneSwell * 0.14 + grain * 0.18 + trackDip;
+                  }
+                }
+
+                // 1. Golden-beige diffuse sand map (#c8ad82 base, never blows out white under HDR ACESFilmic)
+                const cAlb = document.createElement('canvas'); cAlb.width = sz; cAlb.height = sz;
+                const gAlb = cAlb.getContext('2d');
+                const imgAlb = gAlb.createImageData(sz, sz);
+
+                // 2. Tangent-space wind-ripple normalMap
+                const cNrm = document.createElement('canvas'); cNrm.width = sz; cNrm.height = sz;
+                const gNrm = cNrm.getContext('2d');
+                const imgNrm = gNrm.createImageData(sz, sz);
+
+                // 3. Roughness & AO map (micro-roughness contrast + ripple trough AO)
+                const cRgh = document.createElement('canvas'); cRgh.width = sz; cRgh.height = sz;
+                const gRgh = cRgh.getContext('2d');
+                const imgRgh = gRgh.createImageData(sz, sz);
+
+                const cAo = document.createElement('canvas'); cAo.width = sz; cAo.height = sz;
+                const gAo = cAo.getContext('2d');
+                const imgAo = gAo.createImageData(sz, sz);
+
+                for (let y = 0; y < sz; y++) {
+                  const ym = (y - 1 + sz) & (sz - 1);
+                  const yp = (y + 1) & (sz - 1);
+                  for (let x = 0; x < sz; x++) {
+                    const xm = (x - 1 + sz) & (sz - 1);
+                    const xp = (x + 1) & (sz - 1);
+                    const idx = y * sz + x;
+                    const h = hField[idx];
+                    const hL = hField[y * sz + xm];
+                    const hR = hField[y * sz + xp];
+                    const hD = hField[ym * sz + x];
+                    const hU = hField[yp * sz + x];
+
+                    // Warm golden-beige #c8ad82 (200, 173, 130) modulated by ripple relief & fine shell/quartz speckles
+                    const shade = 0.86 + (h - 0.5) * 0.28;
+                    const speckle = (srnd() > 0.965) ? 14 : (srnd() < 0.045 ? -16 : 0);
+                    const r = Math.max(0, Math.min(255, Math.round(200 * shade + speckle)));
+                    const g = Math.max(0, Math.min(255, Math.round(173 * shade + speckle * 0.92)));
+                    const b = Math.max(0, Math.min(255, Math.round(130 * shade + speckle * 0.80)));
+                    const p4 = idx * 4;
+                    imgAlb.data[p4] = r; imgAlb.data[p4 + 1] = g; imgAlb.data[p4 + 2] = b; imgAlb.data[p4 + 3] = 255;
+
+                    // Crisp wind-ripple normal vector
+                    const dx = (hL - hR) * 4.4;
+                    const dy = (hD - hU) * 4.4;
+                    const dz = 1.0;
+                    const invLen = 1.0 / Math.hypot(dx, dy, dz);
+                    imgNrm.data[p4]     = Math.round((dx * invLen * 0.5 + 0.5) * 255);
+                    imgNrm.data[p4 + 1] = Math.round((dy * invLen * 0.5 + 0.5) * 255);
+                    imgNrm.data[p4 + 2] = Math.round((dz * invLen * 0.5 + 0.5) * 255);
+                    imgNrm.data[p4 + 3] = 255;
+
+                    // Matte dry sand roughness (~0.84-0.96) with occasional tiny quartz glint grains (~0.52)
+                    const isGlint = srnd() > 0.975;
+                    const rghVal = isGlint ? 132 : Math.max(195, Math.min(248, Math.round(226 - (h - 0.5) * 34)));
+                    imgRgh.data[p4] = rghVal; imgRgh.data[p4 + 1] = rghVal; imgRgh.data[p4 + 2] = rghVal; imgRgh.data[p4 + 3] = 255;
+
+                    // Subtle AO darkening in wind-ripple troughs & track dimples
+                    const aoVal = Math.max(175, Math.min(255, Math.round(224 + (h - 0.5) * 65)));
+                    imgAo.data[p4] = aoVal; imgAo.data[p4 + 1] = aoVal; imgAo.data[p4 + 2] = aoVal; imgAo.data[p4 + 3] = 255;
+                  }
+                }
+                gAlb.putImageData(imgAlb, 0, 0);
+                gNrm.putImageData(imgNrm, 0, 0);
+                gRgh.putImageData(imgRgh, 0, 0);
+                gAo.putImageData(imgAo, 0, 0);
+
+                const aniso = window.__maxGpuAnisotropy || 1;
+                const wrapTex = (cv, isSRGB) => {
+                  const t = new THREE.CanvasTexture(cv);
+                  t.wrapS = THREE.RepeatWrapping;
+                  t.wrapT = THREE.RepeatWrapping;
+                  t.anisotropy = aniso;
+                  if (isSRGB && 'encoding' in t) t.encoding = THREE.sRGBEncoding;
+                  return t;
+                };
+                window.__miamiSandPBR = {
+                  map: wrapTex(cAlb, true),
+                  normalMap: wrapTex(cNrm, false),
+                  roughnessMap: wrapTex(cRgh, false),
+                  aoMap: wrapTex(cAo, false)
+                };
+                return window.__miamiSandPBR;
+              }
+
               const tPos = obj.geometry.attributes.position;
               const tCol = obj.geometry.attributes.color;
+              let duneModifiedVerts = 0;
               if (tPos) {
                 for (let vi = 0; vi < tPos.count; vi++) {
                   const vx = tPos.getX(vi), vy = tPos.getY(vi), vz = tPos.getZ(vi);
                   const q = queryNearestRoad(vx, vz);
-                  if (q.dist < ROAD_HALF + 13.8) {
+                  let finalY = vy;
+                  if (q.dist < ROAD_HALF + 10.2) {
                     const maxAllowedY = q.sample.y - 0.65;
-                    if (vy > maxAllowedY) tPos.setY(vi, maxAllowedY);
-                  }
-                  // Eliminate ALL exposed olive-green ground on the city/inland side & tunnel approaches:
-                  // repaint green terrain vertices to warm paved concrete / travertine plaza stone, keeping coral sand on the beach!
-                  if (tCol) {
-                    const r = tCol.getX(vi), g = tCol.getY(vi), b = tCol.getZ(vi);
-                    const isGreenish = (g > r * 1.03 && g > b * 1.06);
-                    if (!q.outward || isGreenish) {
-                      if (q.outward && vy > WATER_Y + 0.1) {
-                        // Outer beach side: warm Miami coral sand (zero olive-green patches!)
-                        tCol.setXYZ(vi, 0.86, 0.80, 0.69);
-                      } else {
-                        // Inland city blocks & tunnel surrounds: paved warm urban concrete / stone plaza
-                        const vTone = 0.72 + ((Math.sin(vx * 0.08) * Math.cos(vz * 0.08)) * 0.04);
-                        tCol.setXYZ(vi, vTone, vTone * 0.96, vTone * 0.91);
+                    if (finalY > maxAllowedY) finalY = maxAllowedY;
+                  } else if (q.outward && !q.nearTunnel && q.sample.zone !== 1) {
+                    // Narrow beach sand strip to ~16.5m (ROAD_HALF + 10m boardwalk -> ROAD_HALF + 26.5m shoreline)
+                    // pulling the blue Gerstner ocean right beside Ocean Drive!
+                    if (q.dist < ROAD_HALF + 26.5) {
+                      const beachT = Math.max(0, Math.min(1, (q.dist - (ROAD_HALF + 10.0)) / 16.5));
+                      const smoothBeach = beachT * beachT * (3.0 - 2.0 * beachT);
+                      finalY = (q.sample.y - 2.2) * (1.0 - smoothBeach) + (WATER_Y + 0.12) * smoothBeach;
+                      // Gentle 0.3m-0.7m coastal dune berm undulation inside dry-sand zone, sloping smoothly to water
+                      const bermEnv = Math.sin(beachT * Math.PI) * Math.max(0, 1.0 - beachT * 1.15);
+                      const duneWave =
+                        0.55 +
+                        0.26 * Math.sin(vx * 0.055 + vz * 0.042) +
+                        0.19 * Math.cos(vx * 0.095 - vz * 0.078);
+                      const duneLift = bermEnv * (0.30 + duneWave * 0.40);
+                      if (duneLift > 0.02) {
+                        finalY += duneLift;
+                        duneModifiedVerts++;
                       }
+                    } else {
+                      // Drop terrain cleanly under WATER_Y beyond ROAD_HALF + 26.5m so Gerstner ocean meets shoreline seamlessly
+                      const dropT = Math.max(0, Math.min(1, (q.dist - (ROAD_HALF + 26.5)) / 15.5));
+                      const smoothDrop = dropT * dropT * (3.0 - 2.0 * dropT);
+                      finalY = (WATER_Y + 0.12) * (1.0 - smoothDrop) + (WATER_Y - 4.8) * smoothDrop;
+                    }
+                  }
+                  tPos.setY(vi, finalY);
+
+                  // Natural golden-tan beach vertices (no flat white blowout) vs warm paved urban stone inland
+                  if (tCol) {
+                    if (q.outward && finalY > WATER_Y - 0.6) {
+                      // Dry beach sand: warm natural tint (multiplied with #c8ad82 sand albedo map -> rich Miami golden-tan!)
+                      const wetT = Math.max(0, Math.min(1, 1.0 - (finalY - WATER_Y) / 1.45));
+                      const dryR = 0.96, dryG = 0.93, dryB = 0.87;
+                      const wetR = 0.62, wetG = 0.56, wetB = 0.48;
+                      tCol.setXYZ(
+                        vi,
+                        dryR + (wetR - dryR) * wetT,
+                        dryG + (wetG - dryG) * wetT,
+                        dryB + (wetB - dryB) * wetT
+                      );
+                    } else {
+                      // Inland city blocks & tunnel surrounds: warm urban concrete / stone plaza
+                      const vTone = 0.66 + ((Math.sin(vx * 0.08) * Math.cos(vz * 0.08)) * 0.04);
+                      tCol.setXYZ(vi, vTone, vTone * 0.98, vTone * 0.95);
                     }
                   }
                 }
@@ -7288,17 +7443,145 @@
                 if (tCol) tCol.needsUpdate = true;
                 obj.geometry.computeVertexNormals();
               }
-              generatePlanarUVs(obj.geometry, 0.045);
-              obj.material = new THREE.MeshStandardMaterial({
+              generatePlanarUVs(obj.geometry, 0.095);
+              if (obj.geometry.attributes.uv && !obj.geometry.attributes.uv2) {
+                obj.geometry.setAttribute('uv2', obj.geometry.attributes.uv);
+              }
+              const sandPBR = buildMiamiSandPBR();
+              const beachMat = new THREE.MeshStandardMaterial({
                 vertexColors: true,
-                bumpMap: terrainBump,
-                bumpScale: 0.14,
-                roughnessMap: terrainBump,
+                map: sandPBR.map,
+                normalMap: sandPBR.normalMap,
+                normalScale: new THREE.Vector2(1.15, 1.15),
+                roughnessMap: sandPBR.roughnessMap,
+                aoMap: sandPBR.aoMap,
+                aoMapIntensity: 0.95,
                 roughness: 0.92,
                 metalness: 0.02,
-                flatShading: true,
-                envMapIntensity: 0.45
+                flatShading: false,
+                envMap: scene.environment || cubeRenderTarget.texture,
+                envMapIntensity: 0.48
               });
+
+              // Inject smooth wet-sand shoreline transition (roughness ~0.20 catching HDRI reflections) + dry quartz micro-sparkle
+              const beachShoreUniforms = {
+                uWaterY: { value: WATER_Y },
+                uSunDir: { value: sunDir.clone() }
+              };
+              window.__beachShoreUniforms = beachShoreUniforms;
+              beachMat.onBeforeCompile = (shader) => {
+                shader.uniforms.uWaterY = beachShoreUniforms.uWaterY;
+                shader.uniforms.uSunDir = beachShoreUniforms.uSunDir;
+                shader.vertexShader = shader.vertexShader
+                  .replace('#include <common>', '#include <common>\nvarying vec3 vBeachWorldPos;')
+                  .replace(
+                    '#include <worldpos_vertex>',
+                    '#include <worldpos_vertex>\nvBeachWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+                  );
+                shader.fragmentShader = shader.fragmentShader
+                  .replace('#include <common>', '#include <common>\nuniform float uWaterY;\nuniform vec3 uSunDir;\nvarying vec3 vBeachWorldPos;')
+                  .replace(
+                    '#include <color_fragment>',
+                    `#include <color_fragment>
+                    float shoreWaveJitter = sin(vBeachWorldPos.x * 0.07 + vBeachWorldPos.z * 0.06) * 0.22 + cos(vBeachWorldPos.x * 0.14 - vBeachWorldPos.z * 0.11) * 0.10;
+                    float wetShore = 1.0 - smoothstep(uWaterY + 0.05, uWaterY + 1.55 + shoreWaveJitter, vBeachWorldPos.y);
+                    // Damp/wet-sand shoreline band: darker rich wet-tan albedo where Gerstner waves meet the beach
+                    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.58, 0.52, 0.45), wetShore * 0.85);`
+                  )
+                  .replace(
+                    '#include <roughnessmap_fragment>',
+                    `#include <roughnessmap_fragment>
+                    float shoreWaveJitterR = sin(vBeachWorldPos.x * 0.07 + vBeachWorldPos.z * 0.06) * 0.22 + cos(vBeachWorldPos.x * 0.14 - vBeachWorldPos.z * 0.11) * 0.10;
+                    float wetShoreR = 1.0 - smoothstep(uWaterY + 0.05, uWaterY + 1.55 + shoreWaveJitterR, vBeachWorldPos.y);
+                    // Drop wet-sand shoreline roughness to ~0.20 so damp sand catches crisp HDRI sky reflections
+                    roughnessFactor = mix(roughnessFactor, 0.20, wetShoreR);`
+                  )
+                  .replace(
+                    '#include <dithering_fragment>',
+                    `// Subtle dry-sand quartz micro-sparkle when sun rakes across the dunes
+                    float sparkleSeed = fract(sin(dot(floor(vBeachWorldPos.xz * 9.5), vec2(127.1, 311.7))) * 43758.5453);
+                    float sparkleMask = step(0.988, sparkleSeed) * smoothstep(uWaterY + 1.4, uWaterY + 2.4, vBeachWorldPos.y);
+                    gl_FragColor.rgb += vec3(0.24, 0.21, 0.16) * sparkleMask * max(0.0, uSunDir.y);
+                    #include <dithering_fragment>`
+                  );
+              };
+
+              obj.material = beachMat;
+              obj.receiveShadow = true;
+              obj.castShadow = false;
+              window.__beachSandMat = beachMat;
+              window.__beachSandAudit = {
+                receiveShadow: obj.receiveShadow,
+                flatShading: beachMat.flatShading,
+                hasNormalMap: !!beachMat.normalMap,
+                hasRoughnessMap: !!beachMat.roughnessMap,
+                hasAoMap: !!beachMat.aoMap,
+                mapAniso: beachMat.map ? beachMat.map.anisotropy : 0,
+                duneModifiedVerts
+              };
+
+              // Lightweight InstancedMesh Coastal Sea-Oats Grass Tufts along Boardwalk/Dune Edge (60+ FPS)
+              if (!window.__miamiSeaOatsAdded && typeof roadSamples !== 'undefined' && roadSamples.length) {
+                window.__miamiSeaOatsAdded = true;
+                const oatsGroup = new THREE.Group();
+                oatsGroup.name = 'miami_beach_sea_oats';
+                const tuftGeo = new THREE.ConeGeometry(0.32, 0.95, 5, 1, true);
+                tuftGeo.translate(0, 0.45, 0);
+                const tuftMat = new THREE.MeshStandardMaterial({
+                  color: 0x8f9a56,
+                  roughness: 0.88,
+                  metalness: 0.0,
+                  side: THREE.DoubleSide,
+                  envMapIntensity: 0.35
+                });
+                const oatPos = [];
+                let oSeed = 5193;
+                const ornd = () => { oSeed = (oSeed * 1664525 + 1013904223) >>> 0; return oSeed / 4294967296; };
+                for (let si = 0; si < roadSamples.length; si += 2) {
+                  const s = roadSamples[si];
+                  if (!s || s.zone === 2) continue;
+                  const nxt = roadSamples[(si + 1) % roadSamples.length];
+                  const tx = nxt.x - s.x, tz = nxt.z - s.z;
+                  const tl = Math.hypot(tx, tz) || 1;
+                  const rx = tz / tl, rz = -tx / tl;
+                  const oceanSign = (s.x * rx + s.z * rz) >= 0 ? 1 : -1;
+                  for (let k = 0; k < 2; k++) {
+                    // Strictly inside narrow dry-sand berm (>= 2.2m outside boardwalk, >= 11m behind wet shoreline)
+                    const dist = ROAD_HALF + 12.2 + ornd() * 2.8;
+                    const ox = s.x + rx * oceanSign * dist + (ornd() - 0.5) * 1.4;
+                    const oz = s.z + rz * oceanSign * dist + (ornd() - 0.5) * 1.4;
+                    const oy = typeof getTerrainHeight === 'function' ? getTerrainHeight(ox, oz) : (s.y - 0.2);
+                    if (oy > WATER_Y + 0.65) {
+                      oatPos.push({ x: ox, y: oy - 0.06, z: oz, sx: 0.7 + ornd() * 0.7, sy: 0.65 + ornd() * 0.75, yaw: ornd() * Math.PI * 2 });
+                    }
+                  }
+                }
+                if (oatPos.length > 0) {
+                  const oatInst = new THREE.InstancedMesh(tuftGeo, tuftMat, oatPos.length);
+                  oatInst.castShadow = false;
+                  oatInst.receiveShadow = true;
+                  const dummy = new THREE.Object3D();
+                  const col = new THREE.Color();
+                  for (let oi = 0; oi < oatPos.length; oi++) {
+                    const p = oatPos[oi];
+                    dummy.position.set(p.x, p.y, p.z);
+                    dummy.rotation.set((ornd() - 0.5) * 0.25, p.yaw, (ornd() - 0.5) * 0.25);
+                    dummy.scale.set(p.sx, p.sy, p.sx);
+                    dummy.updateMatrix();
+                    oatInst.setMatrixAt(oi, dummy.matrix);
+                    col.setHSL(0.18 + ornd() * 0.07, 0.36, 0.38 + ornd() * 0.14);
+                    oatInst.setColorAt(oi, col);
+                  }
+                  oatInst.instanceMatrix.needsUpdate = true;
+                  if (oatInst.instanceColor) oatInst.instanceColor.needsUpdate = true;
+                  oatsGroup.add(oatInst);
+                  scene.add(oatsGroup);
+                  window.__beachSandAudit.seaOatsTufts = oatPos.length;
+                  window.__beachSandAudit.beachWidthM = 16.5;
+                  window.__beachSandAudit.maxWaveY = Number((WATER_Y + 0.941).toFixed(2));
+                  window.__beachSandAudit.gerstnerAmpBoostPct = 20;
+                }
+              }
               return;
             }
 
