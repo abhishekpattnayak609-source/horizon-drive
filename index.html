@@ -2609,7 +2609,8 @@
               uContrast: { value: 1.11 },
               uHighlightRolloff: { value: 0.24 },
               uGradeWarmth: { value: 0.07 },
-              uSaturation: { value: 1.09 }
+              uSaturation: { value: 1.09 },
+              uAnamorphicStrength: { value: 0.24 }
             },
             vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
             fragmentShader: `
@@ -2620,6 +2621,7 @@
               uniform float uHighlightRolloff;
               uniform float uGradeWarmth;
               uniform float uSaturation;
+              uniform float uAnamorphicStrength;
               varying vec2 vUv;
               void main() {
                 // High-Precision FXAA 3.11 Edge & Subpixel Anti-Aliasing (eliminates jagged car edges, lamp poles & window mullions)
@@ -2660,20 +2662,36 @@
                   col = mix(col, crossAvg, subpixSmooth * subpixSmooth * 0.22);
                 }
 
+                // Subtle horizontal anamorphic lens flare streaks strictly on HDR highlights (sun, headlights, taillights, Nitro)
+                if (uAnamorphicStrength > 0.01) {
+                  float hx = uResolution.x;
+                  vec3 sL1 = texture2D(tDiffuse, vUv + vec2(-12.0 * hx, 0.0)).xyz;
+                  vec3 sR1 = texture2D(tDiffuse, vUv + vec2( 12.0 * hx, 0.0)).xyz;
+                  vec3 sL2 = texture2D(tDiffuse, vUv + vec2(-28.0 * hx, 0.0)).xyz;
+                  vec3 sR2 = texture2D(tDiffuse, vUv + vec2( 28.0 * hx, 0.0)).xyz;
+                  vec3 flare =
+                    max(sL1 - vec3(0.96), vec3(0.0)) * 0.34 +
+                    max(sR1 - vec3(0.96), vec3(0.0)) * 0.34 +
+                    max(sL2 - vec3(1.02), vec3(0.0)) * 0.22 +
+                    max(sR2 - vec3(1.02), vec3(0.0)) * 0.22;
+                  vec3 anamTint = mix(vec3(0.62, 0.88, 1.18), vec3(1.12, 0.84, 0.62), clamp(uGradeWarmth * 5.0 + 0.5, 0.0, 1.0));
+                  col += flare * anamTint * uAnamorphicStrength;
+                }
+
                 // Crisp highlight shoulder roll-off (preserves sun & neon highlights without washing out deep darks)
-                vec3 shoulder = col / (1.0 + max(col - 0.70, 0.0) * uHighlightRolloff * 1.45);
+                vec3 shoulder = col / (1.0 + max(col - 0.72, 0.0) * uHighlightRolloff * 1.42);
                 col = mix(col, shoulder * 1.04, smoothstep(0.60, 1.0, dot(col, luma)));
 
                 // Deepened dark floor + balanced S-curve filmic micro-contrast
                 vec3 sCurve = col * col * (3.0 - 2.0 * clamp(col, 0.0, 1.0));
-                col = mix(col, sCurve, 0.20);
+                col = mix(col, sCurve, 0.22);
                 col = clamp((col - 0.48) * uContrast + 0.48, 0.0, 1.0);
 
-                // Preset-aware warm/cool split-tone grading (golden sunset vs cool Miami neon night)
+                // Cinema Teal-and-Orange split-tone grading (cool teal shadows + warm luminous highlights)
                 float cLuma = dot(col, luma);
-                vec3 warmTint = vec3(1.0 + uGradeWarmth * 0.55, 1.0 + uGradeWarmth * 0.12, 1.0 - uGradeWarmth * 0.45);
-                vec3 shadowTint = vec3(1.0 - abs(uGradeWarmth) * 0.14, 1.0, 1.0 + 0.06);
-                col *= mix(shadowTint, warmTint, smoothstep(0.18, 0.82, cLuma));
+                vec3 warmTint = vec3(1.0 + max(uGradeWarmth, -0.02) * 0.62, 1.0 + uGradeWarmth * 0.10, 1.0 - max(uGradeWarmth, -0.02) * 0.52);
+                vec3 tealShadow = vec3(0.93, 1.01, 1.08);
+                col *= mix(tealShadow, warmTint, smoothstep(0.16, 0.80, cLuma));
 
                 // Controlled saturation richness
                 cLuma = dot(col, luma);
@@ -5747,11 +5765,14 @@
           window.__ambientBounceFill.intensity = (typeof p.ambientFillInt === 'number') ? p.ambientFillInt : 0.22;
         }
         if (window.__fxaaPass && window.__fxaaPass.uniforms && window.__fxaaPass.uniforms.uGradeWarmth) {
-          window.__fxaaPass.uniforms.uGradeWarmth.value = timeIndex === 1 ? 0.095 : (timeIndex === 2 ? -0.08 : 0.025);
-          window.__fxaaPass.uniforms.uContrast.value = timeIndex === 2 ? 1.14 : (timeIndex === 1 ? 1.12 : 1.09);
-          window.__fxaaPass.uniforms.uSaturation.value = timeIndex === 1 ? 1.12 : (timeIndex === 2 ? 1.11 : 1.07);
+          window.__fxaaPass.uniforms.uGradeWarmth.value = timeIndex === 1 ? 0.105 : (timeIndex === 2 ? -0.075 : 0.045);
+          window.__fxaaPass.uniforms.uContrast.value = timeIndex === 2 ? 1.15 : (timeIndex === 1 ? 1.14 : 1.10);
+          window.__fxaaPass.uniforms.uSaturation.value = timeIndex === 1 ? 1.13 : (timeIndex === 2 ? 1.12 : 1.09);
           window.__fxaaPass.uniforms.uHighlightRolloff.value = timeIndex === 1 ? 0.26 : 0.24;
           window.__fxaaPass.uniforms.uVignette.value = timeIndex === 2 ? 0.26 : 0.20;
+          if (window.__fxaaPass.uniforms.uAnamorphicStrength) {
+            window.__fxaaPass.uniforms.uAnamorphicStrength.value = timeIndex === 2 ? 0.30 : (timeIndex === 1 ? 0.26 : 0.16);
+          }
         }
 
         renderer.toneMappingExposure = p.exposure;
@@ -5768,17 +5789,21 @@
           ambientFillInt: window.__ambientBounceFill ? window.__ambientBounceFill.intensity : 0,
           dpr: renderer.getPixelRatio(),
           maxAniso: window.__maxGpuAnisotropy || 1,
-          hdrRT: window.__hdrRenderTargetType || 'UnsignedByteType'
+          hdrRT: window.__hdrRenderTargetType || 'UnsignedByteType',
+          anamorphic: window.__fxaaPass && window.__fxaaPass.uniforms && window.__fxaaPass.uniforms.uAnamorphicStrength ? window.__fxaaPass.uniforms.uAnamorphicStrength.value : 0
         };
         if (oceanMatRef && oceanMatRef.uniforms) {
           oceanMatRef.uniforms.uSunDir.value.copy(p.sunDir);
           oceanMatRef.uniforms.uSunColor.value.setHex(p.sunCol);
           oceanMatRef.uniforms.uSkyTopColor.value.setHex(p.top);
           oceanMatRef.uniforms.uHorizonColor.value.setHex(p.horizon);
-          oceanMatRef.uniforms.uDeepColor.value.setHex(p.name === 'WET NIGHT' ? 0x030e24 : (p.name === 'DAY' ? 0x054078 : 0x06294a));
-          oceanMatRef.uniforms.uShallowColor.value.setHex(p.waterColor);
+          // Rich Miami turquoise near beach -> deep vibrant cerulean/cobalt offshore (midnight indigo + neon shimmer at night)
+          oceanMatRef.uniforms.uDeepColor.value.setHex(p.name === 'WET NIGHT' ? 0x030d2b : (p.name === 'DAY' ? 0x023878 : 0x052d63));
+          oceanMatRef.uniforms.uShallowColor.value.setHex(p.name === 'WET NIGHT' ? 0x0b3a66 : (p.name === 'DAY' ? 0x00b4c8 : 0x0898b0));
+          if (oceanMatRef.uniforms.uNightMode) oceanMatRef.uniforms.uNightMode.value = (timeIndex === 2) ? 1.0 : 0.0;
           oceanMatRef.uniforms.uFogColor.value.setHex(p.fogColor);
-          oceanMatRef.uniforms.uFogDensity.value = p.fogDensity * 0.92;
+          // Keep offshore cobalt vibrant instead of washing into pale horizon fog
+          oceanMatRef.uniforms.uFogDensity.value = p.fogDensity * 0.58;
         }
         if (window.__seawallSprayMat) {
           window.__seawallSprayMat.uniforms.uTint.value.setHex(p.name === 'WET NIGHT' ? 0x9ec5e8 : p.horizon);
@@ -7043,7 +7068,17 @@
               // Exclude ocean mesh from static frustum culling so displaced swells never clip
               obj.frustumCulled = false;
 
-              // Subdivide or reuse ocean geometry cleanly; custom world-space Gerstner + Beer-Lambert + Jacobian Foam shader
+              // Replace flat low-poly water plane with a subdivided 140x140 Gerstner ocean mesh for true rolling 3D swells
+              const oceanPlaneGeo = new THREE.PlaneGeometry(3600, 3600, 140, 140);
+              oceanPlaneGeo.rotateX(-Math.PI * 0.5);
+              if (obj.geometry && typeof obj.geometry.dispose === 'function') obj.geometry.dispose();
+              obj.geometry = oceanPlaneGeo;
+              obj.position.set(0, WATER_Y, 0);
+              obj.rotation.set(0, 0, 0);
+              obj.scale.set(1, 1, 1);
+              window.__oceanMeshStats = { subdivided: true, segments: 140, vertices: oceanPlaneGeo.attributes.position.count };
+
+              // Custom world-space Gerstner + Beer-Lambert Miami Turquoise/Cobalt + Rolling Shore Foam shader
               oceanMatRef = new THREE.ShaderMaterial({
                 uniforms: {
                   uTime:         { value: 0 },
@@ -7051,11 +7086,12 @@
                   uSunColor:     { value: new THREE.Color(0xffb86c) },
                   uSkyTopColor:  { value: new THREE.Color(0x1e2c5a) },
                   uHorizonColor: { value: new THREE.Color(0xff9c68) },
-                  uDeepColor:    { value: new THREE.Color(0x042544) },
-                  uShallowColor: { value: new THREE.Color(0x0b7e8a) },
+                  uDeepColor:    { value: new THREE.Color(0x052d63) },
+                  uShallowColor: { value: new THREE.Color(0x0898b0) },
                   uFogColor:     { value: new THREE.Color(0xf29f78) },
-                  uFogDensity:   { value: 0.00028 },
-                  uWaterY:       { value: WATER_Y }
+                  uFogDensity:   { value: 0.00024 },
+                  uWaterY:       { value: WATER_Y },
+                  uNightMode:    { value: 0.0 }
                 },
                 vertexShader: `
                   uniform float uTime;
@@ -7112,6 +7148,7 @@
                   uniform vec3 uShallowColor;
                   uniform vec3 uFogColor;
                   uniform float uFogDensity;
+                  uniform float uNightMode;
                   varying vec3 vWorldPos;
                   varying vec3 vNormal;
                   varying float vJacobian;
@@ -7157,36 +7194,47 @@
                     vec3 rippleN = vec3((n1 - 0.5) * 0.36 + (n2 - 0.5) * 0.22, 1.0, (n2 - 0.5) * 0.36 - (n1 - 0.5) * 0.22);
                     vec3 N = normalize(mix(vNormal, normalize(vNormal + rippleN * 0.55), detailFade));
 
-                    // Beer-Lambert depth absorption: luminous turquoise near Miami beach -> deep Atlantic cobalt offshore
+                    // Physical Beer-Lambert depth absorption: vibrant Miami turquoise near beach -> deep cerulean/cobalt offshore
                     float radial = length(wp);
-                    float approxDepth = clamp((radial - 235.0) * 0.065, 0.2, 22.0);
-                    vec3 transmittance = exp(-approxDepth * vec3(0.42, 0.14, 0.06));
-                    vec3 waterBody = mix(uDeepColor, uShallowColor, clamp(transmittance.g * 0.88 + transmittance.r * 0.25, 0.0, 1.0));
-                    // Subtle warm subsurface wave-crest scatter when backlit by sun
-                    float sss = pow(max(0.0, dot(V, -uSunDir + N * 0.35)), 3.0) * max(0.0, vWaveH + 0.35) * 0.45;
-                    waterBody += uShallowColor * uSunColor * sss;
+                    float approxDepth = clamp((radial - 232.0) * 0.068, 0.12, 24.0);
+                    vec3 transmittance = exp(-approxDepth * vec3(0.46, 0.15, 0.055));
+                    float shallowMix = clamp(transmittance.g * 0.85 + transmittance.r * 0.22, 0.0, 1.0);
+                    vec3 waterBody = mix(uDeepColor, uShallowColor, shallowMix);
+                    // Rich turquoise subsurface wave-crest scatter when backlit by sun
+                    float sss = pow(max(0.0, dot(V, -uSunDir + N * 0.38)), 2.8) * max(0.0, vWaveH + 0.40) * 0.52;
+                    waterBody += uShallowColor * mix(uSunColor, vec3(0.25, 0.95, 1.0), 0.45) * sss;
 
-                    // Fresnel sky & horizon reflection
+                    // Balanced Fresnel HDRI sky reflection (capped so deep blue ocean NEVER washes out white/sand at low camera angles!)
                     float ndv = max(dot(N, V), 0.001);
-                    float fresnel = 0.02 + 0.98 * pow(1.0 - ndv, 4.5);
+                    float fresnel = 0.03 + 0.97 * pow(1.0 - ndv, 4.2);
                     vec3 R = reflect(-V, N);
-                    vec3 skyRefl = mix(uHorizonColor, uSkyTopColor, clamp(pow(max(R.y, 0.0), 0.55), 0.0, 1.0));
+                    vec3 skyRefl = mix(uHorizonColor, uSkyTopColor, clamp(pow(max(R.y, 0.0), 0.42), 0.0, 1.0));
+                    skyRefl = mix(uDeepColor * 1.45, skyRefl, 0.68);
 
-                    // Crisp solar specular glitter + broad horizon sheen
-                    float specTight = pow(max(dot(R, normalize(uSunDir)), 0.0), 220.0) * 2.6;
-                    float specBroad = pow(max(dot(R, normalize(uSunDir)), 0.0), 26.0) * 0.42;
-                    vec3 col = mix(waterBody, skyRefl, clamp(fresnel * 0.88, 0.06, 0.92));
-                    col += uSunColor * (specTight + specBroad);
+                    // Sparkling dual-lobe solar specular sun-path glitter + Wet Night cyan/magenta neon water shimmer
+                    vec3 sDir = normalize(uSunDir);
+                    float specSparkle = pow(max(dot(R, sDir), 0.0), 280.0) * 3.1;
+                    float specPath = pow(max(dot(R, sDir), 0.0), 34.0) * 0.48;
+                    vec3 col = mix(waterBody, skyRefl, clamp(fresnel * 0.54, 0.05, 0.52));
+                    col += uSunColor * (specSparkle + specPath);
+                    if (uNightMode > 0.5) {
+                      float neonWave = pow(max(0.0, sin(wp.x * 0.08 + n1 * 5.0 - uTime * 1.8) * 0.5 + 0.5), 4.0);
+                      vec3 neonCol = mix(vec3(0.08, 0.72, 1.0), vec3(0.95, 0.18, 0.68), smoothstep(0.35, 0.65, n2));
+                      col += neonCol * neonWave * (0.14 + fresnel * 0.24) * detailFade;
+                    }
 
-                    // Jacobian crest foam + organic shoreline surf foam
-                    float foamNoise = fbm(wp * 0.22 + vec2(uTime * 0.25, uTime * 0.18));
-                    float crestFoam = smoothstep(0.76, 0.36, vJacobian) * smoothstep(0.38, 0.72, foamNoise);
-                    float shoreBand = smoothstep(3.2, 0.35, approxDepth);
-                    float surfWave = 0.5 + 0.5 * sin(approxDepth * 4.8 - uTime * 2.6 + foamNoise * 3.2);
-                    float shoreFoam = shoreBand * smoothstep(0.32, 0.76, foamNoise * 0.75 + surfWave * 0.45);
-                    float totalFoam = clamp(crestFoam * 0.65 + shoreFoam * 0.92, 0.0, 1.0);
-                    vec3 foamCol = mix(vec3(0.86, 0.93, 0.98), uSunColor * 0.55 + vec3(0.65), 0.35);
-                    col = mix(col, foamCol, totalFoam * 0.88);
+                    // Crisp Jacobian crest foam + animated rolling white-water shoreline surf band
+                    float foamNoise = fbm(wp * 0.24 + vec2(uTime * 0.28, uTime * 0.20));
+                    float crestFoam = smoothstep(0.74, 0.34, vJacobian) * smoothstep(0.36, 0.70, foamNoise);
+                    float shoreBand = smoothstep(4.2, 0.20, approxDepth);
+                    float surfRoll1 = smoothstep(0.58, 0.92, 0.5 + 0.5 * sin(approxDepth * 4.4 - uTime * 2.8 + foamNoise * 2.8));
+                    float surfRoll2 = smoothstep(0.68, 0.96, 0.5 + 0.5 * sin(approxDepth * 8.2 - uTime * 4.1 + foamNoise * 4.2));
+                    float edgeWash = smoothstep(0.85, 0.12, approxDepth);
+                    float shoreFoam = shoreBand * clamp(edgeWash * 0.92 + surfRoll1 * 0.72 + surfRoll2 * 0.45, 0.0, 1.0) * smoothstep(0.24, 0.68, foamNoise + 0.28);
+                    float totalFoam = clamp(crestFoam * 0.72 + shoreFoam * 0.95, 0.0, 1.0);
+                    vec3 foamCol = mix(vec3(0.92, 0.97, 1.0), uSunColor * 0.42 + vec3(0.68), 0.28);
+                    if (uNightMode > 0.5) foamCol *= vec3(0.55, 0.68, 0.86);
+                    col = mix(col, foamCol, totalFoam * 0.90);
 
                     // Exponential coastal horizon fog matching scene.fog
                     float fogFactor = 1.0 - exp(-pow(distCam * uFogDensity, 2.0));
@@ -10588,8 +10636,14 @@
             }
             if ('envMapIntensity' in mm) mm.envMapIntensity = matteEnv;
             if ('roughness' in mm) mm.roughness = isNight ? Math.max(mm.roughness || 0.88, 0.88) : Math.max(mm.roughness || 0.76, 0.76);
-            if ('emissive' in mm) mm.emissive.setHex(isSunset ? 0x3b261d : 0x000000);
-            if ('emissiveIntensity' in mm) mm.emissiveIntensity = matteEmissive;
+            if (mm.userData && mm.userData.__hasProcWindowEmissive && mm.emissiveMap) {
+              // Selective window-grid glow ONLY via emissiveMap while concrete walls stay dark midnight slate!
+              if ('emissive' in mm) mm.emissive.setHex(isNight ? 0xffffff : (isSunset ? 0xffc675 : 0x000000));
+              if ('emissiveIntensity' in mm) mm.emissiveIntensity = isNight ? 0.52 : (isSunset ? 0.28 : 0.0);
+            } else {
+              if ('emissive' in mm) mm.emissive.setHex(isSunset ? 0x3b261d : 0x000000);
+              if ('emissiveIntensity' in mm) mm.emissiveIntensity = matteEmissive;
+            }
           }
 
           // Sync Movie City instanced props (storefronts, neon signs, bollards) with Day / Sunset / Wet Night
@@ -10659,12 +10713,81 @@
           let matteCount = 0;
           let meshCount = 0;
 
+          // Cached 512x512 procedural window-grid PBR set (albedo + roughness/AO + selective night window emissive)
+          // applied automatically to any untextured opaque building mesh (e.g. bldg_hotel.glb) so zero black silhouettes remain
+          function getProceduralFacadePBR() {
+            if (window.__procFacadePBRCache) return window.__procFacadePBRCache;
+            const sz = 512;
+            const cAlb = document.createElement('canvas'); cAlb.width = sz; cAlb.height = sz;
+            const gA = cAlb.getContext('2d');
+            gA.fillStyle = '#c8cdd6'; gA.fillRect(0, 0, sz, sz);
+            const cRgh = document.createElement('canvas'); cRgh.width = sz; cRgh.height = sz;
+            const gR = cRgh.getContext('2d');
+            gR.fillStyle = '#c8c8c8'; gR.fillRect(0, 0, sz, sz);
+            const cEm = document.createElement('canvas'); cEm.width = sz; cEm.height = sz;
+            const gE = cEm.getContext('2d');
+            gE.fillStyle = '#000000'; gE.fillRect(0, 0, sz, sz);
+
+            const cols = 16, rows = 24;
+            const cw = sz / cols, ch = sz / rows;
+            let seed = 4219;
+            const prnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+            for (let r = 0; r < rows; r++) {
+              // Subtle horizontal concrete slab spandrel band
+              gA.fillStyle = '#aeb5c2'; gA.fillRect(0, r * ch, sz, 3);
+              for (let c = 0; c < cols; c++) {
+                const x = c * cw + 3, y = r * ch + 4, w = cw - 6, h = ch - 7;
+                const lit = prnd() < 0.34;
+                gA.fillStyle = lit ? '#7b98b8' : '#536c88';
+                gA.fillRect(x, y, w, h);
+                // Glossy window glass vs matte concrete mullion in roughness map
+                gR.fillStyle = '#363636';
+                gR.fillRect(x, y, w, h);
+                if (lit) {
+                  gE.fillStyle = prnd() < 0.72 ? '#ffc46e' : '#56e8ff';
+                  gE.fillRect(x + 1, y + 1, Math.max(2, w - 2), Math.max(2, h - 2));
+                }
+              }
+            }
+            const makeT = (cv, isSRGB) => {
+              const t = new THREE.CanvasTexture(cv);
+              t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+              t.repeat.set(3, 5);
+              t.anisotropy = window.__maxGpuAnisotropy || 1;
+              if (isSRGB && 'encoding' in t) t.encoding = THREE.sRGBEncoding;
+              return t;
+            };
+            window.__procFacadePBRCache = {
+              map: makeT(cAlb, true),
+              roughnessMap: makeT(cRgh, false),
+              aoMap: makeT(cRgh, false),
+              emissiveMap: makeT(cEm, true)
+            };
+            return window.__procFacadePBRCache;
+          }
+
+          let fixedNormalsCount = 0;
+          let strippedVColCount = 0;
+          let procGridAppliedCount = 0;
+
           cloned.traverse((obj) => {
             if (!obj || !obj.isMesh || !obj.visible) return;
             meshCount++;
             obj.castShadow = false;    // Eliminates glitchy striped shadows across the highway
             obj.receiveShadow = false; // Eliminates directional shadow-map self-shadowing (diagonal acne striping)
             obj.frustumCulled = true;
+
+            // Fix pitch-black .glb geometry causes: missing normals & dark/zeroed vertex colors
+            if (obj.geometry) {
+              if (!obj.geometry.attributes.normal) {
+                obj.geometry.computeVertexNormals();
+                fixedNormalsCount++;
+              }
+              if (obj.geometry.attributes.color) {
+                obj.geometry.deleteAttribute('color');
+                strippedVColCount++;
+              }
+            }
 
             const origMats = Array.isArray(obj.material) ? obj.material : [obj.material];
             const upgradedMats = origMats.map((m, mIdx) => {
@@ -10693,6 +10816,7 @@
                   });
                   clonedMat = phys;
                 }
+                clonedMat.vertexColors = false;
                 // Prevent Z-fighting / flickering between glass curtain walls and backing facade layers
                 clonedMat.polygonOffset = true;
                 clonedMat.polygonOffsetFactor = -1;
@@ -10719,32 +10843,59 @@
                 window.__dracoBldgGlassMats.push(clonedMat);
               } else {
                 matteCount++;
+                // Convert broken/non-PBR materials to MeshStandardMaterial with PMREM HDRI envMap
+                if (!clonedMat.isMeshStandardMaterial) {
+                  clonedMat = new THREE.MeshStandardMaterial({
+                    name: clonedMat.name || ('bldg_wall_' + matteCount),
+                    color: clonedMat.color ? clonedMat.color.clone() : new THREE.Color(0xbec6d2),
+                    map: clonedMat.map || null,
+                    normalMap: clonedMat.normalMap || null,
+                    roughnessMap: clonedMat.roughnessMap || null,
+                    aoMap: clonedMat.aoMap || null,
+                    roughness: 0.68,
+                    metalness: 0.12
+                  });
+                }
+                clonedMat.vertexColors = false;
                 // Opaque building walls strictly FrontSide to prevent back-face Z-fighting
                 clonedMat.side = THREE.FrontSide;
-                // Brighter, cleaner architectural facade readability under Sunset/Day (avoid dark/muddy facades)
+                // Apply crisp procedural window-grid PBR texture + roughness/AO + night window glow on untextured meshes (e.g. bldg_hotel.glb)
+                if (!clonedMat.map) {
+                  const pbr = getProceduralFacadePBR();
+                  clonedMat.map = pbr.map;
+                  if (!clonedMat.roughnessMap) clonedMat.roughnessMap = pbr.roughnessMap;
+                  if (!clonedMat.aoMap) clonedMat.aoMap = pbr.aoMap;
+                  if (!clonedMat.emissiveMap) clonedMat.emissiveMap = pbr.emissiveMap;
+                  clonedMat.userData = clonedMat.userData || {};
+                  clonedMat.userData.__hasProcWindowEmissive = true;
+                  procGridAppliedCount++;
+                }
+                // Enforce Day/Sunset brightness floor so zero pitch-black silhouettes remain; dark moody slate in Wet Night
                 if (clonedMat.color && clonedMat.color.getHSL) {
                   const hsl = { h: 0, s: 0, l: 0 };
                   clonedMat.color.getHSL(hsl);
                   const daySunsetCol = clonedMat.color.clone();
-                  if (hsl.l < 0.50) {
-                    const liftedL = Math.max(0.50, Math.min(0.76, hsl.l + 0.24));
-                    daySunsetCol.setHSL(hsl.h, Math.min(hsl.s, 0.32), liftedL);
+                  if (hsl.l < 0.56) {
+                    const liftedL = Math.max(0.56, Math.min(0.80, hsl.l + 0.28));
+                    daySunsetCol.setHSL(hsl.h, Math.min(hsl.s, 0.28), liftedL);
                   }
-                  // Moody midnight slate for Wet Night so opaque walls NEVER wash out white
                   const nightSlateCol = daySunsetCol.clone().multiplyScalar(0.32).lerp(new THREE.Color(0x1b2538), 0.45);
                   clonedMat.userData = clonedMat.userData || {};
                   clonedMat.userData.__daySunsetColor = daySunsetCol;
                   clonedMat.userData.__nightSlateColor = nightSlateCol;
                   clonedMat.color.copy(timeIndex === 2 ? nightSlateCol : daySunsetCol);
                 }
-                if ('roughness' in clonedMat) clonedMat.roughness = Math.max(clonedMat.roughness !== undefined ? clonedMat.roughness : 0.80, 0.78);
-                if ('metalness' in clonedMat) clonedMat.metalness = Math.min(clonedMat.metalness || 0.0, 0.10);
+                if ('roughness' in clonedMat) clonedMat.roughness = Math.max(clonedMat.roughness !== undefined ? clonedMat.roughness : 0.68, 0.45);
+                if ('metalness' in clonedMat) clonedMat.metalness = Math.min(clonedMat.metalness || 0.0, 0.25);
                 if ('aoMapIntensity' in clonedMat) clonedMat.aoMapIntensity = 1.15;
                 if ('envMap' in clonedMat) {
                   clonedMat.envMap = scene.environment || cubeRenderTarget.texture;
-                  clonedMat.envMapIntensity = 0.46;
+                  clonedMat.envMapIntensity = 0.50;
                 }
-                if ('emissiveIntensity' in clonedMat) clonedMat.emissiveIntensity = 0.0;
+                if ('emissiveIntensity' in clonedMat) {
+                  clonedMat.emissive = new THREE.Color(clonedMat.userData && clonedMat.userData.__hasProcWindowEmissive ? 0xffffff : 0x000000);
+                  clonedMat.emissiveIntensity = (clonedMat.userData && clonedMat.userData.__hasProcWindowEmissive && timeIndex === 2) ? 0.52 : 0.0;
+                }
                 if (typeof window.__applyMaxAnisotropy === 'function') window.__applyMaxAnisotropy(clonedMat);
                 window.__dracoBldgMatteMats.push(clonedMat);
               }
@@ -10769,7 +10920,10 @@
               minY: Number(verifyBox.min.y.toFixed(4)),
               meshCount,
               glassCount,
-              matteCount
+              matteCount,
+              fixedNormalsCount,
+              strippedVColCount,
+              procGridAppliedCount
             }
           };
         }
@@ -12348,7 +12502,8 @@
 
           // Tight, locked-in chase framing + smooth longitudinal Nitro pullback
           const dist = 5.75 + speedRatio * 0.85 + cinCam.nitroPullback;
-          const height = (carState.zone === 2 ? 2.02 : (2.22 + speedRatio * 0.14)) - cinCam.nitroPullback * 0.08;
+          // Lowered ~0.30m closer to asphalt for wider, aggressive cinema hero framing against the Miami skyline
+          const height = (carState.zone === 2 ? 1.72 : (1.92 + speedRatio * 0.12)) - cinCam.nitroPullback * 0.08;
 
           tempDesiredPos.set(
             carState.pos.x - camFwdX * dist + camRightX * (cinCam.lookAheadX * 0.28),
@@ -12356,9 +12511,9 @@
             carState.pos.z - camFwdZ * dist + camRightZ * (cinCam.lookAheadX * 0.28)
           );
           tempDesiredLook.set(
-            carState.pos.x + camFwdX * 5.2 + camRightX * cinCam.lookAheadX,
-            carState.pos.y + 0.92,
-            carState.pos.z + camFwdZ * 5.2 + camRightZ * cinCam.lookAheadX
+            carState.pos.x + camFwdX * 5.4 + camRightX * cinCam.lookAheadX,
+            carState.pos.y + 0.86,
+            carState.pos.z + camFwdZ * 5.4 + camRightZ * cinCam.lookAheadX
           );
 
           // Anchored directly to carState.pos + tactile high-speed micro-shake + short-decay impact jolt
