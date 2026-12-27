@@ -2867,10 +2867,13 @@
                   col = mix(col, crossAvg, subpixSmooth * subpixSmooth * 0.22);
                 }
 
-                // Ultra HDR Contrast-Adaptive Micro-Sharpening (crisp car paint, palm fronds & skyline detail with zero haloing)
+                // Contrast-Adaptive Micro-Sharpening (CAS-inspired, zero ringing & zero NaN artifacts)
                 vec3 blurCross = 0.25 * (rgbN + rgbS + rgbW + rgbE);
-                vec3 sharpDelta = clamp(col - blurCross, vec3(-0.08), vec3(0.08));
-                col = clamp(col + sharpDelta * 0.22, 0.0, 1.0);
+                vec3 localMin = min(col, min(min(rgbN, rgbS), min(rgbW, rgbE)));
+                vec3 localMax = max(col, max(max(rgbN, rgbS), max(rgbW, rgbE)));
+                float localAmp = clamp(1.0 - max(localMax.g - localMin.g, 0.0) * 1.15, 0.35, 1.0);
+                vec3 sharpDelta = clamp(col - blurCross, vec3(-0.095), vec3(0.095));
+                col = clamp(col + sharpDelta * (0.31 * localAmp), 0.0, 1.0);
 
                 // Subtle horizontal anamorphic lens flare streaks strictly on HDR highlights (sun, headlights, taillights, Nitro)
                 if (uAnamorphicStrength > 0.01) {
@@ -2892,11 +2895,11 @@
                 vec3 shoulder = col / (1.0 + max(col - 0.74, 0.0) * uHighlightRolloff * 1.38);
                 col = mix(col, shoulder * 1.03, smoothstep(0.62, 1.0, dot(col, luma)));
 
-                // Rich filmic S-curve micro-contrast with clean black floor (eliminates milky/washed-out haze)
-                col = max(col - vec3(0.012), vec3(0.0)) * 1.022;
+                // Deeper ACESFilmic Cinema S-curve micro-contrast & rich black floor (zero milky blacks)
+                col = max(col - vec3(0.018), vec3(0.0)) * 1.032;
                 vec3 sCurve = col * col * (3.0 - 2.0 * clamp(col, 0.0, 1.0));
-                col = mix(col, sCurve, 0.26);
-                col = clamp((col - 0.47) * uContrast + 0.47, 0.0, 1.0);
+                col = mix(col, sCurve, 0.31);
+                col = clamp((col - 0.46) * uContrast + 0.46, 0.0, 1.0);
 
                 // Dedicated per-preset Cinema split-tone grading (Day coastal warmth / Sunset teal-orange / Wet Night neon-noir)
                 float cLuma = dot(col, luma);
@@ -3246,12 +3249,12 @@
       dirLightNear.shadow.camera.right = nearExt;
       dirLightNear.shadow.camera.top = nearExt;
       dirLightNear.shadow.camera.bottom = -nearExt;
-      dirLightNear.shadow.bias = -0.0004;
-      dirLightNear.shadow.normalBias = 0.05;
+      dirLightNear.shadow.bias = -0.00022;
+      dirLightNear.shadow.normalBias = 0.022;
       scene.add(dirLightNear);
       scene.add(dirLightNear.target);
 
-      const dirLightFar = new THREE.DirectionalLight(0xfff4da, 0.44);
+      const dirLightFar = new THREE.DirectionalLight(0xfff4da, 0.48);
       dirLightFar.castShadow = true;
       dirLightFar.shadow.mapSize.width = 2048;
       dirLightFar.shadow.mapSize.height = 2048;
@@ -3262,8 +3265,8 @@
       dirLightFar.shadow.camera.right = farExt;
       dirLightFar.shadow.camera.top = farExt;
       dirLightFar.shadow.camera.bottom = -farExt;
-      dirLightFar.shadow.bias = -0.0004;
-      dirLightFar.shadow.normalBias = 0.05;
+      dirLightFar.shadow.bias = -0.00028;
+      dirLightFar.shadow.normalBias = 0.028;
       scene.add(dirLightFar);
       scene.add(dirLightFar.target);
 
@@ -5494,43 +5497,43 @@
       const TIME_PRESETS = [
         {
           name: 'DAY',
-          top: 0x073688, mid: 0x227ed8, horizon: 0xcbe8ff,
-          fogColor: 0xa6d6f8, fogDensity: 0.000155,
+          top: 0x063280, mid: 0x1f7ad6, horizon: 0xcbe8ff,
+          fogColor: 0xa6d6f8, fogDensity: 0.000148,
           sunDir: new THREE.Vector3(0.62, 0.58, -0.52).normalize(),
-          sunCol: 0xfff0c4, sunNear: 1.96, sunFar: 0.66,
-          hemiSky: 0x99d2ff, hemiGround: 0x594e3f, hemiIntensity: 0.70,
-          ambientFillCol: 0xd8ecff, ambientFillInt: 0.22,
-          groundBounce: 0x594e3f, cloudColor: 0xffffff, cloudOpacity: 0.82,
+          sunCol: 0xfff0c2, sunNear: 2.08, sunFar: 0.70,
+          hemiSky: 0x99d2ff, hemiGround: 0x4f4436, hemiIntensity: 0.66,
+          ambientFillCol: 0xd8ecff, ambientFillInt: 0.20,
+          groundBounce: 0x524739, cloudColor: 0xffffff, cloudOpacity: 0.82,
           waterColor: 0x0482bd, stars: 0.0,
-          exposure: 1.05, bloomStrength: 0.22, bloomThreshold: 1.16,
+          exposure: 1.04, bloomStrength: 0.20, bloomThreshold: 1.18,
           headlightIntensity: 0.0, streetLampIntensity: 0.35, windowGlow: 0.08,
-          godRayCol: 0xfff0c2, godRayOp: 0.18, foliageSSS: 0.42, autoRain: false
+          godRayCol: 0xfff0c2, godRayOp: 0.16, foliageSSS: 0.46, autoRain: false
         },
         {
           name: 'SUNSET',
-          top: 0x26124a, mid: 0xd6486e, horizon: 0xffa64d,
-          fogColor: 0xf29f74, fogDensity: 0.00023,
+          top: 0x231045, mid: 0xd4456a, horizon: 0xffa447,
+          fogColor: 0xf29a6e, fogDensity: 0.00022,
           sunDir: new THREE.Vector3(-0.74, 0.15, -0.65).normalize(),
-          sunCol: 0xff9d47, sunNear: 1.28, sunFar: 0.52,
-          hemiSky: 0xffa6be, hemiGround: 0x4f2e45, hemiIntensity: 0.78,
-          ambientFillCol: 0xffe0cc, ambientFillInt: 0.22,
-          groundBounce: 0x663442, cloudColor: 0xffb399, cloudOpacity: 0.72,
+          sunCol: 0xff983f, sunNear: 1.42, sunFar: 0.56,
+          hemiSky: 0xffa4bc, hemiGround: 0x44263b, hemiIntensity: 0.74,
+          ambientFillCol: 0xffdcc4, ambientFillInt: 0.20,
+          groundBounce: 0x5e2e3b, cloudColor: 0xffb399, cloudOpacity: 0.72,
           waterColor: 0x1c698c, stars: 0.14,
-          exposure: 1.03, bloomStrength: 0.31, bloomThreshold: 1.13,
+          exposure: 1.02, bloomStrength: 0.28, bloomThreshold: 1.15,
           headlightIntensity: 2.4, streetLampIntensity: 2.8, windowGlow: 0.86,
-          godRayCol: 0xffaa56, godRayOp: 0.27, foliageSSS: 0.44
+          godRayCol: 0xffa64d, godRayOp: 0.30, foliageSSS: 0.48
         },
         {
           name: 'WET NIGHT',
-          top: 0x02050d, mid: 0x0a132c, horizon: 0x1c1438,
-          fogColor: 0x0d1230, fogDensity: 0.00034,
+          top: 0x02040b, mid: 0x091128, horizon: 0x1a1236,
+          fogColor: 0x0b102b, fogDensity: 0.00033,
           sunDir: new THREE.Vector3(-0.45, 0.52, -0.72).normalize(),
-          sunCol: 0x7daeff, sunNear: 0.26, sunFar: 0.14,
-          hemiSky: 0x3b589e, hemiGround: 0x1e2542, hemiIntensity: 0.54,
-          ambientFillCol: 0x324678, ambientFillInt: 0.18,
-          groundBounce: 0x29214a, cloudColor: 0x1e2945, cloudOpacity: 0.58,
+          sunCol: 0x7daeff, sunNear: 0.28, sunFar: 0.14,
+          hemiSky: 0x385496, hemiGround: 0x181f38, hemiIntensity: 0.50,
+          ambientFillCol: 0x2e4170, ambientFillInt: 0.16,
+          groundBounce: 0x241d42, cloudColor: 0x1e2945, cloudOpacity: 0.58,
           waterColor: 0x061329, stars: 0.72,
-          exposure: 1.05, bloomStrength: 0.45, bloomThreshold: 1.10,
+          exposure: 1.04, bloomStrength: 0.40, bloomThreshold: 1.12,
           headlightIntensity: 5.0, streetLampIntensity: 5.0, windowGlow: 1.72,
           godRayCol: 0x6ea4ff, godRayOp: 0.03, foliageSSS: 0.14, autoRain: true
         }
@@ -5548,6 +5551,42 @@
       const carRoot = new THREE.Group();
       const carBodyGroup = new THREE.Group();
       carRoot.add(carBodyGroup);
+
+      // Shared soft photographic under-chassis & prop contact-AO texture
+      window.__getSoftContactAoTex = function () {
+        if (window.__softContactAoTex) return window.__softContactAoTex;
+        const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+        const g = c.getContext('2d');
+        const gr = g.createRadialGradient(64, 64, 10, 64, 64, 60);
+        gr.addColorStop(0.0, 'rgba(4, 6, 10, 0.86)');
+        gr.addColorStop(0.48, 'rgba(4, 6, 10, 0.56)');
+        gr.addColorStop(0.78, 'rgba(4, 6, 10, 0.18)');
+        gr.addColorStop(1.0, 'rgba(4, 6, 10, 0.0)');
+        g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        window.__softContactAoTex = tex;
+        return tex;
+      };
+      // Grounded contact-AO shadow pool directly beneath player/showroom car chassis
+      (function attachPlayerContactAo() {
+        const geo = new THREE.PlaneGeometry(2.75, 5.45);
+        geo.rotateX(-Math.PI * 0.5);
+        const mat = new THREE.MeshBasicMaterial({
+          map: window.__getSoftContactAoTex(),
+          transparent: true,
+          opacity: 0.78,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2
+        });
+        const aoMesh = new THREE.Mesh(geo, mat);
+        aoMesh.position.set(0, 0.032, 0);
+        aoMesh.renderOrder = 2;
+        carRoot.add(aoMesh);
+        window.__playerCarContactAo = aoMesh;
+      })();
       // Grounded dark AO Contact Shadow directly underneath the Lamborghini Terzo Millennio
       const carContactShadow = new THREE.Mesh(
         new THREE.PlaneGeometry(3.2, 5.6),
@@ -5977,29 +6016,29 @@
         }
         if (window.__fxaaPass && window.__fxaaPass.uniforms && window.__fxaaPass.uniforms.uGradeWarmth) {
           const fu = window.__fxaaPass.uniforms;
-          fu.uGradeWarmth.value = timeIndex === 1 ? 0.12 : (timeIndex === 2 ? -0.09 : 0.065);
-          fu.uContrast.value = timeIndex === 2 ? 1.20 : (timeIndex === 1 ? 1.17 : 1.14);
-          fu.uSaturation.value = timeIndex === 2 ? 1.18 : (timeIndex === 1 ? 1.17 : 1.15);
-          if (fu.uVibrance) fu.uVibrance.value = timeIndex === 2 ? 0.24 : (timeIndex === 1 ? 0.22 : 0.18);
+          fu.uGradeWarmth.value = timeIndex === 1 ? 0.14 : (timeIndex === 2 ? -0.09 : 0.075);
+          fu.uContrast.value = timeIndex === 2 ? 1.23 : (timeIndex === 1 ? 1.21 : 1.18);
+          fu.uSaturation.value = timeIndex === 2 ? 1.18 : (timeIndex === 1 ? 1.18 : 1.16);
+          if (fu.uVibrance) fu.uVibrance.value = timeIndex === 2 ? 0.24 : (timeIndex === 1 ? 0.23 : 0.20);
           if (fu.uShadowTint && fu.uHighlightTint) {
             if (timeIndex === 0) {
               // Day: crisp Miami coastal azure shadows + warm sunlit golden highlights
-              fu.uShadowTint.value.set(0.92, 0.98, 1.07);
-              fu.uHighlightTint.value.set(1.06, 1.02, 0.94);
+              fu.uShadowTint.value.set(0.90, 0.96, 1.08);
+              fu.uHighlightTint.value.set(1.07, 1.02, 0.93);
             } else if (timeIndex === 1) {
-              // Sunset: rich cinema teal-and-orange with deep cool-violet shadows & amber/peach highlights
-              fu.uShadowTint.value.set(0.88, 0.92, 1.10);
-              fu.uHighlightTint.value.set(1.11, 0.98, 0.86);
+              // Sunset: rich cinema teal-and-orange with deep cool-violet shadows & warm golden-hour highlights
+              fu.uShadowTint.value.set(0.85, 0.90, 1.12);
+              fu.uHighlightTint.value.set(1.13, 0.98, 0.84);
             } else {
               // Wet Night: deep midnight-blue neon-noir shadows + crisp cyan/magenta highlight pop
-              fu.uShadowTint.value.set(0.84, 0.92, 1.14);
-              fu.uHighlightTint.value.set(1.04, 1.01, 1.08);
+              fu.uShadowTint.value.set(0.82, 0.90, 1.15);
+              fu.uHighlightTint.value.set(1.05, 1.01, 1.09);
             }
           }
-          fu.uHighlightRolloff.value = timeIndex === 1 ? 0.26 : 0.23;
-          fu.uVignette.value = timeIndex === 2 ? 0.27 : (timeIndex === 1 ? 0.22 : 0.19);
+          fu.uHighlightRolloff.value = timeIndex === 1 ? 0.27 : 0.24;
+          fu.uVignette.value = timeIndex === 2 ? 0.28 : (timeIndex === 1 ? 0.23 : 0.19);
           if (fu.uAnamorphicStrength) {
-            fu.uAnamorphicStrength.value = timeIndex === 2 ? 0.34 : (timeIndex === 1 ? 0.29 : 0.18);
+            fu.uAnamorphicStrength.value = timeIndex === 2 ? 0.32 : (timeIndex === 1 ? 0.28 : 0.17);
           }
         }
 
@@ -7488,30 +7527,34 @@
                     const idx = y * sz + x;
                     const h = hBuf[idx];
 
-                    // Clean, uniform fine-grain freshly paved charcoal-gray asphalt (zero dark streaks, patches, or scratches)
-                    const fleck = (arnd() > 0.96) ? 8 : (arnd() < 0.05 ? -5 : 0);
-                    const shade = 0.92 + h * 0.16;
-                    const r = Math.max(46, Math.min(82, Math.round(58 * shade + fleck)));
-                    const g = Math.max(50, Math.min(86, Math.round(62 * shade + fleck)));
-                    const b = Math.max(56, Math.min(92, Math.round(69 * shade + fleck * 1.04)));
+                    // Sun-baked Miami tarmac: fine-grain aggregate + subtle dual tire-wear tracks + micro-roughness variation (strictly dry matte when Rain OFF)
+                    const track1 = Math.exp(-Math.pow((u - 0.23) / 0.068, 2.0)) + Math.exp(-Math.pow((u - 0.37) / 0.068, 2.0));
+                    const track2 = Math.exp(-Math.pow((u - 0.63) / 0.068, 2.0)) + Math.exp(-Math.pow((u - 0.77) / 0.068, 2.0));
+                    const tireWear = Math.min(1.0, (track1 + track2) * 0.85);
+                    const sunBake = Math.sin(u * Math.PI * 4.0 + v * Math.PI * 2.0) * 0.035;
+                    const fleck = (arnd() > 0.94) ? 11 : (arnd() < 0.06 ? -7 : 0);
+                    const shade = (0.91 + h * 0.19 + sunBake) * (1.0 - tireWear * 0.095);
+                    const r = Math.max(40, Math.min(88, Math.round(57 * shade + fleck)));
+                    const g = Math.max(43, Math.min(91, Math.round(60 * shade + fleck)));
+                    const b = Math.max(47, Math.min(96, Math.round(66 * shade + fleck * 1.03)));
                     const p4 = idx * 4;
                     imgAlb.data[p4] = r; imgAlb.data[p4 + 1] = g; imgAlb.data[p4 + 2] = b; imgAlb.data[p4 + 3] = 255;
 
-                    // Refined subtle micro-aggregate normal map (smooth paved finish, zero harsh blotches)
-                    const dx = (hBuf[y * sz + xm] - hBuf[y * sz + xp]) * 1.85;
-                    const dy = (hBuf[ym * sz + x] - hBuf[yp * sz + x]) * 1.85;
+                    // Crisp photoscanned-style micro-aggregate normal map
+                    const dx = (hBuf[y * sz + xm] - hBuf[y * sz + xp]) * 2.25;
+                    const dy = (hBuf[ym * sz + x] - hBuf[yp * sz + x]) * 2.25;
                     const inv = 1.0 / Math.hypot(dx, dy, 1.0);
                     imgNrm.data[p4]     = Math.round((dx * inv * 0.5 + 0.5) * 255);
                     imgNrm.data[p4 + 1] = Math.round((dy * inv * 0.5 + 0.5) * 255);
                     imgNrm.data[p4 + 2] = Math.round((inv * 0.5 + 0.5) * 255);
                     imgNrm.data[p4 + 3] = 255;
 
-                    // Smooth dry matte roughness (0.82 - 0.88 => 209..225), uniform across lanes
-                    const rghVal = Math.max(209, Math.min(225, Math.round(217 + (0.5 - h) * 14)));
+                    // Realistic dry matte micro-roughness variation (0.79 in tire tracks to 0.90 on aggregate => 201..230)
+                    const rghVal = Math.max(201, Math.min(230, Math.round(220 - tireWear * 14 + (0.5 - h) * 18)));
                     imgRgh.data[p4] = rghVal; imgRgh.data[p4 + 1] = rghVal; imgRgh.data[p4 + 2] = rghVal; imgRgh.data[p4 + 3] = 255;
 
-                    // Clean subtle micro-cavity AO
-                    const aoVal = Math.max(218, Math.min(255, Math.round(230 + h * 24)));
+                    // Aggregate micro-cavity AO
+                    const aoVal = Math.max(205, Math.min(255, Math.round(224 + h * 30 - tireWear * 8)));
                     imgAo.data[p4] = aoVal; imgAo.data[p4 + 1] = aoVal; imgAo.data[p4 + 2] = aoVal; imgAo.data[p4 + 3] = 255;
                   }
                 }
@@ -7519,7 +7562,26 @@
                 gNrm.putImageData(imgNrm, 0, 0);
                 gRgh.putImageData(imgRgh, 0, 0);
                 gAo.putImageData(imgAo, 0, 0);
-                // Clean freshly paved highway: zero tar seams, cracks, or repair patches
+                // Fine meandering tar-sealant cracks (subtle photoreal weathering, zero harsh blotches)
+                gAlb.strokeStyle = 'rgba(22, 24, 28, 0.52)';
+                gAlb.lineWidth = 1.15;
+                gRgh.strokeStyle = 'rgba(175, 175, 175, 0.45)';
+                gRgh.lineWidth = 1.4;
+                for (let ci = 0; ci < 5; ci++) {
+                  let cx = arnd() * sz, cy = arnd() * sz;
+                  gAlb.beginPath(); gAlb.moveTo(cx, cy);
+                  gRgh.beginPath(); gRgh.moveTo(cx, cy);
+                  let ang = arnd() * Math.PI * 2;
+                  for (let st = 0; st < 18; st++) {
+                    ang += (arnd() - 0.5) * 0.72;
+                    cx += Math.cos(ang) * (7 + arnd() * 11);
+                    cy += Math.sin(ang) * (7 + arnd() * 11);
+                    gAlb.lineTo(cx, cy);
+                    gRgh.lineTo(cx, cy);
+                  }
+                  gAlb.stroke();
+                  gRgh.stroke();
+                }
 
                 const aniso = window.__maxGpuAnisotropy || 1;
                 const mk = (cv, isSRGB) => {
@@ -7544,11 +7606,11 @@
                 color: 0xffffff,
                 map: proAsp.map,
                 normalMap: proAsp.normalMap,
-                normalScale: new THREE.Vector2(1.15, 1.15),
+                normalScale: new THREE.Vector2(1.36, 1.36),
                 roughnessMap: proAsp.roughnessMap,
                 aoMap: proAsp.aoMap,
-                aoMapIntensity: 0.45,
-                roughness: 0.85,
+                aoMapIntensity: 0.60,
+                roughness: 0.86,
                 metalness: 0.0,
                 clearcoat: 0.0,
                 clearcoatRoughnessMap: asphaltRoughness,
@@ -8193,11 +8255,12 @@
                   gN.fillStyle = '#8040ff'; gN.fillRect(0, p, sz, 2);
                   gN.fillStyle = '#80c0ff'; gN.fillRect(0, p + 2, sz, 2);
                 }
-                // Subtle weathered gutter grime/AO along curb base edge
-                const grd = gA.createLinearGradient(0, 0, 0, 42);
-                grd.addColorStop(0, 'rgba(38, 36, 34, 0.42)');
+                // Crisp dark gutter contact-AO where beveled curb meets asphalt
+                const grd = gA.createLinearGradient(0, 0, 0, 52);
+                grd.addColorStop(0, 'rgba(22, 20, 18, 0.62)');
+                grd.addColorStop(0.35, 'rgba(32, 30, 28, 0.28)');
                 grd.addColorStop(1, 'rgba(38, 36, 34, 0.0)');
-                gA.fillStyle = grd; gA.fillRect(0, 0, sz, 42);
+                gA.fillStyle = grd; gA.fillRect(0, 0, sz, 52);
 
                 const aniso = window.__maxGpuAnisotropy || 1;
                 const mk = (cv, isSRGB) => {
@@ -8292,13 +8355,23 @@
                 if (!window.__thermoPaintTex) {
                   const tc = document.createElement('canvas'); tc.width = 256; tc.height = 256;
                   const tg = tc.getContext('2d');
-                  tg.fillStyle = '#f7f5ee'; tg.fillRect(0, 0, 256, 256);
+                  tg.fillStyle = '#e8e4d8'; tg.fillRect(0, 0, 256, 256);
                   let ts = 6411;
                   const tr = () => { ts = (ts * 1664525 + 1013904223) >>> 0; return ts / 4294967296; };
-                  for (let k = 0; k < 420; k++) {
+                  // Subtle sun-baked asphalt aggregate grain & tire scuff showing through weathered road paint
+                  for (let k = 0; k < 2200; k++) {
                     const x = tr() * 256, y = tr() * 256;
-                    tg.fillStyle = 'rgba(255,255,255,0.18)';
-                    tg.fillRect(x, y, 1.5, 1.5);
+                    const s = 1.0 + tr() * 2.4;
+                    tg.fillStyle = tr() > 0.28
+                      ? `rgba(48, 52, 58, ${(0.12 + tr() * 0.24).toFixed(2)})`
+                      : 'rgba(255, 252, 244, 0.16)';
+                    tg.fillRect(x, y, s, s);
+                  }
+                  // Faint longitudinal tire-wear fade across paint
+                  for (let k = 0; k < 18; k++) {
+                    const y = tr() * 256;
+                    tg.fillStyle = 'rgba(54, 58, 64, 0.09)';
+                    tg.fillRect(0, y, 256, 2 + tr() * 4);
                   }
                   const tex = new THREE.CanvasTexture(tc);
                   tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
@@ -8308,11 +8381,11 @@
                 }
                 m.map = window.__thermoPaintTex;
                 m.bumpMap = window.__thermoPaintTex;
-                m.bumpScale = 0.06;
+                m.bumpScale = 0.09;
                 m.polygonOffset = true;
                 m.polygonOffsetFactor = -3;
                 m.polygonOffsetUnits = -3;
-                m.roughness = 0.44;
+                m.roughness = 0.56;
                 m.metalness = 0.04;
               }
               if (obj.name === 'Roadside_Lights' || obj.name === 'Tunnel_Lights') {
@@ -9988,16 +10061,41 @@
                   }
                   const nm = (o.name || '').toLowerCase() + ' ' + ((mat.name || '').toLowerCase());
                   if (opts.kind === 'palm') {
-                    if (/leaf|frond|foliage|palm|green/.test(nm) || (mat.color && mat.color.g > mat.color.r * 1.05)) {
-                      mat.roughness = Math.max(0.48, mat.roughness || 0.56);
+                    // Shared procedural frond-vein normal/roughness detail map (16x anisotropy)
+                    if (!window.__photorealFrondVeinNrm) {
+                      const fc = document.createElement('canvas'); fc.width = 256; fc.height = 256;
+                      const fg = fc.getContext('2d');
+                      fg.fillStyle = '#8080ff'; fg.fillRect(0, 0, 256, 256);
+                      for (let y = 0; y < 256; y += 6) {
+                        fg.fillStyle = '#6288ff'; fg.fillRect(0, y, 256, 2);
+                        fg.fillStyle = '#9e78ff'; fg.fillRect(0, y + 2, 256, 2);
+                      }
+                      const ft = new THREE.CanvasTexture(fc);
+                      ft.wrapS = ft.wrapT = THREE.RepeatWrapping;
+                      ft.repeat.set(3, 6);
+                      ft.anisotropy = maxAnisoProp;
+                      window.__photorealFrondVeinNrm = ft;
+                    }
+                    const isLeaf = /leaf|frond|foliage|canopy|green/.test(nm) || (mat.color && mat.color.g > mat.color.r * 1.04 && !/trunk|bark|stem|wood/.test(nm));
+                    if (isLeaf) {
+                      // Deepen washed-out pale green into rich multi-tone tropical emerald/olive
+                      if (mat.color) mat.color.multiply(new THREE.Color(0.74, 0.88, 0.68));
+                      mat.roughness = Math.max(0.46, Math.min(0.66, mat.roughness || 0.54));
+                      mat.metalness = 0.02;
                       mat.side = THREE.DoubleSide;
-                      // Instancing-safe, NaN-safe warm leaf translucency / subsurface scattering
+                      if (!mat.normalMap) {
+                        mat.normalMap = window.__photorealFrondVeinNrm;
+                        mat.normalScale = new THREE.Vector2(0.85, 0.85);
+                      }
+                      // Instancing-safe, NaN-safe warm backlit SSS + inner-crown AO depth
                       mat.onBeforeCompile = (shader) => {
                         shader.uniforms.uSunDir = { value: sunDir };
                         shader.vertexShader = shader.vertexShader
                           .replace('#include <common>', `#include <common>
-varying vec3 vGlbLeafWPos;`)
+varying vec3 vGlbLeafWPos;
+varying vec3 vGlbLeafLocalPos;`)
                           .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+vGlbLeafLocalPos = transformed;
 vec4 glbLeafLocal = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
   glbLeafLocal = instanceMatrix * glbLeafLocal;
@@ -10006,15 +10104,35 @@ vGlbLeafWPos = (modelMatrix * glbLeafLocal).xyz;`);
                         shader.fragmentShader = shader.fragmentShader
                           .replace('#include <common>', `#include <common>
 uniform vec3 uSunDir;
-varying vec3 vGlbLeafWPos;`)
+varying vec3 vGlbLeafWPos;
+varying vec3 vGlbLeafLocalPos;`)
                           .replace('#include <dithering_fragment>', `
                             vec3 lV = normalize(cameraPosition - vGlbLeafWPos);
                             vec3 lS = normalize(uSunDir);
                             float lDot = clamp(dot(lV, -lS), 0.0, 1.0);
                             float lSss = lDot > 0.001 ? pow(lDot, 2.2) : 0.0;
-                            gl_FragColor.rgb = max(gl_FragColor.rgb + diffuseColor.rgb * vec3(1.0, 0.88, 0.45) * lSss * 0.34, vec3(0.0));
+                            float crownRad = length(vGlbLeafLocalPos.xz);
+                            float innerCrownAo = mix(0.62, 1.04, clamp(crownRad * 0.42, 0.0, 1.0));
+                            gl_FragColor.rgb = max(gl_FragColor.rgb * innerCrownAo + diffuseColor.rgb * vec3(1.0, 0.86, 0.40) * lSss * 0.42, vec3(0.0));
                             #include <dithering_fragment>`);
                       };
+                    } else {
+                      // Sun-baked earthy brown/charcoal fibrous palm trunk bark PBR (roughness ~0.88, 16x anisotropy)
+                      if (mat.color) mat.color.multiply(new THREE.Color(0.68, 0.58, 0.48));
+                      mat.roughness = 0.88;
+                      mat.metalness = 0.03;
+                      if (window.__photorealBarkMaps) {
+                        if (!mat.map) mat.map = window.__photorealBarkMaps.map;
+                        if (!mat.normalMap) {
+                          mat.normalMap = window.__photorealBarkMaps.normalMap;
+                          mat.normalScale = new THREE.Vector2(1.45, 1.45);
+                        }
+                        if (!mat.roughnessMap) mat.roughnessMap = window.__photorealBarkMaps.roughnessMap;
+                        if (!mat.aoMap) {
+                          mat.aoMap = window.__photorealBarkMaps.heightAoMap;
+                          mat.aoMapIntensity = 0.65;
+                        }
+                      }
                     }
                   } else if (opts.kind === 'streetlamp') {
                     if (/bulb|lamp|light|glass|glow|head|lens|emissive/.test(nm) || (mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.2)) {
@@ -10167,6 +10285,29 @@ varying vec3 vGlbLeafWPos;`)
               }
               if (allPalms.length) {
                 spawnInstancedBatch(parts, allPalms, true);
+                // Grounded soft contact-AO shadow decals beneath every loaded palm_tree.glb trunk base
+                if (typeof window.__getSoftContactAoTex === 'function') {
+                  const pAoGeo = new THREE.PlaneGeometry(3.8, 3.8);
+                  pAoGeo.rotateX(-Math.PI * 0.5);
+                  const pAoMat = new THREE.MeshBasicMaterial({
+                    map: window.__getSoftContactAoTex(),
+                    transparent: true, opacity: 0.66, depthWrite: false,
+                    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+                  });
+                  const pAoInst = new THREE.InstancedMesh(pAoGeo, pAoMat, allPalms.length);
+                  pAoInst.frustumCulled = false;
+                  const pd = new THREE.Object3D();
+                  for (let i = 0; i < allPalms.length; i++) {
+                    const p = allPalms[i];
+                    pd.position.set(p.x, p.y + 0.04, p.z);
+                    pd.rotation.set(0, 0, 0);
+                    pd.scale.set(p.sc || 1.0, 1, p.sc || 1.0);
+                    pd.updateMatrix();
+                    pAoInst.setMatrixAt(i, pd.matrix);
+                  }
+                  pAoInst.instanceMatrix.needsUpdate = true;
+                  scene.add(pAoInst);
+                }
                 window.__glbPalmsLoaded = true;
                 if (window.__rebuiltPalmGroup) window.__rebuiltPalmGroup.visible = false;
                 for (const g of palmSwayGroups) { if (g && g.group) g.group.visible = false; }
@@ -10276,6 +10417,106 @@ varying vec3 vGlbLeafWPos;`)
             }
             attachBayFleet('./assets/models/yacht.glb', 'yacht.glb', 'yacht', 16.0, false);
             attachBayFleet('./assets/models/sailboat.glb', 'sailboat.glb', 'sailboat', 11.0, true);
+
+            // Grounded Contact-AO Pools beneath Streetlamp Bases & Promenade Benches + Beach-Side Wind-Blown Sand Dust
+            if (typeof window.__getSoftContactAoTex === 'function') {
+              const aoTex = window.__getSoftContactAoTex();
+              const propAoMat = new THREE.MeshBasicMaterial({
+                map: aoTex, transparent: true, opacity: 0.64, depthWrite: false,
+                polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+              });
+              const ad = new THREE.Object3D();
+              const lps = window.__lampPlacementsRef || [];
+              if (lps.length) {
+                const lAoGeo = new THREE.PlaneGeometry(1.9, 1.9);
+                lAoGeo.rotateX(-Math.PI * 0.5);
+                const lAoInst = new THREE.InstancedMesh(lAoGeo, propAoMat, lps.length);
+                lAoInst.frustumCulled = false;
+                for (let i = 0; i < lps.length; i++) {
+                  const p = lps[i];
+                  ad.position.set(p.x, clampGroundY(p.x, p.z, p.y - 0.08, false) + 0.03, p.z);
+                  ad.rotation.set(0, 0, 0);
+                  ad.scale.set(1, 1, 1);
+                  ad.updateMatrix();
+                  lAoInst.setMatrixAt(i, ad.matrix);
+                }
+                lAoInst.instanceMatrix.needsUpdate = true;
+                scene.add(lAoInst);
+              }
+              const bps = window.__benchPlacementsRef || [];
+              if (bps.length) {
+                const bAoGeo = new THREE.PlaneGeometry(1.5, 2.95);
+                bAoGeo.rotateX(-Math.PI * 0.5);
+                const bAoInst = new THREE.InstancedMesh(bAoGeo, propAoMat, bps.length);
+                bAoInst.frustumCulled = false;
+                for (let i = 0; i < bps.length; i++) {
+                  const b = bps[i];
+                  ad.position.set(b.x, clampGroundY(b.x, b.z, b.y - 0.18, false) + 0.03, b.z);
+                  ad.rotation.set(0, b.yaw || 0, 0);
+                  ad.scale.set(1, 1, 1);
+                  ad.updateMatrix();
+                  bAoInst.setMatrixAt(i, ad.matrix);
+                }
+                bAoInst.instanceMatrix.needsUpdate = true;
+                scene.add(bAoInst);
+              }
+
+              // Subtle wind-blown golden-tan sand dust along the beach-side road curb edge
+              const sandDriftSpots = [];
+              for (let i = 0; i < roadSamples.length; i += 2) {
+                const s = roadSamples[i];
+                if (s.zone === 1 || s.zone === 2) continue;
+                const sn = roadSamples[(i + 1) % roadSamples.length];
+                const tx = sn.x - s.x, tz = sn.z - s.z;
+                const tl = Math.hypot(tx, tz) || 1;
+                const rx = -tz / tl, rz = tx / tl;
+                const outSign = (rx * s.x + rz * s.z >= 0) ? 1 : -1;
+                const sx = s.x + rx * outSign * (ROAD_HALF - 0.65);
+                const sz = s.z + rz * outSign * (ROAD_HALF - 0.65);
+                sandDriftSpots.push({ x: sx, y: s.y + 0.022, z: sz, yaw: Math.atan2(tx, tz), len: tl * 2.25 });
+              }
+              if (sandDriftSpots.length) {
+                const sc = document.createElement('canvas'); sc.width = 128; sc.height = 128;
+                const sg = sc.getContext('2d');
+                const gr = sg.createLinearGradient(0, 0, 128, 0);
+                gr.addColorStop(0.0, 'rgba(218, 192, 146, 0.0)');
+                gr.addColorStop(0.45, 'rgba(218, 192, 146, 0.16)');
+                gr.addColorStop(0.82, 'rgba(214, 186, 138, 0.30)');
+                gr.addColorStop(1.0, 'rgba(214, 186, 138, 0.0)');
+                sg.fillStyle = gr; sg.fillRect(0, 0, 128, 128);
+                const sandDriftTex = new THREE.CanvasTexture(sc);
+                sandDriftTex.anisotropy = maxAnisoProp;
+                if ('encoding' in sandDriftTex) sandDriftTex.encoding = THREE.sRGBEncoding;
+                const sandDriftMat = new THREE.MeshBasicMaterial({
+                  map: sandDriftTex, transparent: true, opacity: 0.72, depthWrite: false,
+                  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+                });
+                const sandDriftGeo = new THREE.PlaneGeometry(2.1, 1.0);
+                sandDriftGeo.rotateX(-Math.PI * 0.5);
+                const sandDriftInst = new THREE.InstancedMesh(sandDriftGeo, sandDriftMat, sandDriftSpots.length);
+                sandDriftInst.frustumCulled = false;
+                for (let i = 0; i < sandDriftSpots.length; i++) {
+                  const sp = sandDriftSpots[i];
+                  ad.position.set(sp.x, sp.y, sp.z);
+                  ad.rotation.set(0, sp.yaw, 0);
+                  ad.scale.set(1, 1, sp.len);
+                  ad.updateMatrix();
+                  sandDriftInst.setMatrixAt(i, ad.matrix);
+                }
+                sandDriftInst.instanceMatrix.needsUpdate = true;
+                scene.add(sandDriftInst);
+              }
+              window.__photorealBoostAudit = {
+                lampAoCount: lps.length,
+                benchAoCount: bps.length,
+                sandDriftCount: sandDriftSpots.length,
+                playerContactAo: Boolean(window.__playerCarContactAo),
+                shadowBiasNear: dirLightNear.shadow.bias,
+                shadowNormalBiasNear: dirLightNear.shadow.normalBias,
+                dryAsphaltRoughness: window.__asphaltMat ? window.__asphaltMat.roughness : null,
+                dryAsphaltClearcoat: window.__asphaltMat ? window.__asphaltMat.clearcoat : null
+              };
+            }
           })();
 
           onAssetReady();
@@ -13914,14 +14155,14 @@ varying vec3 vGlbLeafWPos;`)
               const h = hField[idx];
               const p = idx * 4;
 
-              // Warm grey-brown ringed bark albedo (darker crevices in rings, lighter weathered ridges)
-              colImg.data[p + 0] = Math.floor(88 + h * 76);
-              colImg.data[p + 1] = Math.floor(74 + h * 64);
-              colImg.data[p + 2] = Math.floor(60 + h * 50);
+              // Photoscanned sun-baked earthy brown/charcoal fibrous palm bark (deep dark ring crevices)
+              colImg.data[p + 0] = Math.floor(52 + h * 68);
+              colImg.data[p + 1] = Math.floor(40 + h * 52);
+              colImg.data[p + 2] = Math.floor(30 + h * 38);
               colImg.data[p + 3] = 255;
 
-              // Roughness: crevices very matte (0.94), raised ring ridges slightly smoother (0.68)
-              const rv = Math.floor((0.95 - h * 0.26) * 255);
+              // Roughness ~0.88 average: deep crevices 0.96, fibrous ridges 0.78
+              const rv = Math.floor((0.96 - h * 0.18) * 255);
               rghImg.data[p + 0] = rv;
               rghImg.data[p + 1] = rv;
               rghImg.data[p + 2] = rv;
@@ -13964,12 +14205,14 @@ varying vec3 vGlbLeafWPos;`)
           }
           hac.putImageData(hAoImg, 0, 0);
 
-          return {
+          const outBark = {
             map: wrap(colC, true),
             normalMap: wrap(nrmC, false),
             roughnessMap: wrap(rghC, false),
             heightAoMap: wrap(hAoC, false)
           };
+          window.__photorealBarkMaps = outBark;
+          return outBark;
         })();
 
         const ringedBarkMat = window.__ringedBarkPomMat = new THREE.MeshStandardMaterial({
@@ -14016,7 +14259,7 @@ varying vec3 vGlbLeafWPos;`)
                 }
                 vec4 sampledDiffuseColor = texture2D(map, pomUv);
                 float barkAo = texture2D(uBarkHeightAo, pomUv).g;
-                sampledDiffuseColor.rgb *= (0.58 + 0.42 * barkAo);
+                sampledDiffuseColor.rgb *= (0.44 + 0.56 * barkAo);
                 diffuseColor *= sampledDiffuseColor;
               #endif`);
         };
@@ -14160,9 +14403,10 @@ varying vec3 vGlbLeafWPos;`)
           const indices = [];
           let vOff = 0;
 
-          const colBase = new THREE.Color(0x235224);
-          const colMid = new THREE.Color(0x3a7a2c);
-          const colTip = new THREE.Color(0x6da632);
+          // Rich multi-tone tropical emerald/olive fronds with deep inner-crown AO
+          const colBase = new THREE.Color(0x0d2912);
+          const colMid = new THREE.Color(0x1d5420);
+          const colTip = new THREE.Color(0x3d7827);
           const tmpCol = new THREE.Color();
 
           function pushTri(a, b, c, ca, cb, cc) {
@@ -14324,7 +14568,7 @@ varying vec3 vGlbLeafWPos;`)
           const skirtInst = new THREE.InstancedMesh(drySkirtGeo, drySkirtMat, pv.list.length);
           const cocoInst = new THREE.InstancedMesh(coconutGeo, coconutMat, pv.list.length * 3);
           trunkInst.castShadow = true; trunkInst.receiveShadow = true;
-          crownInst.castShadow = true; crownInst.receiveShadow = false;
+          crownInst.castShadow = true; crownInst.receiveShadow = true;
           skirtInst.castShadow = true;
           trunkInst.frustumCulled = false;
           crownInst.frustumCulled = false;
@@ -15495,6 +15739,23 @@ varying vec3 vGlbLeafWPos;`)
           }
         }
 
+        if (typeof window.__getSoftContactAoTex === 'function') {
+          const rAoGeo = new THREE.PlaneGeometry(2.65, 5.25);
+          rAoGeo.rotateX(-Math.PI * 0.5);
+          const rAoMat = new THREE.MeshBasicMaterial({
+            map: window.__getSoftContactAoTex(),
+            transparent: true,
+            opacity: 0.74,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -2,
+            polygonOffsetUnits: -2
+          });
+          const rAo = new THREE.Mesh(rAoGeo, rAoMat);
+          rAo.position.set(0, 0.032, 0);
+          rAo.renderOrder = 2;
+          root.add(rAo);
+        }
         const np = makeNameplateSprite(player.name, slotInfo.hex);
         root.add(np.sprite);
         scene.add(root);
