@@ -10118,6 +10118,10 @@
           window.__skylineLodStats = { lod2CardCount: lod1Towers.length, activeDistantCards: 0, dynamicSwitchActive: true };
           window.__updateSkylineLODs = function (camPos) {
             lodFrameTick++;
+            if (window.__dracoStreetscapeActive) {
+              lod2CardInst.visible = false;
+              return;
+            }
             if (lodFrameTick % 12 !== 1) return;
             let distantCount = 0;
             const cObj = cardObj;
@@ -10419,12 +10423,58 @@
         }
         window.__computeWaterfrontLandmarkPose = computeWaterfrontLandmarkPose;
 
-        // Swap out procedural roadside buildings once tower1 & tower2 load and populate dense alternating rows
-        // right along the sidewalk edge (4-8m behind curb, 28m-75m heights, varied footprints & 90-deg rotations)
+        // Shared lazy Three.js r128 GLTFLoader + DRACOLoader (eliminates boot race with car parseGLB)
+        function getOrCreateBuildingDracoLoader() {
+          if (window.__dracoGltfLoader) return window.__dracoGltfLoader;
+          if (typeof THREE.GLTFLoader === 'undefined') return null;
+          const loader = new THREE.GLTFLoader();
+          if (typeof THREE.DRACOLoader !== 'undefined') {
+            const draco = window.__dracoLoaderInstance || new THREE.DRACOLoader();
+            draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+            draco.setDecoderConfig({ type: 'js' });
+            loader.setDRACOLoader(draco);
+            window.__dracoLoaderInstance = draco;
+          }
+          window.__dracoGltfLoader = loader;
+          return loader;
+        }
+        window.__getOrCreateBuildingDracoLoader = getOrCreateBuildingDracoLoader;
+
+        // Explicitly hide EVERY procedural roadside building, awning, rooftop sign ("OCEANVIEW GRAND"),
+        // and LOD0/LOD1/LOD2 tower once real 3D .glb buildings load
+        function hideAllProceduralBuildings() {
+          if (window.__rebuiltArchGroup) {
+            window.__rebuiltArchGroup.visible = false;
+            window.__rebuiltArchGroup.traverse((child) => {
+              if (child && child !== window.__rebuiltArchGroup) {
+                child.visible = false;
+              }
+            });
+          }
+          if (typeof archGroup !== 'undefined' && archGroup) {
+            archGroup.visible = false;
+            archGroup.traverse((child) => {
+              if (child && child !== archGroup) child.visible = false;
+            });
+          }
+          if (typeof lod0Group !== 'undefined' && lod0Group) lod0Group.visible = false;
+          if (typeof lod1Group !== 'undefined' && lod1Group) lod1Group.visible = false;
+          if (typeof hMeshes !== 'undefined' && Array.isArray(hMeshes)) {
+            for (const m of hMeshes) { if (m) m.visible = false; }
+          }
+          if (typeof hAwningInst !== 'undefined' && hAwningInst) hAwningInst.visible = false;
+          if (typeof hSignInst !== 'undefined' && hSignInst) hSignInst.visible = false;
+          if (typeof lod2CardInst !== 'undefined' && lod2CardInst) lod2CardInst.visible = false;
+          window.__proceduralBuildingsHidden = true;
+        }
+        window.__hideAllProceduralBuildings = hideAllProceduralBuildings;
+
+        // Swap out procedural roadside buildings as soon as EITHER tower1 OR tower2 loads,
+        // prioritizing exact Ocean Drive slots directly behind the showroom and along both sides of the strip
         function rebuildDenseDracoStreetscape() {
-          const t1 = window.__dracoBldgCache.tower1;
-          const t2 = window.__dracoBldgCache.tower2;
-          if (!t1 || !t2) return 0;
+          const t1 = window.__dracoBldgCache.tower1 || window.__dracoBldgCache.tower2;
+          const t2 = window.__dracoBldgCache.tower2 || window.__dracoBldgCache.tower1;
+          if (!t1) return 0;
 
           // Remove any previous streetscape clones (keep landmark hotel if already placed)
           for (let i = dracoBldgGroup.children.length - 1; i >= 0; i--) {
@@ -10434,24 +10484,28 @@
             }
           }
 
-          // HIDE old procedural roadside/skyline buildings once real .glb towers are loaded!
-          if (window.__rebuiltArchGroup) {
-            window.__rebuiltArchGroup.visible = false;
-          }
+          // Hide ALL procedural roadside buildings, awnings, signs ("OCEANVIEW GRAND"), and LOD towers
+          hideAllProceduralBuildings();
 
           const curbDist = (typeof ROAD_HALF === 'number') ? ROAD_HALF : 9.0;
           const rng = mulberry32(99421);
-          const meta1 = window.__dracoBldgMeta.tower1 || { widthX: 16, depthZ: 16 };
-          const meta2 = window.__dracoBldgMeta.tower2 || { widthX: 16, depthZ: 16 };
+          const meta1 = window.__dracoBldgMeta.tower1 || window.__dracoBldgMeta.tower2 || { widthX: 16, depthZ: 16 };
+          const meta2 = window.__dracoBldgMeta.tower2 || window.__dracoBldgMeta.tower1 || { widthX: 16, depthZ: 16 };
 
-          const decoSpots = (window.__rebuiltArchData && window.__rebuiltArchData.decoPlacements) || [];
-          const towerSpots = (window.__rebuiltArchData && window.__rebuiltArchData.towerPlacements) || [];
+          const s0 = roadSamples[0] || { x: 0, y: 0, z: 0 };
+          // Sort Ocean Drive slots by proximity to showroom/start so hero showroom backdrop is populated first!
+          const decoSpots = ((window.__rebuiltArchData && window.__rebuiltArchData.decoPlacements) || [])
+            .slice()
+            .sort((a, b) => Math.hypot(a.x - s0.x, a.z - s0.z) - Math.hypot(b.x - s0.x, b.z - s0.z));
+          const towerSpots = ((window.__rebuiltArchData && window.__rebuiltArchData.towerPlacements) || [])
+            .slice()
+            .sort((a, b) => Math.hypot(a.x - s0.x, a.z - s0.z) - Math.hypot(b.x - s0.x, b.z - s0.z));
 
           const placedCenters = [];
           let count = 0;
 
-          // 1. Dense alternating Ocean Drive beachfront strip right behind the sidewalk curb (4-8m behind curb)
-          for (let i = 0; i < decoSpots.length && count < 34; i++) {
+          // 1. Dense alternating Ocean Drive beachfront strip right behind the showroom & along both sides (5-9m behind curb)
+          for (let i = 0; i < decoSpots.length && count < 38; i++) {
             const p = decoSpots[i];
             const nr = nearestRoadSampleInfo(p.x, p.z);
             const rs = nr.sample;
@@ -10466,27 +10520,27 @@
             const tmpl = useFirst ? t1 : t2;
             const meta = useFirst ? meta1 : meta2;
 
-            // Varied heights 28m-75m (template normalized to 50m) & varied footprints
-            const targetH = 28 + rng() * 47;
+            // Varied heights 30m-75m (template normalized to 50m) & varied footprints
+            const targetH = 30 + rng() * 45;
             const yMul = targetH / 50.0;
             const rawFoot = Math.max(meta.widthX || 16, meta.depthZ || 16, 10);
-            const desiredFoot = 13.5 + rng() * 7.5; // 13.5m to 21m footprint
+            const desiredFoot = 14.0 + rng() * 7.5;
             const xzMul = Math.max(0.55, Math.min(1.35, desiredFoot / rawFoot));
             const halfExtent = (rawFoot * xzMul) * 0.5;
 
-            // Place building front facade strictly 4.5m to 8.0m behind the sidewalk curb
-            const curbGap = 4.5 + rng() * 3.5;
+            // Place building front facade strictly 5.0m to 9.0m behind the sidewalk curb
+            const curbGap = 5.0 + rng() * 4.0;
             const targetCenterDist = curbDist + curbGap + halfExtent;
             const px = rs.x + ux * targetCenterDist;
             const pz = rs.z + uz * targetCenterDist;
 
-            // Verify clearance against ALL road segments so corners/curves never clip the road or OBB bounds
-            if (minDistToRoadCenter(px, pz) < curbDist + 4.0 + halfExtent * 0.85) continue;
+            // Verify clearance against ALL road segments so curves never clip the road or OBB boundaries
+            if (minDistToRoadCenter(px, pz) < curbDist + 4.5 + halfExtent * 0.85) continue;
 
             // Prevent overlapping adjacent clones
             let overlaps = false;
             for (const prev of placedCenters) {
-              if (Math.hypot(px - prev.x, pz - prev.z) < (halfExtent + prev.r) * 0.92) {
+              if (Math.hypot(px - prev.x, pz - prev.z) < (halfExtent + prev.r) * 0.90) {
                 overlaps = true;
                 break;
               }
@@ -10535,8 +10589,8 @@
           }
 
           window.__dracoStreetscapeActive = true;
-          window.__dracoBldgStatus.tower1 = 'loaded_glb_streetscape';
-          window.__dracoBldgStatus.tower2 = 'loaded_glb_streetscape';
+          if (window.__dracoBldgCache.tower1) window.__dracoBldgStatus.tower1 = 'loaded_glb_streetscape';
+          if (window.__dracoBldgCache.tower2) window.__dracoBldgStatus.tower2 = 'loaded_glb_streetscape';
           return count + bgCount;
         }
         window.__rebuildDenseDracoStreetscape = rebuildDenseDracoStreetscape;
@@ -10559,45 +10613,47 @@
 
         function loadHostedBuildingGLB(bldgKey) {
           const url = BLDG_GLB_PATHS[bldgKey];
-          const loader = window.__dracoGltfLoader;
+          const loader = getOrCreateBuildingDracoLoader();
           if (!url || !loader) return Promise.resolve(null);
           if (window.__dracoBldgCache[bldgKey]) return Promise.resolve(window.__dracoBldgCache[bldgKey]);
-          // Guard against file://, blob:, about:srcdoc (Canvas preview) so zero 404/CORS console errors occur
+
+          // On non-http(s) origins (file://, about:srcdoc, blob: in Canvas preview), skip silently with zero console errors
           if (typeof location === 'undefined' || !/^https?:$/i.test(location.protocol)) {
             return Promise.resolve(null);
           }
-          return fetch(url, { method: 'HEAD' })
-            .then((res) => {
-              const ct = (res.headers && res.headers.get('content-type')) || '';
-              if (!res.ok || ct.includes('text/html')) return null;
-              return new Promise((resolve) => {
-                loader.load(
-                  url,
-                  (gltf) => {
-                    if (!gltf || !gltf.scene) { resolve(null); return; }
-                    const baseH = (bldgKey === 'hotel') ? 65 : 50;
-                    const norm = normalizeAndUpgradeBuildingGLB(gltf.scene, bldgKey, baseH);
-                    window.__dracoBldgCache[bldgKey] = norm.template;
-                    window.__dracoBldgMeta[bldgKey] = norm.metrics;
-                    if (bldgKey === 'hotel') {
-                      placeLandmarkHotel(norm.template);
-                      window.__dracoBldgStatus.hotel = 'loaded_glb_landmark';
-                    } else if (window.__dracoBldgCache.tower1 && window.__dracoBldgCache.tower2) {
-                      rebuildDenseDracoStreetscape();
-                    }
-                    resolve(norm.template);
-                  },
-                  undefined,
-                  () => resolve(null)
-                );
-              });
-            })
-            .catch(() => null);
+
+          // On http:/https: (GitHub Pages / localhost), always request directly via GLTFLoader + DRACOLoader
+          return new Promise((resolve) => {
+            try {
+              loader.load(
+                url,
+                (gltf) => {
+                  if (!gltf || !gltf.scene) { resolve(null); return; }
+                  const baseH = (bldgKey === 'hotel') ? 65 : 50;
+                  const norm = normalizeAndUpgradeBuildingGLB(gltf.scene, bldgKey, baseH);
+                  window.__dracoBldgCache[bldgKey] = norm.template;
+                  window.__dracoBldgMeta[bldgKey] = norm.metrics;
+                  if (bldgKey === 'hotel') {
+                    placeLandmarkHotel(norm.template);
+                    window.__dracoBldgStatus.hotel = 'loaded_glb_landmark';
+                    console.info('[HorizonDrive] Loaded ' + url + ' -> placed waterfront landmark');
+                  } else {
+                    const placedCount = rebuildDenseDracoStreetscape();
+                    console.info('[HorizonDrive] Loaded ' + url + ' -> replaced procedural buildings (' + placedCount + ' placed)');
+                  }
+                  resolve(norm.template);
+                },
+                undefined,
+                () => resolve(null)
+              );
+            } catch (e) {
+              resolve(null);
+            }
+          });
         }
         window.__loadHostedBuildingGLB = loadHostedBuildingGLB;
 
-        // Non-blocking background preload of the 3 hosted Draco-compressed .glb buildings
-        // Procedural buildings stay visible ONLY as temporary boot/Canvas fallback until tower1 & tower2 load
+        // Immediately kick off non-blocking GLTFLoader + DRACOLoader requests for all 3 hosted building models
         for (const bk of ['tower1', 'tower2', 'hotel']) {
           loadHostedBuildingGLB(bk);
         }
