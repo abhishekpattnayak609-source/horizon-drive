@@ -10168,7 +10168,8 @@
         };
 
         // =========================================================================
-        // 3D ARCHITECTURAL BACKDROP UPGRADE: DRACO-COMPRESSED .GLB BUILDINGS
+        // 3D ARCHITECTURAL BACKDROP UPGRADE V2: DENSE ROADSIDE .GLB STREETSCAPE
+        // + HERO MARINA BAY SANDS LANDMARK + BRIGHT FACADE / GLASS READABILITY
         // =========================================================================
         const BLDG_GLB_PATHS = {
           tower1: './assets/models/bldg_tower1.glb',
@@ -10177,6 +10178,7 @@
         };
         window.__BLDG_GLB_PATHS = BLDG_GLB_PATHS;
         window.__dracoBldgCache = {};
+        window.__dracoBldgMeta = {};
         window.__dracoBldgStatus = {
           tower1: 'fallback',
           tower2: 'fallback',
@@ -10184,22 +10186,31 @@
         };
         window.__dracoBldgGlassMats = [];
         window.__dracoBldgMatteMats = [];
+        window.__dracoStreetscapeActive = false;
 
         const dracoBldgGroup = new THREE.Group();
         dracoBldgGroup.name = 'draco_glb_skyline_backdrop';
         scene.add(dracoBldgGroup);
         window.__dracoBldgGroup = dracoBldgGroup;
 
-        function minDistToRoadCenter(x, z) {
+        function nearestRoadSampleInfo(x, z) {
           let bestSq = Infinity;
+          let bestIdx = 0;
           for (let i = 0; i < roadSamples.length; i += 2) {
             const rs = roadSamples[i];
             const dx = x - rs.x;
             const dz = z - rs.z;
             const dSq = dx * dx + dz * dz;
-            if (dSq < bestSq) bestSq = dSq;
+            if (dSq < bestSq) {
+              bestSq = dSq;
+              bestIdx = i;
+            }
           }
-          return Math.sqrt(bestSq);
+          return { dist: Math.sqrt(bestSq), sample: roadSamples[bestIdx] };
+        }
+
+        function minDistToRoadCenter(x, z) {
+          return nearestRoadSampleInfo(x, z).dist;
         }
 
         function isGlassBuildingMaterial(mesh, mat) {
@@ -10220,9 +10231,11 @@
         function updateDracoBuildingLighting(tIdx) {
           const isNight = (tIdx === 2);
           const isSunset = (tIdx === 0);
-          const glassEnv = isNight ? 2.05 : (isSunset ? 1.75 : 1.45);
-          const glassEmissive = isNight ? 0.42 : (isSunset ? 0.07 : 0.0);
-          const matteEnv = isNight ? 0.18 : (isSunset ? 0.26 : 0.30);
+          // Crisp HDRI reflections on glass + warm illuminated windows in Wet Night
+          const glassEnv = isNight ? 2.25 : (isSunset ? 2.05 : 1.75);
+          const glassEmissive = isNight ? 0.58 : (isSunset ? 0.14 : 0.0);
+          // Clean, bright architectural facade readability in Day/Sunset; glare-free matte in Wet Night
+          const matteEnv = isNight ? 0.22 : (isSunset ? 0.44 : 0.50);
 
           for (const gm of window.__dracoBldgGlassMats) {
             if (!gm) continue;
@@ -10232,21 +10245,20 @@
           for (const mm of window.__dracoBldgMatteMats) {
             if (!mm) continue;
             if ('envMapIntensity' in mm) mm.envMapIntensity = matteEnv;
-            if ('roughness' in mm) mm.roughness = Math.max(mm.roughness || 0.82, isNight ? 0.86 : 0.80);
+            if ('roughness' in mm) mm.roughness = isNight ? Math.max(mm.roughness || 0.84, 0.84) : Math.max(mm.roughness || 0.76, 0.76);
             if ('emissiveIntensity' in mm) mm.emissiveIntensity = 0.0;
           }
         }
         window.__updateDracoBuildingLighting = updateDracoBuildingLighting;
 
         function normalizeAndUpgradeBuildingGLB(sourceScene, bldgKey, targetHeight) {
-          const desiredH = targetHeight || (bldgKey === 'hotel' ? 72 : 58);
+          const desiredH = targetHeight || (bldgKey === 'hotel' ? 65 : 50);
           const cloned = sourceScene.clone(true);
           cloned.position.set(0, 0, 0);
           cloned.rotation.set(0, 0, 0);
           cloned.scale.set(1, 1, 1);
           cloned.updateMatrixWorld(true);
 
-          // Robust outlier-resistant bounds (reuses computeRobustCarBounds when available)
           const rawBox = (typeof window.__computeRobustCarBounds === 'function')
             ? window.__computeRobustCarBounds(cloned, true).box
             : new THREE.Box3().setFromObject(cloned);
@@ -10274,7 +10286,6 @@
           const verifySize = new THREE.Vector3();
           verifyBox.getSize(verifySize);
 
-          // Upgrade materials once per cached building template (shared across clones for lean draw calls)
           const sharedMatCache = new Map();
           let glassCount = 0;
           let matteCount = 0;
@@ -10290,32 +10301,42 @@
             const origMats = Array.isArray(obj.material) ? obj.material : [obj.material];
             const upgradedMats = origMats.map((m, mIdx) => {
               if (!m) return m;
-              const cacheKey = (m.uuid || ('m_' + mIdx)) + '_' + (isGlassBuildingMaterial(obj, m) ? 'g' : 'f');
+              const isGlass = isGlassBuildingMaterial(obj, m);
+              const cacheKey = (m.uuid || ('m_' + mIdx)) + '_' + (isGlass ? 'g' : 'f');
               if (sharedMatCache.has(cacheKey)) return sharedMatCache.get(cacheKey);
 
               const clonedMat = m.clone ? m.clone() : m;
-              if (isGlassBuildingMaterial(obj, m)) {
+              if (isGlass) {
                 glassCount++;
-                if ('roughness' in clonedMat) clonedMat.roughness = Math.min(clonedMat.roughness !== undefined ? clonedMat.roughness : 0.12, 0.14);
-                if ('metalness' in clonedMat) clonedMat.metalness = Math.max(clonedMat.metalness || 0.25, 0.65);
+                if ('roughness' in clonedMat) clonedMat.roughness = Math.min(clonedMat.roughness !== undefined ? clonedMat.roughness : 0.10, 0.11);
+                if ('metalness' in clonedMat) clonedMat.metalness = Math.max(clonedMat.metalness || 0.35, 0.68);
                 if ('envMap' in clonedMat) {
                   clonedMat.envMap = cubeRenderTarget.texture;
-                  clonedMat.envMapIntensity = 1.75;
+                  clonedMat.envMapIntensity = 2.05;
                 }
                 if ('emissive' in clonedMat) {
-                  const warmTint = ((glassCount % 3) === 0) ? 0xa8d4ff : 0xffe4b8;
+                  // Warm golden illuminated windows (with occasional cool architectural accent)
+                  const warmTint = ((glassCount % 4) === 0) ? 0xbbe0ff : 0xffe0a8;
                   clonedMat.emissive = new THREE.Color(warmTint);
-                  clonedMat.emissiveIntensity = (timeIndex === 2) ? 0.42 : (timeIndex === 0 ? 0.07 : 0.0);
+                  clonedMat.emissiveIntensity = (timeIndex === 2) ? 0.58 : (timeIndex === 0 ? 0.14 : 0.0);
                 }
                 window.__dracoBldgGlassMats.push(clonedMat);
               } else {
                 matteCount++;
-                // Keep concrete/stone facades strictly matte so Wet Night + Rain never blows out into glare
-                if ('roughness' in clonedMat) clonedMat.roughness = Math.max(clonedMat.roughness !== undefined ? clonedMat.roughness : 0.85, 0.82);
-                if ('metalness' in clonedMat) clonedMat.metalness = Math.min(clonedMat.metalness || 0.0, 0.12);
+                // Brighter, cleaner architectural facade readability under Sunset/Day (avoid dark/muddy facades)
+                if (clonedMat.color && clonedMat.color.getHSL) {
+                  const hsl = { h: 0, s: 0, l: 0 };
+                  clonedMat.color.getHSL(hsl);
+                  if (hsl.l < 0.42) {
+                    const liftedL = Math.min(0.76, hsl.l + 0.24);
+                    clonedMat.color.setHSL(hsl.h, Math.min(hsl.s, 0.35), liftedL);
+                  }
+                }
+                if ('roughness' in clonedMat) clonedMat.roughness = Math.max(clonedMat.roughness !== undefined ? clonedMat.roughness : 0.78, 0.76);
+                if ('metalness' in clonedMat) clonedMat.metalness = Math.min(clonedMat.metalness || 0.0, 0.10);
                 if ('envMap' in clonedMat) {
                   clonedMat.envMap = cubeRenderTarget.texture;
-                  clonedMat.envMapIntensity = 0.26;
+                  clonedMat.envMapIntensity = 0.44;
                 }
                 if ('emissiveIntensity' in clonedMat) clonedMat.emissiveIntensity = 0.0;
                 window.__dracoBldgMatteMats.push(clonedMat);
@@ -10347,93 +10368,194 @@
         }
         window.__normalizeAndUpgradeBuildingGLB = normalizeAndUpgradeBuildingGLB;
 
+        // Place Marina Bay Sands (bldg_hotel.glb) closer: 25-35m off the coastal side of main straightaway,
+        // facing the track, scaled to ~65m tall so it towers visibly over palms from showroom & while racing
         function computeWaterfrontLandmarkPose() {
           const s0 = roadSamples[0] || { x: 0, y: 0, z: 0, tx: -1, tz: 0 };
-          // Forward along the main showroom straightaway is (-tx, -tz)
           const fwdX = -s0.tx;
           const fwdZ = -s0.tz;
           // Right-hand side of starting straightaway (coastal/waterfront side)
           const rightX = -fwdZ;
           const rightZ = fwdX;
+          const curbDist = (typeof ROAD_HALF === 'number') ? ROAD_HALF : 9.0;
 
-          // Candidate waterfront plaza spots visible from showroom & straightaway, strictly >= 58m off road
+          // Target 25-35m behind the coastal curb (~34-44m from road center) and ~90-120m ahead down the straightaway
           const candidates = [
-            { fwd: 155, side: 82 },
-            { fwd: 165, side: -86 },
-            { fwd: 195, side: 95 },
-            { fwd: 140, side: 105 }
+            { fwd: 96, curbOffset: 29 },
+            { fwd: 112, curbOffset: 31 },
+            { fwd: 84, curbOffset: 33 },
+            { fwd: 126, curbOffset: 35 }
           ];
           for (const c of candidates) {
-            const cx = s0.x + fwdX * c.fwd + rightX * c.side;
-            const cz = s0.z + fwdZ * c.fwd + rightZ * c.side;
+            const sideDist = curbDist + c.curbOffset;
+            const cx = s0.x + fwdX * c.fwd + rightX * sideDist;
+            const cz = s0.z + fwdZ * c.fwd + rightZ * sideDist;
             const clearDist = minDistToRoadCenter(cx, cz);
-            if (clearDist >= 58) {
+            if (clearDist >= curbDist + 24) {
+              // Face directly toward the main straightaway track
+              const trackPtX = s0.x + fwdX * c.fwd;
+              const trackPtZ = s0.z + fwdZ * c.fwd;
               return {
-                x: cx,
+                x: Number(cx.toFixed(2)),
                 y: 0,
-                z: cz,
-                yaw: Math.atan2(s0.x - cx, s0.z - cz),
+                z: Number(cz.toFixed(2)),
+                yaw: Math.atan2(trackPtX - cx, trackPtZ - cz),
+                curbOffsetM: Number((clearDist - curbDist).toFixed(1)),
                 roadClearance: Number(clearDist.toFixed(1))
               };
             }
           }
-          // Guaranteed safe fallback well outside track
-          const fx = s0.x + fwdX * 180 + rightX * 125;
-          const fz = s0.z + fwdZ * 180 + rightZ * 125;
+          const sideDist = curbDist + 32;
+          const fx = s0.x + fwdX * 105 + rightX * sideDist;
+          const fz = s0.z + fwdZ * 105 + rightZ * sideDist;
           return {
-            x: fx,
+            x: Number(fx.toFixed(2)),
             y: 0,
-            z: fz,
-            yaw: Math.atan2(s0.x - fx, s0.z - fz),
+            z: Number(fz.toFixed(2)),
+            yaw: Math.atan2(s0.x + fwdX * 105 - fx, s0.z + fwdZ * 105 - fz),
+            curbOffsetM: Number((minDistToRoadCenter(fx, fz) - curbDist).toFixed(1)),
             roadClearance: Number(minDistToRoadCenter(fx, fz).toFixed(1))
           };
         }
         window.__computeWaterfrontLandmarkPose = computeWaterfrontLandmarkPose;
 
-        function placeDracoBuildingClones(bldgKey, normalizedTemplate) {
-          const rng = mulberry32(bldgKey === 'tower1' ? 88101 : (bldgKey === 'tower2' ? 88202 : 88303));
-          let placed = 0;
+        // Swap out procedural roadside buildings once tower1 & tower2 load and populate dense alternating rows
+        // right along the sidewalk edge (4-8m behind curb, 28m-75m heights, varied footprints & 90-deg rotations)
+        function rebuildDenseDracoStreetscape() {
+          const t1 = window.__dracoBldgCache.tower1;
+          const t2 = window.__dracoBldgCache.tower2;
+          if (!t1 || !t2) return 0;
 
-          if (bldgKey === 'hotel') {
-            const pose = computeWaterfrontLandmarkPose();
-            const inst = normalizedTemplate.clone(true);
-            inst.name = 'draco_landmark_hotel';
-            inst.position.set(pose.x, 0, pose.z);
-            inst.rotation.y = pose.yaw;
-            dracoBldgGroup.add(inst);
-            placed = 1;
-          } else {
-            // Place hero clones of tower1/tower2 along verified skyline footprints (35m-85m height, strictly outside road/sidewalk)
-            const allTowers = (window.__rebuiltArchData && window.__rebuiltArchData.towerPlacements) || [];
-            const wantParity = (bldgKey === 'tower1') ? 0 : 1;
-            const chosenSpots = [];
-            for (let i = 0; i < allTowers.length && chosenSpots.length < 7; i++) {
-              if (i % 2 !== wantParity) continue;
-              const tp = allTowers[i];
-              if (minDistToRoadCenter(tp.x, tp.z) < 28) continue;
-              let tooClose = false;
-              for (const cs of chosenSpots) {
-                if (Math.hypot(tp.x - cs.x, tp.z - cs.z) < 38) { tooClose = true; break; }
-              }
-              if (tooClose) continue;
-              chosenSpots.push(tp);
-            }
-
-            for (const sp of chosenSpots) {
-              const inst = normalizedTemplate.clone(true);
-              // Height scale jitter across realistic 35m-85m range (template normalized to 58m)
-              const targetH = 38 + rng() * 46;
-              const yMul = targetH / 58.0;
-              const xzMul = 0.88 + rng() * 0.24;
-              inst.scale.set(xzMul, yMul, xzMul);
-              inst.position.set(sp.x, 0, sp.z);
-              inst.rotation.y = (sp.yaw || 0) + (rng() - 0.5) * 0.22;
-              dracoBldgGroup.add(inst);
-              placed++;
+          // Remove any previous streetscape clones (keep landmark hotel if already placed)
+          for (let i = dracoBldgGroup.children.length - 1; i >= 0; i--) {
+            const ch = dracoBldgGroup.children[i];
+            if (ch && ch.name !== 'draco_landmark_hotel') {
+              dracoBldgGroup.remove(ch);
             }
           }
-          return placed;
+
+          // HIDE old procedural roadside/skyline buildings once real .glb towers are loaded!
+          if (window.__rebuiltArchGroup) {
+            window.__rebuiltArchGroup.visible = false;
+          }
+
+          const curbDist = (typeof ROAD_HALF === 'number') ? ROAD_HALF : 9.0;
+          const rng = mulberry32(99421);
+          const meta1 = window.__dracoBldgMeta.tower1 || { widthX: 16, depthZ: 16 };
+          const meta2 = window.__dracoBldgMeta.tower2 || { widthX: 16, depthZ: 16 };
+
+          const decoSpots = (window.__rebuiltArchData && window.__rebuiltArchData.decoPlacements) || [];
+          const towerSpots = (window.__rebuiltArchData && window.__rebuiltArchData.towerPlacements) || [];
+
+          const placedCenters = [];
+          let count = 0;
+
+          // 1. Dense alternating Ocean Drive beachfront strip right behind the sidewalk curb (4-8m behind curb)
+          for (let i = 0; i < decoSpots.length && count < 34; i++) {
+            const p = decoSpots[i];
+            const nr = nearestRoadSampleInfo(p.x, p.z);
+            const rs = nr.sample;
+            const outX = p.x - rs.x;
+            const outZ = p.z - rs.z;
+            const outLen = Math.hypot(outX, outZ);
+            if (outLen < 1.0) continue;
+            const ux = outX / outLen;
+            const uz = outZ / outLen;
+
+            const useFirst = (count % 2 === 0);
+            const tmpl = useFirst ? t1 : t2;
+            const meta = useFirst ? meta1 : meta2;
+
+            // Varied heights 28m-75m (template normalized to 50m) & varied footprints
+            const targetH = 28 + rng() * 47;
+            const yMul = targetH / 50.0;
+            const rawFoot = Math.max(meta.widthX || 16, meta.depthZ || 16, 10);
+            const desiredFoot = 13.5 + rng() * 7.5; // 13.5m to 21m footprint
+            const xzMul = Math.max(0.55, Math.min(1.35, desiredFoot / rawFoot));
+            const halfExtent = (rawFoot * xzMul) * 0.5;
+
+            // Place building front facade strictly 4.5m to 8.0m behind the sidewalk curb
+            const curbGap = 4.5 + rng() * 3.5;
+            const targetCenterDist = curbDist + curbGap + halfExtent;
+            const px = rs.x + ux * targetCenterDist;
+            const pz = rs.z + uz * targetCenterDist;
+
+            // Verify clearance against ALL road segments so corners/curves never clip the road or OBB bounds
+            if (minDistToRoadCenter(px, pz) < curbDist + 4.0 + halfExtent * 0.85) continue;
+
+            // Prevent overlapping adjacent clones
+            let overlaps = false;
+            for (const prev of placedCenters) {
+              if (Math.hypot(px - prev.x, pz - prev.z) < (halfExtent + prev.r) * 0.92) {
+                overlaps = true;
+                break;
+              }
+            }
+            if (overlaps) continue;
+
+            const inst = tmpl.clone(true);
+            inst.name = 'draco_roadside_' + (useFirst ? 'tower1_' : 'tower2_') + count;
+            inst.scale.set(xzMul, yMul, xzMul);
+            inst.position.set(px, 0, pz);
+            // Distinct 90-degree architectural rotations aligned to the street grid
+            const rotStep = Math.floor(rng() * 4) * (Math.PI * 0.5);
+            inst.rotation.y = (p.yaw || Math.atan2(-ux, -uz)) + rotStep;
+            dracoBldgGroup.add(inst);
+            placedCenters.push({ x: px, z: pz, r: halfExtent });
+            count++;
+          }
+
+          // 2. Second-row downtown skyline towers (48m-78m) behind the beachfront strip for deep parallax
+          let bgCount = 0;
+          for (let i = 0; i < towerSpots.length && bgCount < 14; i++) {
+            const tp = towerSpots[i];
+            if (minDistToRoadCenter(tp.x, tp.z) < curbDist + 24) continue;
+            let overlaps = false;
+            for (const prev of placedCenters) {
+              if (Math.hypot(tp.x - prev.x, tp.z - prev.z) < 26) { overlaps = true; break; }
+            }
+            if (overlaps) continue;
+
+            const useFirst = (bgCount % 2 === 1);
+            const tmpl = useFirst ? t1 : t2;
+            const meta = useFirst ? meta1 : meta2;
+            const targetH = 48 + rng() * 30;
+            const yMul = targetH / 50.0;
+            const rawFoot = Math.max(meta.widthX || 18, meta.depthZ || 18, 12);
+            const xzMul = Math.max(0.75, Math.min(1.45, (18 + rng() * 8) / rawFoot));
+
+            const inst = tmpl.clone(true);
+            inst.name = 'draco_skyline_' + (useFirst ? 'tower1_' : 'tower2_') + bgCount;
+            inst.scale.set(xzMul, yMul, xzMul);
+            inst.position.set(tp.x, 0, tp.z);
+            inst.rotation.y = (tp.yaw || 0) + Math.floor(rng() * 4) * (Math.PI * 0.5);
+            dracoBldgGroup.add(inst);
+            placedCenters.push({ x: tp.x, z: tp.z, r: 12 });
+            bgCount++;
+          }
+
+          window.__dracoStreetscapeActive = true;
+          window.__dracoBldgStatus.tower1 = 'loaded_glb_streetscape';
+          window.__dracoBldgStatus.tower2 = 'loaded_glb_streetscape';
+          return count + bgCount;
         }
+        window.__rebuildDenseDracoStreetscape = rebuildDenseDracoStreetscape;
+
+        function placeLandmarkHotel(normalizedTemplate) {
+          for (let i = dracoBldgGroup.children.length - 1; i >= 0; i--) {
+            if (dracoBldgGroup.children[i] && dracoBldgGroup.children[i].name === 'draco_landmark_hotel') {
+              dracoBldgGroup.remove(dracoBldgGroup.children[i]);
+            }
+          }
+          const pose = computeWaterfrontLandmarkPose();
+          const inst = normalizedTemplate.clone(true);
+          inst.name = 'draco_landmark_hotel';
+          inst.position.set(pose.x, 0, pose.z);
+          inst.rotation.y = pose.yaw;
+          dracoBldgGroup.add(inst);
+          return pose;
+        }
+        window.__placeLandmarkHotel = placeLandmarkHotel;
 
         function loadHostedBuildingGLB(bldgKey) {
           const url = BLDG_GLB_PATHS[bldgKey];
@@ -10453,10 +10575,16 @@
                   url,
                   (gltf) => {
                     if (!gltf || !gltf.scene) { resolve(null); return; }
-                    const norm = normalizeAndUpgradeBuildingGLB(gltf.scene, bldgKey, bldgKey === 'hotel' ? 72 : 58);
+                    const baseH = (bldgKey === 'hotel') ? 65 : 50;
+                    const norm = normalizeAndUpgradeBuildingGLB(gltf.scene, bldgKey, baseH);
                     window.__dracoBldgCache[bldgKey] = norm.template;
-                    const count = placeDracoBuildingClones(bldgKey, norm.template);
-                    window.__dracoBldgStatus[bldgKey] = 'loaded_glb_' + count;
+                    window.__dracoBldgMeta[bldgKey] = norm.metrics;
+                    if (bldgKey === 'hotel') {
+                      placeLandmarkHotel(norm.template);
+                      window.__dracoBldgStatus.hotel = 'loaded_glb_landmark';
+                    } else if (window.__dracoBldgCache.tower1 && window.__dracoBldgCache.tower2) {
+                      rebuildDenseDracoStreetscape();
+                    }
                     resolve(norm.template);
                   },
                   undefined,
@@ -10469,7 +10597,7 @@
         window.__loadHostedBuildingGLB = loadHostedBuildingGLB;
 
         // Non-blocking background preload of the 3 hosted Draco-compressed .glb buildings
-        // Existing procedural trim-sheet Art Deco hotels & skyline towers stay visible immediately as zero-error fallback
+        // Procedural buildings stay visible ONLY as temporary boot/Canvas fallback until tower1 & tower2 load
         for (const bk of ['tower1', 'tower2', 'hotel']) {
           loadHostedBuildingGLB(bk);
         }
