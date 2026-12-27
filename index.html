@@ -1561,6 +1561,7 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
@@ -8183,6 +8184,350 @@
           if (typeof window.__applySelectedPlayerCar === 'function') {
             window.__applySelectedPlayerCar(activeCarId, { skipCameraPulse: true, keepLivery: true });
           }
+
+          // =========================================================================
+          // GRAPHICS UPGRADE 3 OF 3: DRACO-COMPRESSED .GLB LOADER FOR ALL 4 SUPERCARS
+          // =========================================================================
+          const DRACO_DECODER_PATH = 'https://www.gstatic.com/draco/versioned/decoders/1.5.6/';
+          const CAR_GLB_YAW = { lambo: 0, porsche: 0, gtr: 0, ferrari: 0 };
+          const CAR_GLB_KEY_MAP = {
+            terzo: 'lambo',
+            gt3rs: 'porsche',
+            gtr_nismo: 'gtr',
+            sf90: 'ferrari'
+          };
+          const CAR_GLB_PATHS = {
+            terzo: './assets/models/hero_lambo.glb',
+            gt3rs: './assets/models/hero_porsche.glb',
+            gtr_nismo: './assets/models/hero_gtr.glb',
+            sf90: './assets/models/hero_ferrari.glb'
+          };
+          window.CAR_GLB_YAW = CAR_GLB_YAW;
+          window.__CAR_GLB_PATHS = CAR_GLB_PATHS;
+          window.__DRACO_DECODER_PATH = DRACO_DECODER_PATH;
+          window.__dracoCarCache = {};
+          window.__dracoCarStatus = {
+            terzo: 'fallback',
+            gt3rs: 'fallback',
+            gtr_nismo: 'fallback',
+            sf90: 'fallback'
+          };
+
+          let dracoGltfLoader = null;
+          if (typeof THREE.GLTFLoader !== 'undefined') {
+            dracoGltfLoader = new THREE.GLTFLoader();
+            if (typeof THREE.DRACOLoader !== 'undefined') {
+              const dracoLoader = new THREE.DRACOLoader();
+              dracoLoader.setDecoderPath(DRACO_DECODER_PATH);
+              dracoLoader.setDecoderConfig({ type: 'js' });
+              dracoGltfLoader.setDRACOLoader(dracoLoader);
+              window.__dracoLoaderInstance = dracoLoader;
+            }
+          }
+          window.__dracoGltfLoader = dracoGltfLoader;
+
+          // Shared upgraded materials for loaded .glb supercars (glass, emissives, calipers)
+          const glbDarkGlassMat = new THREE.MeshPhysicalMaterial({
+            color: 0x09101a,
+            metalness: 0.16,
+            roughness: 0.06,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.04,
+            opacity: 0.74,
+            transparent: true,
+            envMap: cubeRenderTarget.texture,
+            envMapIntensity: 1.85
+          });
+          const glbHeadlightMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: 0xeef6ff,
+            emissiveIntensity: 3.4,
+            roughness: 0.12,
+            metalness: 0.1,
+            toneMapped: false
+          });
+          const glbTaillightMat = new THREE.MeshStandardMaterial({
+            color: 0xff2233,
+            emissive: 0xff1626,
+            emissiveIntensity: 2.9,
+            roughness: 0.16,
+            metalness: 0.1,
+            toneMapped: false
+          });
+
+          function classifyGlbCarMesh(mesh, mat) {
+            const nameStr = ((mesh.name || '') + ' ' + ((mat && mat.name) || '')).toLowerCase();
+            if (/glass|window|windshield|windscreen|canopy|visor|mirror_glass|glazing/.test(nameStr) ||
+                (mat && mat.transparent && typeof mat.opacity === 'number' && mat.opacity < 0.85)) {
+              return 'glass';
+            }
+            if (/headlight|head_light|drl|front_light|front_lamp|led_front|daylight/.test(nameStr)) {
+              return 'headlight';
+            }
+            if (/taillight|tail_light|brake_light|brakelight|rear_light|stop_light|led_rear|rear_lamp/.test(nameStr)) {
+              return 'taillight';
+            }
+            if (/caliper|brake_caliper|rotor|brake_disc|brakedisc|disc_brake/.test(nameStr)) {
+              return 'brake_hw';
+            }
+            if (/tire|tyre|rubber|wheel|rim|alloy|carbon|interior|seat|cockpit|dash|steer|grille|grill|vent|exhaust|muffler|underbody|undercarriage|diffuser|splitter|wing|spoiler|trim|plastic|badge|logo|plate|bolt|lug|mirror_base/.test(nameStr)) {
+              return 'trim';
+            }
+            if (/body|paint|carpaint|car_paint|coat|fender|hood|bonnet|door|roof|bumper|quarter|panel|shell|exterior|livery/.test(nameStr)) {
+              return 'paint';
+            }
+            if (/chassis/.test(nameStr)) {
+              return 'trim';
+            }
+            // Heuristic fallback for unlabeled primary bodywork meshes
+            if (mat && mat.color) {
+              const hsl = { h: 0, s: 0, l: 0 };
+              mat.color.getHSL(hsl);
+              if (mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.6) {
+                return (mat.emissive.r > mat.emissive.b * 1.4) ? 'taillight' : 'headlight';
+              }
+              if (hsl.s > 0.16 || hsl.l > 0.28) return 'paint';
+            }
+            return 'trim';
+          }
+
+          function normalizeAndUpgradeCarGLB(sourceScene, carId, paintMat, opts) {
+            const options = opts || {};
+            const targetLength = options.targetLength || 4.7;
+            const yawKey = CAR_GLB_KEY_MAP[carId] || 'lambo';
+            const yawOffset = (typeof CAR_GLB_YAW[yawKey] === 'number') ? CAR_GLB_YAW[yawKey] : 0;
+
+            const cloned = sourceScene.clone(true);
+            cloned.position.set(0, 0, 0);
+            cloned.rotation.set(0, 0, 0);
+            cloned.scale.set(1, 1, 1);
+            cloned.updateMatrixWorld(true);
+
+            // Auto-orient along Z if model was authored along X, then apply per-car CAR_GLB_YAW offset
+            const rawBox = new THREE.Box3().setFromObject(cloned);
+            const rawSize = new THREE.Vector3();
+            rawBox.getSize(rawSize);
+            let autoRotY = 0;
+            if (rawSize.x > rawSize.z * 1.15) {
+              autoRotY = Math.PI * 0.5;
+            }
+            cloned.rotation.y = autoRotY + yawOffset;
+            cloned.updateMatrixWorld(true);
+
+            // Uniform scale to target ~4.7m length along longest horizontal axis
+            const rotBox = new THREE.Box3().setFromObject(cloned);
+            const rotSize = new THREE.Vector3();
+            rotBox.getSize(rotSize);
+            const maxHoriz = Math.max(rotSize.x, rotSize.z, 0.001);
+            const scaleFactor = targetLength / maxHoriz;
+            cloned.scale.setScalar(scaleFactor);
+            cloned.updateMatrixWorld(true);
+
+            // Center horizontally (x = 0, z = 0) and ground lowest tire/wheel point flush at y = 0
+            const finalBox = new THREE.Box3().setFromObject(cloned);
+            const finalCenter = new THREE.Vector3();
+            finalBox.getCenter(finalCenter);
+            cloned.position.x -= finalCenter.x;
+            cloned.position.z -= finalCenter.z;
+            cloned.position.y -= finalBox.min.y;
+            cloned.updateMatrixWorld(true);
+
+            const verifyBox = new THREE.Box3().setFromObject(cloned);
+            const verifySize = new THREE.Vector3();
+            verifyBox.getSize(verifySize);
+
+            const bodyGroup = new THREE.Group();
+            bodyGroup.name = 'draco_glb_' + carId;
+            bodyGroup.add(cloned);
+
+            const brakeMeshes = [];
+            const candidateWheelNodes = [];
+
+            cloned.traverse((obj) => {
+              if (!obj) return;
+              const objName = (obj.name || '').toLowerCase();
+              if ((obj.isGroup || obj.isObject3D) && !obj.isMesh && /^wheel[_\s-]?(fl|fr|rl|rr|front|rear)/.test(objName)) {
+                candidateWheelNodes.push(obj);
+              }
+              if (!obj.isMesh) return;
+
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+              obj.frustumCulled = false;
+
+              if (/^wheel[_\s-]?(fl|fr|rl|rr)/.test(objName)) {
+                candidateWheelNodes.push(obj);
+              }
+
+              const origMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              const upgradedMats = origMats.map((m) => {
+                const role = classifyGlbCarMesh(obj, m);
+                if (role === 'paint' && paintMat) {
+                  return paintMat;
+                }
+                if (role === 'glass') {
+                  return glbDarkGlassMat;
+                }
+                if (role === 'headlight') {
+                  return glbHeadlightMat;
+                }
+                if (role === 'taillight') {
+                  brakeMeshes.push(obj);
+                  return options.brakeMat || glbTaillightMat;
+                }
+                if (role === 'brake_hw' && m && m.clone) {
+                  const cm = m.clone();
+                  cm.metalness = Math.max(cm.metalness || 0, 0.80);
+                  cm.roughness = Math.min(cm.roughness !== undefined ? cm.roughness : 0.25, 0.26);
+                  cm.envMap = cubeRenderTarget.texture;
+                  cm.envMapIntensity = 1.45;
+                  return cm;
+                }
+                if (m && m.clone) {
+                  const tm = m.clone();
+                  if ('envMap' in tm) {
+                    tm.envMap = cubeRenderTarget.texture;
+                    tm.envMapIntensity = Math.max(tm.envMapIntensity || 0.85, 0.95);
+                  }
+                  return tm;
+                }
+                return m;
+              });
+              obj.material = Array.isArray(obj.material) ? upgradedMats : upgradedMats[0];
+            });
+
+            // Attach subtle rear exhaust heat haze distortion cones (kept consistent with procedural cars)
+            if (typeof SHARED_HEAT_HAZE_GEO !== 'undefined' && typeof heatHazeMat !== 'undefined') {
+              for (const rx of [-0.38, 0.38]) {
+                const hazeCone = new THREE.Mesh(SHARED_HEAT_HAZE_GEO, heatHazeMat);
+                hazeCone.position.set(rx, 0.50, -2.42);
+                bodyGroup.add(hazeCone);
+              }
+            }
+
+            // Extract up to 4 wheel pivots if the .glb provides discrete wheel nodes + restrained motion blur discs
+            const extractedWheels = [];
+            if (candidateWheelNodes.length === 4) {
+              bodyGroup.updateMatrixWorld(true);
+              const invBody = new THREE.Matrix4().copy(bodyGroup.matrixWorld).invert();
+              for (const wNode of candidateWheelNodes) {
+                const wBox = new THREE.Box3().setFromObject(wNode);
+                const wCenter = new THREE.Vector3();
+                wBox.getCenter(wCenter).applyMatrix4(invBody);
+                const pivot = new THREE.Group();
+                pivot.position.copy(wCenter);
+                if (wNode.parent) wNode.parent.remove(wNode);
+                wNode.position.set(0, 0, 0);
+                pivot.add(wNode);
+
+                // Restrained per-object rotational motion blur disc (65% reduced clarity spec)
+                if (options.isHero && window.__wheelMotionBlurTex) {
+                  const blurMat = new THREE.MeshBasicMaterial({
+                    map: window.__wheelMotionBlurTex,
+                    transparent: true,
+                    opacity: 0.0,
+                    depthWrite: false,
+                    side: THREE.DoubleSide
+                  });
+                  const blurDisc = new THREE.Mesh(new THREE.CircleGeometry(0.32, 24), blurMat);
+                  blurDisc.rotation.y = wCenter.x > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+                  blurDisc.position.x = wCenter.x > 0 ? 0.14 : -0.14;
+                  pivot.add(blurDisc);
+                  if (Array.isArray(window.__wheelMotionBlurMats)) {
+                    window.__wheelMotionBlurMats.push(blurMat);
+                  }
+                }
+                extractedWheels.push({
+                  pivot,
+                  spinMesh: wNode,
+                  front: wCenter.z > 0
+                });
+              }
+            }
+
+            return {
+              bodyGroup,
+              wheels: extractedWheels,
+              brakeMeshes,
+              metrics: {
+                lengthZ: Number(verifySize.z.toFixed(3)),
+                widthX: Number(verifySize.x.toFixed(3)),
+                heightY: Number(verifySize.y.toFixed(3)),
+                minY: Number(verifyBox.min.y.toFixed(4)),
+                yawOffset
+              }
+            };
+          }
+          window.__normalizeAndUpgradeCarGLB = normalizeAndUpgradeCarGLB;
+
+          function hotSwapPlayerDracoCar(carId, rawGltfScene) {
+            const oldRig = window.__playerCarRigs && window.__playerCarRigs[carId];
+            const built = normalizeAndUpgradeCarGLB(rawGltfScene, carId, physicalPaint, {
+              isHero: true,
+              brakeMat: brakeLightMat
+            });
+            const isCurrentlySelected = (activeCarId === carId);
+            built.bodyGroup.visible = isCurrentlySelected;
+            carBodyGroup.add(built.bodyGroup);
+            for (const w of built.wheels) {
+              w.pivot.visible = isCurrentlySelected;
+              carRoot.add(w.pivot);
+            }
+
+            if (oldRig) {
+              if (oldRig.bodyGroup && oldRig.bodyGroup.parent) {
+                oldRig.bodyGroup.parent.remove(oldRig.bodyGroup);
+              }
+              if (oldRig.wheels) {
+                for (const ow of oldRig.wheels) {
+                  if (ow.pivot && ow.pivot.parent) ow.pivot.parent.remove(ow.pivot);
+                }
+              }
+            }
+
+            window.__playerCarRigs[carId] = built;
+            window.__dracoCarStatus[carId] = 'loaded_glb';
+            if (isCurrentlySelected && typeof window.__applySelectedPlayerCar === 'function') {
+              window.__applySelectedPlayerCar(activeCarId, { skipCameraPulse: true, keepLivery: true });
+            }
+          }
+
+          function loadHostedCarGLB(carId) {
+            const url = CAR_GLB_PATHS[carId];
+            if (!url || !dracoGltfLoader) return Promise.resolve(null);
+            if (window.__dracoCarCache[carId]) return Promise.resolve(window.__dracoCarCache[carId]);
+            // Guard against file://, blob:, about:srcdoc (Canvas preview) so zero 404/CORS console errors occur
+            if (typeof location === 'undefined' || !/^https?:$/i.test(location.protocol)) {
+              return Promise.resolve(null);
+            }
+            return fetch(url, { method: 'HEAD' })
+              .then((res) => {
+                const ct = (res.headers && res.headers.get('content-type')) || '';
+                if (!res.ok || ct.includes('text/html')) return null;
+                return new Promise((resolve) => {
+                  dracoGltfLoader.load(
+                    url,
+                    (gltf) => {
+                      if (!gltf || !gltf.scene) { resolve(null); return; }
+                      window.__dracoCarCache[carId] = gltf.scene;
+                      hotSwapPlayerDracoCar(carId, gltf.scene);
+                      resolve(gltf.scene);
+                    },
+                    undefined,
+                    () => resolve(null)
+                  );
+                });
+              })
+              .catch(() => null);
+          }
+          window.__loadHostedCarGLB = loadHostedCarGLB;
+
+          // Non-blocking background preload of hosted Draco-compressed .glb supercars
+          // Procedural cars stay visible immediately as zero-latency fallback until each .glb resolves
+          for (const rosterId of ['terzo', 'gt3rs', 'gtr_nismo', 'sf90']) {
+            loadHostedCarGLB(rosterId);
+          }
+
           onAssetReady();
         },
         (err) => { console.error('Failed to parse car.glb:', err); onAssetReady(); }
@@ -10401,7 +10746,21 @@
         const rivalWheels = [];
         const brakeMeshes = [];
 
-        if (!player.isAI && effectiveCarId !== 'terzo' && window.__sharedCarMats) {
+        if (window.__dracoCarCache && window.__dracoCarCache[effectiveCarId] && typeof window.__normalizeAndUpgradeCarGLB === 'function') {
+          // Clone cached Draco-compressed .glb for Solo AI Lambos or remote WebRTC peers
+          const builtDracoRival = window.__normalizeAndUpgradeCarGLB(
+            window.__dracoCarCache[effectiveCarId],
+            effectiveCarId,
+            rivalPaint,
+            { isHero: false, brakeMat: SHARED_BRAKE_OFF }
+          );
+          bodyGrp.add(builtDracoRival.bodyGroup);
+          for (const rw of builtDracoRival.wheels) {
+            root.add(rw.pivot);
+            rivalWheels.push(rw);
+          }
+          for (const bm of builtDracoRival.brakeMeshes) brakeMeshes.push(bm);
+        } else if (!player.isAI && effectiveCarId !== 'terzo' && window.__sharedCarMats) {
           // Remote WebRTC human player chose Porsche 911 GT3 RS, Nissan GT-R R35 Nismo, or Ferrari SF90 Stradale
           const builtRemote = buildProceduralSupercar(effectiveCarId, rivalPaint, window.__sharedCarMats, { isHero: false, brakeMat: SHARED_BRAKE_OFF });
           bodyGrp.add(builtRemote.bodyGroup);
@@ -12878,6 +13237,12 @@
               volumetricBridgeShaftsAndMist: Boolean(window.__volumetricUpgrade2Active),
               puddleRippleUniformReady: Boolean(window.__asphaltPomUniforms && window.__asphaltPomUniforms.uWetness !== undefined),
               puddleWetnessCurrent: window.__asphaltPomUniforms ? window.__asphaltPomUniforms.uWetness.value : null,
+              dracoLoaderConfigured: Boolean(window.__dracoGltfLoader && window.__dracoLoaderInstance),
+              dracoDecoderPath: window.__DRACO_DECODER_PATH || null,
+              carGlbPaths: window.__CAR_GLB_PATHS || null,
+              carGlbYawConfig: window.CAR_GLB_YAW || null,
+              carGlbStatus: window.__dracoCarStatus || null,
+              dracoNormalizeReady: typeof window.__normalizeAndUpgradeCarGLB === 'function',
               bridgeDisposedLegacy: window.__bridgeDisposedCount || 0,
               bridgeDeckSegments: window.__rebuiltBridgeData ? window.__rebuiltBridgeData.deckSegments : 0,
               bridgePierBents: window.__rebuiltBridgeData ? window.__rebuiltBridgeData.pierBents : 0,
@@ -12978,7 +13343,7 @@
             }
           }
         }
-        if (rigs[spec.id] && rigs[spec.id].wheels && rigs[spec.id].wheels.length === 4) {
+        if (rigs[spec.id] && Array.isArray(rigs[spec.id].wheels)) {
           wheels.length = 0;
           for (const w of rigs[spec.id].wheels) wheels.push(w);
         }
