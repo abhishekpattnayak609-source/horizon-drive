@@ -8688,8 +8688,8 @@
             const c = new THREE.Color(colorHex !== undefined ? colorHex : 0x525a68);
             const hsl = { h: 0, s: 0, l: 0 };
             c.getHSL(hsl);
-            if (hsl.l < 0.36) {
-              const liftedL = Math.max(0.36, Math.min(0.52, hsl.l + 0.14));
+            if (hsl.l < 0.46) {
+              const liftedL = Math.max(0.46, Math.min(0.62, hsl.l + 0.18));
               c.setHSL(hsl.h, Math.min(0.85, hsl.s * 1.05), liftedL);
             }
             return c;
@@ -8727,8 +8727,8 @@
           const glbTaillightMat = new THREE.MeshStandardMaterial({
             color: 0xff2233,
             emissive: 0xff1626,
-            emissiveIntensity: 2.9,
-            roughness: 0.16,
+            emissiveIntensity: 4.8,
+            roughness: 0.14,
             metalness: 0.1,
             toneMapped: false
           });
@@ -10246,13 +10246,15 @@
         }
 
         function updateDracoBuildingLighting(tIdx) {
+          const isDay = (tIdx === 0);
+          const isSunset = (tIdx === 1);
           const isNight = (tIdx === 2);
-          const isSunset = (tIdx === 0);
-          // Crisp HDRI reflections on glass + warm illuminated windows in Wet Night
-          const glassEnv = isNight ? 2.25 : (isSunset ? 2.05 : 1.75);
-          const glassEmissive = isNight ? 0.58 : (isSunset ? 0.14 : 0.0);
-          // Clean, bright architectural facade readability in Day/Sunset; glare-free matte in Wet Night
-          const matteEnv = isNight ? 0.22 : (isSunset ? 0.44 : 0.50);
+          // Crisp HDRI reflections + warm sunset-tinted & Wet Night illuminated window highlights
+          const glassEnv = isNight ? 2.25 : (isSunset ? 2.15 : 1.80);
+          const glassEmissive = isNight ? 0.62 : (isSunset ? 0.36 : 0.05);
+          // Bright architectural facade readability (zero pitch-black silhouettes in Sunset; glare-free matte in Wet Night)
+          const matteEnv = isNight ? 0.26 : (isSunset ? 0.58 : 0.52);
+          const matteEmissive = isNight ? 0.04 : (isSunset ? 0.18 : 0.06);
 
           for (const gm of window.__dracoBldgGlassMats) {
             if (!gm) continue;
@@ -10262,8 +10264,9 @@
           for (const mm of window.__dracoBldgMatteMats) {
             if (!mm) continue;
             if ('envMapIntensity' in mm) mm.envMapIntensity = matteEnv;
-            if ('roughness' in mm) mm.roughness = isNight ? Math.max(mm.roughness || 0.84, 0.84) : Math.max(mm.roughness || 0.76, 0.76);
-            if ('emissiveIntensity' in mm) mm.emissiveIntensity = 0.0;
+            if ('roughness' in mm) mm.roughness = isNight ? Math.max(mm.roughness || 0.84, 0.84) : Math.max(mm.roughness || 0.74, 0.74);
+            if ('emissive' in mm) mm.emissive.setHex(isSunset ? 0x4a3228 : (isDay ? 0x262c34 : 0x101828));
+            if ('emissiveIntensity' in mm) mm.emissiveIntensity = matteEmissive;
           }
         }
         window.__updateDracoBuildingLighting = updateDracoBuildingLighting;
@@ -10355,9 +10358,9 @@
                 if (clonedMat.color && clonedMat.color.getHSL) {
                   const hsl = { h: 0, s: 0, l: 0 };
                   clonedMat.color.getHSL(hsl);
-                  if (hsl.l < 0.42) {
-                    const liftedL = Math.min(0.76, hsl.l + 0.24);
-                    clonedMat.color.setHSL(hsl.h, Math.min(hsl.s, 0.35), liftedL);
+                  if (hsl.l < 0.54) {
+                    const liftedL = Math.max(0.54, Math.min(0.80, hsl.l + 0.28));
+                    clonedMat.color.setHSL(hsl.h, Math.min(hsl.s, 0.32), liftedL);
                   }
                 }
                 if ('roughness' in clonedMat) clonedMat.roughness = Math.max(clonedMat.roughness !== undefined ? clonedMat.roughness : 0.78, 0.76);
@@ -10512,146 +10515,138 @@
 
           const roadHalfWidth = (typeof ROAD_HALF === 'number') ? ROAD_HALF : 9.0;
           const sidewalkWidth = 4.2;
-          const safetyBuffer = 12.0;
-          const minNeighborGap = 4.0;
+          const safetyBuffer = 3.5; // Right behind sidewalk & palm trees, guaranteed 100% clear of road & turns
+          const minNeighborGap = 2.6;
           const rng = mulberry32(99421);
 
-          const meta2 = window.__dracoBldgMeta.tower2 || { widthX: 16, depthZ: 16 };
-          const meta1 = window.__dracoBldgMeta.tower1 || { widthX: 18, depthZ: 18 };
+          const meta2 = window.__dracoBldgMeta.tower2 || { widthX: 14, depthZ: 14, heightY: 38 };
+          const meta1 = window.__dracoBldgMeta.tower1 || { widthX: 16, depthZ: 16, heightY: 50 };
 
           const s0 = roadSamples[0] || { x: 0, y: 0, z: 0 };
-          const decoSpots = ((window.__rebuiltArchData && window.__rebuiltArchData.decoPlacements) || [])
-            .slice()
-            .sort((a, b) => Math.hypot(a.x - s0.x, a.z - s0.z) - Math.hypot(b.x - s0.x, b.z - s0.z));
-          const towerSpots = ((window.__rebuiltArchData && window.__rebuiltArchData.towerPlacements) || [])
-            .slice()
-            .sort((a, b) => Math.hypot(a.x - s0.x, a.z - s0.z) - Math.hypot(b.x - s0.x, b.z - s0.z));
-
-          const placedBoxes = []; // { x, z, radius, footprintMax, roadClearance }
+          const placedBoxes = [];
           let roadsideCount = 0;
           let midgroundCount = 0;
 
-          // 1. ROADSIDE SHARP GLASS TOWERS: Use bldg_tower2.glb (26m-52m tall, footprint strictly clamped 12m-16m)
-          if (t2) {
-            const rawMaxXZ2 = Math.max(meta2.widthX || 16, meta2.depthZ || 16, 1.0);
-            for (let i = 0; i < decoSpots.length && roadsideCount < 34; i++) {
-              const p = decoSpots[i];
-              const nr = nearestRoadSampleInfo(p.x, p.z);
-              const rs = nr.sample;
-              const outX = p.x - rs.x;
-              const outZ = p.z - rs.z;
-              const outLen = Math.hypot(outX, outZ);
-              if (outLen < 1.0) continue;
-              const ux = outX / outLen;
-              const uz = outZ / outLen;
+          // Build dense candidate points along BOTH sides of the entire closed circuit loop
+          const stepStride = Math.max(2, Math.floor(roadSamples.length / 72));
+          const ringCandidates = [];
+          for (let i = 0; i < roadSamples.length; i += stepStride) {
+            const rs = roadSamples[i];
+            const fl = Math.hypot(rs.tx, rs.tz) || 1.0;
+            const fx = -rs.tx / fl, fz = -rs.tz / fl;
+            const rx = -fz, rz = fx;
+            const roadYaw = Math.atan2(fx, fz);
+            // Both left (-1) and right (+1) sides of the circuit
+            ringCandidates.push({ rs, ux: rx, uz: rz, yaw: roadYaw, distToStart: Math.hypot(rs.x - s0.x, rs.z - s0.z) });
+            ringCandidates.push({ rs, ux: -rx, uz: -rz, yaw: roadYaw + Math.PI, distToStart: Math.hypot(rs.x - s0.x, rs.z - s0.z) });
+          }
+          ringCandidates.sort((a, b) => a.distToStart - b.distToStart);
 
-              // Strictly clamp horizontal footprint (size.x / size.z) to 12m-16m max
-              const desiredFoot = 11.0 + rng() * 3.0; // Strictly capped <= 14m max
-              const xzMul = desiredFoot / rawMaxXZ2;
-              const scaledW = (meta2.widthX || rawMaxXZ2) * xzMul;
-              const scaledD = (meta2.depthZ || rawMaxXZ2) * xzMul;
-              // Circumscribed half-extent guarantees clearance regardless of 90-deg rotation
-              const maxHalfHorizontalExtent = Math.hypot(scaledW * 0.5, scaledD * 0.5);
+          // 1. DENSE ROADSIDE STRIP (up to 48 towers, 24m-54m tall, <=14m footprint, +3.5m full-loop clearance)
+          const roadsideTmpl = t2 || t1;
+          const roadsideMeta = t2 ? meta2 : meta1;
+          const rawMaxXZ2 = Math.max(roadsideMeta.widthX || 14, roadsideMeta.depthZ || 14, 1.0);
+          const baseH2 = Math.max(roadsideMeta.heightY || 38, 1.0);
 
-              // Exact required offset: roadHalfWidth + sidewalkWidth + maxHalfHorizontalExtent + 6m safety buffer
-              const minSafeCenterDist = roadHalfWidth + sidewalkWidth + maxHalfHorizontalExtent + safetyBuffer;
-              const extraJitter = rng() * 2.5;
-              const px = rs.x + ux * (minSafeCenterDist + extraJitter);
-              const pz = rs.z + uz * (minSafeCenterDist + extraJitter);
+          for (let i = 0; i < ringCandidates.length && roadsideCount < 48; i++) {
+            const c = ringCandidates[i];
+            // Strictly clamp roadside horizontal footprint to 11m-14m max
+            const desiredFoot = 11.0 + rng() * 3.0;
+            const xzMul = desiredFoot / rawMaxXZ2;
+            const scaledW = (roadsideMeta.widthX || rawMaxXZ2) * xzMul;
+            const scaledD = (roadsideMeta.depthZ || rawMaxXZ2) * xzMul;
+            const maxHalfHorizontalExtent = Math.hypot(scaledW * 0.5, scaledD * 0.5);
 
-              // Verify against the ENTIRE circuit loop so zero buildings overlap the road or turns
-              const actualRoadDist = minDistToRoadCenter(px, pz);
-              if (actualRoadDist < minSafeCenterDist) continue;
+            // Exact full-loop clearance: roadHalfWidth + sidewalkWidth + buildingHalfRadius + 3.5m
+            const minSafeCenterDist = roadHalfWidth + sidewalkWidth + maxHalfHorizontalExtent + safetyBuffer;
+            const extraJitter = rng() * 3.0;
+            const px = c.rs.x + c.ux * (minSafeCenterDist + extraJitter);
+            const pz = c.rs.z + c.uz * (minSafeCenterDist + extraJitter);
 
-              // Enforce minimum 4m gap between adjacent building bounding boxes
-              let overlaps = false;
-              for (const prev of placedBoxes) {
-                if (Math.hypot(px - prev.x, pz - prev.z) < prev.radius + maxHalfHorizontalExtent + minNeighborGap) {
-                  overlaps = true;
-                  break;
-                }
+            const actualRoadDist = minDistToRoadCenter(px, pz);
+            if (actualRoadDist < minSafeCenterDist) continue;
+
+            let overlaps = false;
+            for (const prev of placedBoxes) {
+              if (Math.hypot(px - prev.x, pz - prev.z) < prev.radius + maxHalfHorizontalExtent + minNeighborGap) {
+                overlaps = true;
+                break;
               }
-              if (overlaps) continue;
-
-              // Height 26m-50m while preserving strict <= 14m horizontal footprint cap
-              const baseH2 = Math.max(meta2.heightY || 35, 1.0);
-              const targetH = 26 + rng() * 24;
-              const yMul = targetH / baseH2;
-
-              const inst = t2.clone(true);
-              inst.name = 'draco_roadside_tower2_' + roadsideCount;
-              inst.scale.set(xzMul, yMul, xzMul);
-              inst.position.set(px, 0, pz);
-              inst.rotation.y = (p.yaw || Math.atan2(-ux, -uz)) + Math.floor(rng() * 4) * (Math.PI * 0.5);
-              dracoBldgGroup.add(inst);
-              placedBoxes.push({
-                x: px,
-                z: pz,
-                radius: maxHalfHorizontalExtent,
-                footprintMax: Number(Math.max(scaledW, scaledD).toFixed(2)),
-                roadClearance: Number(actualRoadDist.toFixed(2)),
-                minSafeCenterDist: Number(minSafeCenterDist.toFixed(2))
-              });
-              roadsideCount++;
             }
+            if (overlaps) continue;
+
+            const targetH = 24 + rng() * 30; // 24m-54m varied beachfront heights
+            const yMul = targetH / baseH2;
+
+            const inst = roadsideTmpl.clone(true);
+            inst.name = 'draco_roadside_tower2_' + roadsideCount;
+            inst.scale.set(xzMul, yMul, xzMul);
+            inst.position.set(px, 0, pz);
+            inst.rotation.y = c.yaw + Math.floor(rng() * 4) * (Math.PI * 0.5);
+            dracoBldgGroup.add(inst);
+            placedBoxes.push({
+              x: px,
+              z: pz,
+              radius: maxHalfHorizontalExtent,
+              footprintMax: Number(Math.max(scaledW, scaledD).toFixed(2)),
+              roadClearance: Number(actualRoadDist.toFixed(2)),
+              minSafeCenterDist: Number(minSafeCenterDist.toFixed(2))
+            });
+            roadsideCount++;
           }
 
-          // 2. MID-GROUND SKYLINE: Push bldg_tower1.glb back 45m-80m off-road (45m-78m tall)
-          if (t1) {
-            const rawMaxXZ1 = Math.max(meta1.widthX || 18, meta1.depthZ || 18, 1.0);
-            for (let i = 0; i < towerSpots.length && midgroundCount < 16; i++) {
-              const tp = towerSpots[i];
-              const nr = nearestRoadSampleInfo(tp.x, tp.z);
-              const rs = nr.sample;
-              const outX = tp.x - rs.x;
-              const outZ = tp.z - rs.z;
-              const outLen = Math.hypot(outX, outZ);
-              if (outLen < 1.0) continue;
-              const ux = outX / outLen;
-              const uz = outZ / outLen;
+          // 2. FULLER OUTER SKYLINE RING (up to 24 towers, 40m-68m tall, 34m-74m off-road)
+          const outerTmpl = t1 || t2;
+          const outerMeta = t1 ? meta1 : meta2;
+          const rawMaxXZ1 = Math.max(outerMeta.widthX || 16, outerMeta.depthZ || 16, 1.0);
+          const baseH1 = Math.max(outerMeta.heightY || 50, 1.0);
 
-              // Push outward to 45m-80m off-road
-              const targetOffRoad = 45 + rng() * 35;
-              const px = rs.x + ux * (roadHalfWidth + targetOffRoad);
-              const pz = rs.z + uz * (roadHalfWidth + targetOffRoad);
+          for (let i = 0; i < ringCandidates.length && midgroundCount < 24; i += 2) {
+            const c = ringCandidates[i];
+            const targetOffRoad = 36 + rng() * 36; // 36m-72m off-road
+            const px = c.rs.x + c.ux * (roadHalfWidth + targetOffRoad);
+            const pz = c.rs.z + c.uz * (roadHalfWidth + targetOffRoad);
 
-              const actualRoadDist = minDistToRoadCenter(px, pz);
-              if (actualRoadDist < roadHalfWidth + 45 || actualRoadDist > roadHalfWidth + 85) continue;
+            const desiredFoot = 15.0 + rng() * 7.0;
+            const xzMul = desiredFoot / rawMaxXZ1;
+            const scaledW = (outerMeta.widthX || rawMaxXZ1) * xzMul;
+            const scaledD = (outerMeta.depthZ || rawMaxXZ1) * xzMul;
+            const radius1 = Math.hypot(scaledW * 0.5, scaledD * 0.5);
 
-              const desiredFoot = 18.0 + rng() * 8.0;
-              const xzMul = desiredFoot / rawMaxXZ1;
-              const scaledW = (meta1.widthX || rawMaxXZ1) * xzMul;
-              const scaledD = (meta1.depthZ || rawMaxXZ1) * xzMul;
-              const radius1 = Math.hypot(scaledW * 0.5, scaledD * 0.5);
+            const minOuterDist = roadHalfWidth + sidewalkWidth + radius1 + 16.0;
+            const actualRoadDist = minDistToRoadCenter(px, pz);
+            if (actualRoadDist < minOuterDist) continue;
 
-              let overlaps = false;
-              for (const prev of placedBoxes) {
-                if (Math.hypot(px - prev.x, pz - prev.z) < prev.radius + radius1 + minNeighborGap) {
-                  overlaps = true;
-                  break;
-                }
+            let overlaps = false;
+            for (const prev of placedBoxes) {
+              if (Math.hypot(px - prev.x, pz - prev.z) < prev.radius + radius1 + 3.5) {
+                overlaps = true;
+                break;
               }
-              if (overlaps) continue;
-
-              const targetH = 45 + rng() * 33;
-              const yMul = targetH / 50.0;
-
-              const inst = t1.clone(true);
-              inst.name = 'draco_midground_tower1_' + midgroundCount;
-              inst.scale.set(xzMul, yMul, xzMul);
-              inst.position.set(px, 0, pz);
-              inst.rotation.y = (tp.yaw || 0) + Math.floor(rng() * 4) * (Math.PI * 0.5);
-              dracoBldgGroup.add(inst);
-              placedBoxes.push({
-                x: px,
-                z: pz,
-                radius: radius1,
-                footprintMax: Number(Math.max(scaledW, scaledD).toFixed(2)),
-                roadClearance: Number(actualRoadDist.toFixed(2)),
-                minSafeCenterDist: Number((roadHalfWidth + 45).toFixed(2))
-              });
-              midgroundCount++;
             }
+            if (overlaps) continue;
+
+            const targetH = 40 + rng() * 28; // 40m-68m skyline heights
+            const yMul = targetH / baseH1;
+
+            // Alternate tower1 & tower2 in the outer skyline for rich silhouette variety
+            const useAlt = (t1 && t2 && (midgroundCount % 3 === 0));
+            const chosenT = useAlt ? t2 : outerTmpl;
+            const inst = chosenT.clone(true);
+            inst.name = 'draco_skyline_outer_' + midgroundCount;
+            inst.scale.set(xzMul, yMul, xzMul);
+            inst.position.set(px, 0, pz);
+            inst.rotation.y = c.yaw + Math.floor(rng() * 4) * (Math.PI * 0.5);
+            dracoBldgGroup.add(inst);
+            placedBoxes.push({
+              x: px,
+              z: pz,
+              radius: radius1,
+              footprintMax: Number(Math.max(scaledW, scaledD).toFixed(2)),
+              roadClearance: Number(actualRoadDist.toFixed(2)),
+              minSafeCenterDist: Number(minOuterDist.toFixed(2))
+            });
+            midgroundCount++;
           }
 
           window.__dracoPlacedBoxes = placedBoxes;
@@ -11399,7 +11394,7 @@
 
         // SOLID INVISIBLE COLLISION GUARDRAILS ALONG BOTH EDGES OF THE HIGHWAY LOOP
         const q = queryNearestRoad(carState.pos.x, carState.pos.z);
-        const MAX_LAT = ROAD_HALF - 1.45; // 7.55m keeps car cleanly inside curbs, seawall, hotels & tunnel walls!
+        const MAX_LAT = Math.max(5.2, ROAD_HALF - 2.15); // Strict roadHalfWidth - carHalfWidth clamp: zero curb/sidewalk clipping
         if (q.sample) {
           if (Math.abs(q.latOff) > MAX_LAT) {
             const sign = q.latOff > 0 ? 1 : -1;
@@ -11428,8 +11423,8 @@
           // LOCK Y-HEIGHT, PITCH & ROLL SMOOTHLY TO THE ROAD SPLINE SURFACE
           const clampedLat = Math.max(-MAX_LAT, Math.min(MAX_LAT, q.latOff));
           const targetY = q.sample.y + 0.14 + Math.sin(q.sample.bank) * clampedLat;
-          if (!camInitialized) carState.pos.y = targetY;
-          else carState.pos.y += (targetY - carState.pos.y) * (1 - Math.exp(-22 * dt));
+          // Lock car Y cleanly to asphalt surface (zero sinking into curb/sidewalk)
+          carState.pos.y = targetY;
           carState.onRoad = true;
           carState.zone = q.sample.zone;
 
@@ -12353,7 +12348,8 @@
               const fl = Math.hypot(s0.tx, s0.tz) || 1.0;
               const fx = -s0.tx / fl, fz = -s0.tz / fl;
               const rx = -fz, rz = fx;
-              const laneWave = r.aiLane + Math.sin(r.aiT * Math.PI * 8 + r.slot) * 1.4;
+              const maxAiLat = Math.max(4.8, ROAD_HALF - 2.35);
+              const laneWave = Math.max(-maxAiLat, Math.min(maxAiLat, r.aiLane + Math.sin(r.aiT * Math.PI * 8 + r.slot) * 1.4));
               r.targetPos.set(cx + rx * laneWave, cy + 0.14, cz + rz * laneWave);
               r.targetYaw = Math.atan2(fx, fz);
               r.wheelSpin += (r.speed / 0.43) * dt;
@@ -13968,6 +13964,14 @@
               r.aiLane = Math.max(-5.8, Math.min(5.8, r.aiLane + aiRightDot * sepRival * 0.9));
             }
             r.root.position.copy(r.pos);
+            const qSep = queryNearestRoad(carState.pos.x, carState.pos.z);
+            const sepMaxLat = Math.max(5.2, ROAD_HALF - 2.15);
+            if (qSep.sample && Math.abs(qSep.latOff) > sepMaxLat) {
+              const sSign = qSep.latOff > 0 ? 1 : -1;
+              const sExc = Math.abs(qSep.latOff) - sepMaxLat;
+              carState.pos.x -= qSep.rx * sSign * sExc;
+              carState.pos.z -= qSep.rz * sSign * sExc;
+            }
             syncCarTransform();
             collisionStats.postSeparationDist = +Math.hypot(carState.pos.x - r.pos.x, carState.pos.z - r.pos.z).toFixed(3);
 
@@ -14585,7 +14589,7 @@
 
       // Live 5-Swatch Vehicle Livery Selector (Stealth Gunmetal, Pearl White, Rosso Crimson, Midnight Blue, Neon Cyan)
       const SHOWROOM_LIVERIES = [
-        { name: 'Stealth Gunmetal', color: 0x565e6d, metalness: 0.38, roughness: 0.24 },
+        { name: 'Metallic Slate',   color: 0x768294, metalness: 0.32, roughness: 0.24 },
         { name: 'Pearl White',      color: 0xe6ecf5, metalness: 0.42, roughness: 0.16 },
         { name: 'Rosso Crimson',    color: 0xb01222, metalness: 0.72, roughness: 0.18 },
         { name: 'Midnight Blue',    color: 0x1e4ba8, metalness: 0.42, roughness: 0.22 },
