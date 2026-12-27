@@ -4507,6 +4507,8 @@
           loungerInst.instanceMatrix.needsUpdate = true;
           scene.add(poleInst);
           scene.add(loungerInst);
+          window.__procUmbrellaMeshes = (window.__procUmbrellaMeshes || []).concat([poleInst]);
+          window.__umbrellaPlacementsRef = (window.__umbrellaPlacementsRef || []).concat(umbrellaPlacements);
           for (let ci = 0; ci < 4; ci++) {
             const arr = byColor[ci];
             if (!arr.length) continue;
@@ -4522,6 +4524,7 @@
               cInst.setMatrixAt(j, dummy.matrix);
             }
             cInst.instanceMatrix.needsUpdate = true;
+            window.__procUmbrellaMeshes.push(cInst);
             scene.add(cInst);
           }
         }
@@ -9370,71 +9373,12 @@
             // E2. Continuous Solid Brushed-Steel Top Guardrail Bar atop Jersey Barriers
             const steelRailGeo = new THREE.BoxGeometry(0.18, 0.16, 1.0);
 
-            // G. Sculpted Miami Art Deco Twin-Arch Concrete & Brushed-Steel Pylons (ZERO thin cables or wires!)
-            const towerLegShape = new THREE.Shape();
-            towerLegShape.moveTo(-1.15, 0.0);
-            towerLegShape.lineTo( 1.15, 0.0);
-            towerLegShape.lineTo( 0.92, 18.0);
-            towerLegShape.lineTo( 0.68, 34.0);
-            towerLegShape.lineTo( 0.36, 37.5);
-            towerLegShape.lineTo(-0.36, 37.5);
-            towerLegShape.lineTo(-0.68, 34.0);
-            towerLegShape.lineTo(-0.92, 18.0);
-            towerLegShape.closePath();
-            const towerLegGeo = new THREE.ExtrudeGeometry(towerLegShape, { depth: 2.3, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.12, bevelSegments: 2 });
-            towerLegGeo.translate(0, -18.5, -1.15);
-            towerLegGeo.computeVertexNormals();
+            // G. Clean Solid Concrete-and-Steel Bridge Pylon Pillars, Crossbeams & Architectural Crown (ZERO thin cables!)
+            const towerLegGeo = new THREE.BoxGeometry(1.85, 42.0, 2.35);
+            const towerCrossGeo = new THREE.BoxGeometry(deckW + 3.2, 1.65, 2.1);
+            const towerCrownGeo = new THREE.BoxGeometry(deckW + 3.6, 0.45, 2.3);
 
-            // Sweeping Sculpted Art Deco Twin-Arch Concrete Span over the Highway
-            const archHalfSpan = ROAD_HALF + 1.85;
-            const archSpanShape = new THREE.Shape();
-            const archSegs = 20;
-            for (let ai = 0; ai <= archSegs; ai++) {
-              const t = ai / archSegs;
-              const ang = Math.PI * (1.0 - t);
-              const ax = Math.cos(ang) * archHalfSpan;
-              const ay = Math.sin(ang) * 9.8 + 1.45;
-              if (ai === 0) archSpanShape.moveTo(ax, ay);
-              else archSpanShape.lineTo(ax, ay);
-            }
-            for (let ai = archSegs; ai >= 0; ai--) {
-              const t = ai / archSegs;
-              const ang = Math.PI * (1.0 - t);
-              const ax = Math.cos(ang) * (archHalfSpan - 1.55);
-              const ay = Math.sin(ang) * 7.8;
-              archSpanShape.lineTo(ax, ay);
-            }
-            archSpanShape.closePath();
-            const towerCrossGeo = new THREE.ExtrudeGeometry(archSpanShape, { depth: 2.1, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.10, bevelSegments: 2 });
-            towerCrossGeo.translate(0, 0, -1.05);
-            towerCrossGeo.computeVertexNormals();
-
-            // Brushed-Steel Art Deco Vertical Fin Ribs flanking each Pylon
-            const towerSteelFinGeo = new THREE.BoxGeometry(0.42, 31.0, 2.72);
-
-            // Restrained Magenta LED Accent Strip tracing the Art Deco Arch Crown
-            const archLedShape = new THREE.Shape();
-            for (let ai = 0; ai <= archSegs; ai++) {
-              const t = ai / archSegs;
-              const ang = Math.PI * (1.0 - t);
-              const ax = Math.cos(ang) * (archHalfSpan - 0.52);
-              const ay = Math.sin(ang) * 8.95 + 0.45;
-              if (ai === 0) archLedShape.moveTo(ax, ay);
-              else archLedShape.lineTo(ax, ay);
-            }
-            for (let ai = archSegs; ai >= 0; ai--) {
-              const t = ai / archSegs;
-              const ang = Math.PI * (1.0 - t);
-              const ax = Math.cos(ang) * (archHalfSpan - 0.88);
-              const ay = Math.sin(ang) * 8.60 + 0.10;
-              archLedShape.lineTo(ax, ay);
-            }
-            archLedShape.closePath();
-            const towerCrownGeo = new THREE.ExtrudeGeometry(archLedShape, { depth: 2.38, bevelEnabled: false });
-            towerCrownGeo.translate(0, 0, -1.19);
-            towerCrownGeo.computeVertexNormals();
-
-            // Collect pier bent indices & twin Art Deco arch tower indices
+            // Collect pier bent indices & twin concrete-and-steel tower indices
             const pierIndices = [];
             for (let i = minIdx; i <= maxIdx; i += 4) pierIndices.push(i);
             const towerIndices = [
@@ -9456,9 +9400,8 @@
 
             const nTowers = towerIndices.length;
             const towerLegInst = new THREE.InstancedMesh(towerLegGeo, bridgeConcreteMat, nTowers * 2);
-            const towerSteelFinInst = new THREE.InstancedMesh(towerSteelFinGeo, bridgeSteelMat, nTowers * 2);
-            const towerCrossInst = new THREE.InstancedMesh(towerCrossGeo, bridgeConcreteMat, nTowers);
-            const towerCrownInst = new THREE.InstancedMesh(towerCrownGeo, bridgeTowerBeaconMat, nTowers);
+            const towerCrossInst = new THREE.InstancedMesh(towerCrossGeo, bridgeConcreteMat, nTowers * 2);
+            const towerCrownInst = new THREE.InstancedMesh(towerCrownGeo, bridgeSteelMat, nTowers);
 
 
             const dObj = new THREE.Object3D();
@@ -9594,26 +9537,25 @@
                 const side = si === 0 ? -1 : 1;
                 const lx = s.x + rx * side * towerLat;
                 const lz = s.z + rz * side * towerLat;
-                dObj.position.set(lx, s.y + 14.0, lz);
-                dObj.rotation.set(0, yaw, 0);
+                dObj.position.set(lx, towerTopY - 21.0, lz);
+                dObj.rotation.set(0, yaw, side * -0.025);
                 dObj.scale.set(1, 1, 1);
                 dObj.updateMatrix();
                 towerLegInst.setMatrixAt(ti * 2 + si, dObj.matrix);
-
-                // Brushed-steel Art Deco vertical fin rib
-                dObj.position.set(lx + rx * side * 0.55, s.y + 13.0, lz + rz * side * 0.55);
-                dObj.updateMatrix();
-                towerSteelFinInst.setMatrixAt(ti * 2 + si, dObj.matrix);
               }
-              // Sweeping Sculpted Miami Art Deco Twin-Arch Concrete Span over Highway
-              dObj.position.set(s.x, s.y + 13.8, s.z);
+              // Upper & Mid Structural Crossbeams
+              dObj.position.set(s.x, towerTopY - 2.4, s.z);
               dObj.rotation.set(0, yaw, 0);
               dObj.scale.set(1, 1, 1);
               dObj.updateMatrix();
-              towerCrossInst.setMatrixAt(ti, dObj.matrix);
+              towerCrossInst.setMatrixAt(ti * 2, dObj.matrix);
 
-              // Selective-Bloom Magenta LED Accent Arch tracing the Art Deco Crown
-              dObj.position.set(s.x, s.y + 13.8, s.z);
+              dObj.position.set(s.x, s.y + 13.5, s.z);
+              dObj.updateMatrix();
+              towerCrossInst.setMatrixAt(ti * 2 + 1, dObj.matrix);
+
+              // Clean Brushed-Steel Architectural Crown Bar at Tower Apex (no floating magenta dots)
+              dObj.position.set(s.x, towerTopY - 1.35, s.z);
               dObj.rotation.set(0, yaw, 0);
               dObj.scale.set(1, 1, 1);
               dObj.updateMatrix();
@@ -9621,11 +9563,11 @@
 
             }
 
-            // Modern Miami Art Deco Twin-Arch Coast Bridge (ZERO thin black cables or wires in the sky)
+            // Clean Solid Concrete-and-Steel Coast Bridge (solid deck, clean pillars, metallic guardrails, ZERO thin cables)
             const allBridgeInsts = [
               girderInst, archInst, barrierInst, steelRailInst, lightStripInst, jointInst,
               pierShaftInst, pierCapInst, pierBaseInst,
-              towerLegInst, towerSteelFinInst, towerCrossInst, towerCrownInst
+              towerLegInst, towerCrossInst, towerCrownInst
             ];
             for (const im of allBridgeInsts) {
               im.castShadow = (im !== lightStripInst && im !== towerCrownInst && im !== jointInst);
@@ -9845,24 +9787,39 @@
               ],
               loaded: {},
               instancedCounts: {},
-              bridgeArtDecoArches: true,
+              bridgeArtDecoArches: false,
               bridgeCables: 0,
               foamWakeRings: 0
             };
 
-            // 1) Curated 7 Luxury Bay Anchored Boat Spots beside Coast Bridge & Miami Coastline
+            // Strict ground clamping helper: prevents ANY floating prop above terrain or promenade deck
+            function clampGroundY(x, z, fallbackY, isBeachSand) {
+              const terrY = (typeof getTerrainHeight === 'function') ? getTerrainHeight(x, z) : (fallbackY || 0);
+              if (!Number.isFinite(terrY)) return Number.isFinite(fallbackY) ? fallbackY : 0.0;
+              if (isBeachSand) {
+                return Math.max(WATER_Y + 0.35, Math.min(12.0, terrY));
+              }
+              if (Number.isFinite(fallbackY)) {
+                // Clamp strictly to the lower of promenade/sidewalk deck or nearby terrain (never floating high!)
+                const base = Math.min(fallbackY, Math.max(terrY, fallbackY - 0.35));
+                return Math.max(WATER_Y + 0.25, Math.min(13.5, base));
+              }
+              return Math.max(WATER_Y + 0.25, Math.min(13.5, terrY));
+            }
+
+            // 1) Curated 7 Luxury Bay Anchored Boat Spots clearly visible in turquoise bay right beside Coast Bridge
             const bayBoats = [
-              { kind: 'yacht',    x: 368, y: WATER_Y, z:  12, yaw:  0.42, sc: 1.05, phase: 0.3 },
-              { kind: 'sailboat', x: 396, y: WATER_Y, z:  64, yaw: -0.68, sc: 1.00, phase: 1.4 },
-              { kind: 'yacht',    x: 374, y: WATER_Y, z: 122, yaw:  0.88, sc: 1.12, phase: 2.5 },
-              { kind: 'sailboat', x: 422, y: WATER_Y, z: -28, yaw:  1.25, sc: 0.96, phase: 3.6 },
-              { kind: 'yacht',    x: 355, y: WATER_Y, z: -76, yaw: -0.35, sc: 1.00, phase: 4.7 },
-              { kind: 'sailboat', x: 408, y: WATER_Y, z: 168, yaw:  2.10, sc: 1.04, phase: 5.5 },
-              { kind: 'yacht',    x: 392, y: WATER_Y, z: 224, yaw: -1.15, sc: 1.08, phase: 0.9 }
+              { kind: 'yacht',    x: 356, y: WATER_Y, z: -72, yaw:  0.42, sc: 1.04, phase: 0.3 },
+              { kind: 'sailboat', x: 378, y: WATER_Y, z: -26, yaw: -0.68, sc: 1.00, phase: 1.4 },
+              { kind: 'yacht',    x: 360, y: WATER_Y, z:  28, yaw:  0.88, sc: 1.08, phase: 2.5 },
+              { kind: 'sailboat', x: 392, y: WATER_Y, z:  72, yaw:  1.25, sc: 0.98, phase: 3.6 },
+              { kind: 'yacht',    x: 352, y: WATER_Y, z: 118, yaw: -0.35, sc: 1.00, phase: 4.7 },
+              { kind: 'sailboat', x: 382, y: WATER_Y, z: 162, yaw:  2.10, sc: 1.04, phase: 5.5 },
+              { kind: 'yacht',    x: 368, y: WATER_Y, z: -116, yaw: -1.15, sc: 1.06, phase: 0.9 }
             ];
             window.__glbBuoyantBoats = [];
 
-            // Subtle White Jacobian Foam Wake Rings around all 7 bay boat hulls (NaN-safe shader!)
+            // Subtle White Jacobian Foam Wake Rings around all 7 bay boat hulls (NaN-safe shader)
             const foamMat = window.__boatFoamWakeMat = new THREE.ShaderMaterial({
               uniforms: { uTime: { value: 0 } },
               transparent: true,
@@ -9881,7 +9838,7 @@
                 varying vec2 vUv;
                 void main() {
                   vec2 p = vUv * 2.0 - 1.0;
-                  p.x *= 1.65; // Elliptical hull wake footprint
+                  p.x *= 1.65;
                   float r = length(p);
                   if (r < 0.28 || r > 1.0) discard;
                   float phase = fract(r * 2.6 - uTime * 0.28);
@@ -9894,7 +9851,7 @@
                 }
               `
             });
-            const foamGeo = new THREE.PlaneGeometry(18.5, 18.5);
+            const foamGeo = new THREE.PlaneGeometry(19.5, 19.5);
             foamGeo.rotateX(-Math.PI * 0.5);
             const foamInst = new THREE.InstancedMesh(foamGeo, foamMat, bayBoats.length);
             foamInst.frustumCulled = false;
@@ -9903,7 +9860,7 @@
               const b = bayBoats[i];
               fDummy.position.set(b.x, b.y + 0.14, b.z);
               fDummy.rotation.set(0, b.yaw, 0);
-              fDummy.scale.setScalar(b.sc * (b.kind === 'yacht' ? 1.15 : 0.88));
+              fDummy.scale.setScalar(b.sc * (b.kind === 'yacht' ? 1.18 : 0.88));
               fDummy.updateMatrix();
               foamInst.setMatrixAt(i, fDummy.matrix);
             }
@@ -9911,9 +9868,9 @@
             scene.add(foamInst);
             propAudit.foamWakeRings = bayBoats.length;
 
-            // 2) Curated 6 Roadside/Coastal Miami Billboards facing oncoming traffic (strictly clear of curbs >= ROAD_HALF + 6.8m)
+            // 2) Curated 8 Roadside Miami Billboards facing oncoming highway traffic along Ocean Drive (strictly grounded)
             const billboardPlacements = [];
-            const bbIndices = [16, 44, 98, 138, 182, 236];
+            const bbIndices = [10, 26, 42, 104, 132, 168, 206, 248];
             const bbAds = [
               ['MIAMI GP', 'SUNSET CIRCUIT · LIVE', 'HORIZON SERIES', '#00f5ff', '#ff2e93'],
               ['OCEAN DRIVE', 'NIGHT CLUBS & LOUNGE', 'SOUTH BEACH', '#ff2e93', '#ffe066'],
@@ -9934,14 +9891,18 @@
               const lat = ROAD_HALF + 7.4;
               const bx = s.x + rx * side * lat;
               const bz = s.z + rz * side * lat;
-              const by = Math.max(s.y - 0.15, getTerrainHeight(bx, bz));
-              const faceYaw = Math.atan2(-tx, -tz) + (side > 0 ? -0.28 : 0.28);
+              const by = clampGroundY(bx, bz, s.y - 0.12, false);
+              const faceYaw = Math.atan2(-tx, -tz) + (side > 0 ? -0.26 : 0.26);
               billboardPlacements.push({ x: bx, y: by, z: bz, yaw: faceYaw, sc: 1.0, adIdx: i });
             }
 
-            // 3) Shared GLB Normalization, Line/Wireframe Stripping & GPU-Instanced Batch Builder
+            // 3) Shared GLB Normalization, World Box3 Pivot-to-Bottom-Center (y = 0) & InstancedMesh Builder
             function extractCleanGlbParts(root, opts) {
+              root.position.set(0, 0, 0);
+              root.rotation.set(0, 0, 0);
+              root.scale.set(1, 1, 1);
               root.updateMatrixWorld(true);
+
               const toStrip = [];
               root.traverse((o) => {
                 if (o.isLine || o.isLineSegments || o.isLineLoop || o.isPoints) {
@@ -9957,24 +9918,47 @@
                     if (bb) {
                       const sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
                       const minHoriz = Math.min(sx, sz);
-                      if (minHoriz < 0.045 && sy > 2.2) toStrip.push(o);
+                      if (minHoriz < 0.025 && sy > 2.5) toStrip.push(o);
                     }
                   }
                 }
               });
               for (const o of toStrip) { if (o.parent) o.parent.remove(o); }
 
-              // Compute combined bounding box & normalize scale + pivot to y = 0
-              const box = new THREE.Box3().setFromObject(root);
+              root.updateMatrixWorld(true);
+
+              // Compute true world Box3 across all valid Mesh vertices (immune to empty nodes or unbaked transforms)
+              const worldBox = new THREE.Box3();
+              const tmpVec = new THREE.Vector3();
+              const meshNodes = [];
+              root.traverse((o) => {
+                if (!o.isMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+                const pos = o.geometry.attributes.position;
+                if (pos.count === 0) return;
+                meshNodes.push(o);
+                for (let vi = 0; vi < pos.count; vi++) {
+                  tmpVec.fromBufferAttribute(pos, vi).applyMatrix4(o.matrixWorld);
+                  if (Number.isFinite(tmpVec.x) && Number.isFinite(tmpVec.y) && Number.isFinite(tmpVec.z)) {
+                    worldBox.expandByPoint(tmpVec);
+                  }
+                }
+              });
+
+              if (!meshNodes.length || worldBox.isEmpty()) return [];
+
               const size = new THREE.Vector3();
               const center = new THREE.Vector3();
-              box.getSize(size);
-              box.getCenter(center);
-              const refDim = opts.scaleBy === 'length' ? Math.max(size.x, size.z, 0.001) : Math.max(size.y, 0.001);
+              worldBox.getSize(size);
+              worldBox.getCenter(center);
+
+              const refDim = opts.scaleBy === 'length'
+                ? Math.max(size.x, size.z, 0.001)
+                : Math.max(size.y, 0.001);
               const normScale = (opts.targetSize || 1.0) / refDim;
 
+              // Shift bottom-center strictly to (0, 0, 0) and scale to exact target real-world size
               const normMat = new THREE.Matrix4().compose(
-                new THREE.Vector3(-center.x * normScale, -box.min.y * normScale, -center.z * normScale),
+                new THREE.Vector3(-center.x * normScale, -worldBox.min.y * normScale, -center.z * normScale),
                 new THREE.Quaternion(),
                 new THREE.Vector3(normScale, normScale, normScale)
               );
@@ -9983,101 +9967,112 @@
               let largestLightMeshIdx = -1;
               let largestLightArea = 0;
 
-              root.updateMatrixWorld(true);
-              root.traverse((o) => {
-                if (!o.isMesh || !o.geometry) return;
+              for (const o of meshNodes) {
                 const g = o.geometry.clone();
                 const bakeMat = new THREE.Matrix4().multiplyMatrices(normMat, o.matrixWorld);
                 g.applyMatrix4(bakeMat);
-                g.computeVertexNormals();
+                const det = bakeMat.determinant();
+                if (!g.attributes.normal || det < 0) {
+                  g.computeVertexNormals();
+                }
                 g.computeBoundingBox();
+                g.computeBoundingSphere();
 
-                const origMat = Array.isArray(o.material) ? o.material[0] : o.material;
-                const mat = origMat ? origMat.clone() : new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.65 });
-                if (mat.wireframe) mat.wireframe = false;
-                for (const tk of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'emissiveMap']) {
-                  if (mat[tk]) { mat[tk].anisotropy = maxAnisoProp; mat[tk].needsUpdate = true; }
-                }
-
-                const nm = (o.name || '').toLowerCase() + ' ' + ((mat.name || '').toLowerCase());
-                if (opts.kind === 'palm') {
-                  if (/leaf|frond|foliage|palm|green/.test(nm) || (mat.color && mat.color.g > mat.color.r * 1.05)) {
-                    mat.roughness = Math.max(0.48, mat.roughness || 0.56);
-                    mat.side = THREE.DoubleSide;
-                    // Warm NaN-safe leaf translucency / subsurface scattering
-                    mat.onBeforeCompile = (shader) => {
-                      shader.uniforms.uSunDir = { value: sunDir };
-                      shader.vertexShader = shader.vertexShader
-                        .replace('#include <common>', `#include <common>
-varying vec3 vGlbLeafWPos;
-varying vec3 vGlbLeafWNorm;`)
-                        .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
-vGlbLeafWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-vGlbLeafWNorm = normalize(mat3(modelMatrix) * objectNormal);`);
-                      shader.fragmentShader = shader.fragmentShader
-                        .replace('#include <common>', `#include <common>
+                const origMats = Array.isArray(o.material) ? o.material : [o.material];
+                const clonedMats = origMats.map((origMat) => {
+                  const mat = origMat ? origMat.clone() : new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.65 });
+                  if (mat.wireframe) mat.wireframe = false;
+                  if (det < 0) mat.side = THREE.DoubleSide;
+                  for (const tk of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'emissiveMap']) {
+                    if (mat[tk]) { mat[tk].anisotropy = maxAnisoProp; mat[tk].needsUpdate = true; }
+                  }
+                  const nm = (o.name || '').toLowerCase() + ' ' + ((mat.name || '').toLowerCase());
+                  if (opts.kind === 'palm') {
+                    if (/leaf|frond|foliage|palm|green/.test(nm) || (mat.color && mat.color.g > mat.color.r * 1.05)) {
+                      mat.roughness = Math.max(0.48, mat.roughness || 0.56);
+                      mat.side = THREE.DoubleSide;
+                      // Instancing-safe, NaN-safe warm leaf translucency / subsurface scattering
+                      mat.onBeforeCompile = (shader) => {
+                        shader.uniforms.uSunDir = { value: sunDir };
+                        shader.vertexShader = shader.vertexShader
+                          .replace('#include <common>', `#include <common>
+varying vec3 vGlbLeafWPos;`)
+                          .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+vec4 glbLeafLocal = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  glbLeafLocal = instanceMatrix * glbLeafLocal;
+#endif
+vGlbLeafWPos = (modelMatrix * glbLeafLocal).xyz;`);
+                        shader.fragmentShader = shader.fragmentShader
+                          .replace('#include <common>', `#include <common>
 uniform vec3 uSunDir;
-varying vec3 vGlbLeafWPos;
-varying vec3 vGlbLeafWNorm;`)
-                        .replace('#include <dithering_fragment>', `
-                          vec3 lV = normalize(cameraPosition - vGlbLeafWPos);
-                          vec3 lS = normalize(uSunDir);
-                          float lDot = clamp(dot(lV, -lS), 0.0, 1.0);
-                          float lSss = lDot > 0.001 ? pow(lDot, 2.2) : 0.0;
-                          gl_FragColor.rgb = max(gl_FragColor.rgb + diffuseColor.rgb * vec3(1.0, 0.88, 0.45) * lSss * 0.36, vec3(0.0));
-                          #include <dithering_fragment>`);
-                    };
+varying vec3 vGlbLeafWPos;`)
+                          .replace('#include <dithering_fragment>', `
+                            vec3 lV = normalize(cameraPosition - vGlbLeafWPos);
+                            vec3 lS = normalize(uSunDir);
+                            float lDot = clamp(dot(lV, -lS), 0.0, 1.0);
+                            float lSss = lDot > 0.001 ? pow(lDot, 2.2) : 0.0;
+                            gl_FragColor.rgb = max(gl_FragColor.rgb + diffuseColor.rgb * vec3(1.0, 0.88, 0.45) * lSss * 0.34, vec3(0.0));
+                            #include <dithering_fragment>`);
+                      };
+                    }
+                  } else if (opts.kind === 'streetlamp') {
+                    if (/bulb|lamp|light|glass|glow|head|lens|emissive/.test(nm) || (mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.2)) {
+                      mat.color = new THREE.Color(0xfff4d6);
+                      mat.emissive = new THREE.Color(0xffcf78);
+                      mat.emissiveIntensity = 3.0;
+                      mat.toneMapped = false;
+                      cityLampMats.push(mat);
+                    } else {
+                      mat.roughness = Math.min(0.42, mat.roughness || 0.32);
+                      mat.metalness = Math.max(0.65, mat.metalness || 0.78);
+                      mat.envMap = cubeRenderTarget.texture;
+                      mat.envMapIntensity = 1.35;
+                    }
+                  } else if (opts.kind === 'boat') {
+                    if (/glass|window|windshield|cabin/.test(nm)) {
+                      mat.roughness = 0.06;
+                      mat.metalness = 0.88;
+                      mat.envMap = cubeRenderTarget.texture;
+                      mat.envMapIntensity = 2.1;
+                    } else {
+                      mat.roughness = Math.min(0.24, mat.roughness || 0.18);
+                      mat.envMap = cubeRenderTarget.texture;
+                      mat.envMapIntensity = 1.65;
+                    }
+                  } else if (opts.kind === 'billboard') {
+                    const bb = g.boundingBox;
+                    const area = bb ? ((bb.max.x - bb.min.x) * (bb.max.y - bb.min.y)) : 0;
+                    const isBright = mat.color && (mat.color.r > 0.72 && mat.color.g > 0.72 && mat.color.b > 0.72);
+                    if (/screen|panel|board|ad|canvas|sign|face|white/.test(nm) || (isBright && area > largestLightArea)) {
+                      largestLightArea = area;
+                      largestLightMeshIdx = parts.length;
+                    }
                   }
-                } else if (opts.kind === 'streetlamp') {
-                  if (/bulb|lamp|light|glass|glow|head|lens|emissive/.test(nm) || (mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.2)) {
-                    mat.color = new THREE.Color(0xfff4d6);
-                    mat.emissive = new THREE.Color(0xffcf78);
-                    mat.emissiveIntensity = 3.2;
-                    mat.toneMapped = false;
-                    cityLampMats.push(mat);
-                  } else {
-                    mat.roughness = Math.min(0.42, mat.roughness || 0.32);
-                    mat.metalness = Math.max(0.65, mat.metalness || 0.78);
-                    mat.envMap = cubeRenderTarget.texture;
-                    mat.envMapIntensity = 1.35;
-                  }
-                } else if (opts.kind === 'boat') {
-                  if (/glass|window|windshield|cabin/.test(nm)) {
-                    mat.roughness = 0.06;
-                    mat.metalness = 0.88;
-                    mat.envMap = cubeRenderTarget.texture;
-                    mat.envMapIntensity = 2.1;
-                  } else {
-                    mat.roughness = Math.min(0.24, mat.roughness || 0.18);
-                    mat.envMap = cubeRenderTarget.texture;
-                    mat.envMapIntensity = 1.65;
-                  }
-                } else if (opts.kind === 'billboard') {
-                  const bb = g.boundingBox;
-                  const area = bb ? ((bb.max.x - bb.min.x) * (bb.max.y - bb.min.y)) : 0;
-                  const isBright = mat.color && (mat.color.r > 0.72 && mat.color.g > 0.72 && mat.color.b > 0.72);
-                  if (/screen|panel|board|ad|canvas|sign|face|white/.test(nm) || (isBright && area > largestLightArea)) {
-                    largestLightArea = area;
-                    largestLightMeshIdx = parts.length;
-                  }
-                }
+                  return mat;
+                });
 
-                parts.push({ geometry: g, material: mat });
-              });
+                const finalMat = clonedMats.length === 1 ? clonedMats[0] : clonedMats;
+                parts.push({ geometry: g, material: finalMat });
+              }
 
               if (opts.kind === 'billboard' && largestLightMeshIdx >= 0 && typeof makeCrispSignTex === 'function') {
                 const ad = bbAds[0];
                 const adTex = makeCrispSignTex(ad[0], ad[1], ad[2], ad[3], ad[4], true);
                 adTex.anisotropy = maxAnisoProp;
-                const pMat = parts[largestLightMeshIdx].material;
-                pMat.map = adTex;
-                pMat.emissive = new THREE.Color(0xffffff);
-                pMat.emissiveMap = adTex;
-                pMat.emissiveIntensity = 1.55;
-                pMat.roughness = 0.22;
-                pMat.toneMapped = false;
-                pMat.needsUpdate = true;
-                miamiNeonMats.push(pMat);
+                const pMat = Array.isArray(parts[largestLightMeshIdx].material)
+                  ? parts[largestLightMeshIdx].material[0]
+                  : parts[largestLightMeshIdx].material;
+                if (pMat) {
+                  pMat.map = adTex;
+                  pMat.emissive = new THREE.Color(0xffffff);
+                  pMat.emissiveMap = adTex;
+                  pMat.emissiveIntensity = 1.55;
+                  pMat.roughness = 0.22;
+                  pMat.toneMapped = false;
+                  pMat.needsUpdate = true;
+                  miamiNeonMats.push(pMat);
+                }
               }
               return parts;
             }
@@ -10106,104 +10101,155 @@ varying vec3 vGlbLeafWNorm;`)
               return grp;
             }
 
-            // Only attempt network GLB loads on http/https (or if loader exists); gracefully keep procedural fallbacks on 404/failure
-            const glbLoader = (typeof window.__getOrCreateBuildingDracoLoader === 'function')
-              ? window.__getOrCreateBuildingDracoLoader()
-              : (typeof THREE.GLTFLoader !== 'undefined' ? new THREE.GLTFLoader() : null);
+            // Always create/reuse a real GLTFLoader WITH DRACOLoader attached (no boot timing race!)
+            function getPropGlbLoader() {
+              if (window.__dracoGltfLoader) return window.__dracoGltfLoader;
+              if (typeof THREE.GLTFLoader === 'undefined') return null;
+              const loader = new THREE.GLTFLoader();
+              if (typeof THREE.DRACOLoader !== 'undefined') {
+                const draco = window.__dracoLoaderInstance || new THREE.DRACOLoader();
+                draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+                draco.setDecoderConfig({ type: 'js' });
+                loader.setDRACOLoader(draco);
+                window.__dracoLoaderInstance = draco;
+              }
+              window.__dracoGltfLoader = loader;
+              return loader;
+            }
 
-            if (!glbLoader) return;
+            const glbLoader = getPropGlbLoader();
+            if (!glbLoader) {
+              console.warn('[GLB] GLTFLoader unavailable; keeping procedural fallbacks.');
+              return;
+            }
 
-            const safeLoadGlb = (url, onOk) => {
+            const safeLoadGlb = (url, shortName, onOk) => {
               try {
                 glbLoader.load(url, (gltf) => {
-                  if (gltf && gltf.scene) onOk(gltf.scene);
-                }, undefined, () => {
-                  // Silent fallback: keep procedural props intact with zero console errors
+                  if (gltf && gltf.scene) {
+                    const count = onOk(gltf.scene) || 0;
+                    propAudit.loaded[url] = true;
+                    propAudit.instancedCounts[shortName] = count;
+                    console.log('[GLB] Loaded:', shortName, 'instances:', count);
+                  } else {
+                    propAudit.loaded[url] = false;
+                    console.warn('[GLB] Failed:', shortName, 'Empty gltf.scene');
+                  }
+                }, undefined, (err) => {
                   propAudit.loaded[url] = false;
+                  const msg = (err && (err.message || (err.target && err.target.statusText))) || String(err || 'Load error');
+                  console.warn('[GLB] Failed:', shortName, msg);
                 });
-              } catch (_) {
+              } catch (err) {
                 propAudit.loaded[url] = false;
+                console.warn('[GLB] Failed:', shortName, err && err.message ? err.message : err);
               }
             };
 
-            // A) palm_tree.glb -> Ocean Drive boulevard palms + Desert Oasis coconut palms
-            safeLoadGlb('./assets/models/palm_tree.glb', (gltfScene) => {
-              const parts = extractCleanGlbParts(gltfScene, { kind: 'palm', targetSize: 12.2 });
-              if (!parts.length) return;
+            // A) palm_tree.glb (~12.0m tall) -> Ocean Drive boulevard palms + Desert Oasis coconut palms
+            safeLoadGlb('./assets/models/palm_tree.glb', 'palm_tree.glb', (gltfScene) => {
+              const parts = extractCleanGlbParts(gltfScene, { kind: 'palm', targetSize: 12.0 });
+              if (!parts.length) return 0;
               const allPalms = [];
               const prnd = mulberry32(8191);
-              for (const g of palmSwayGroups) {
-                if (g && g.meta) {
-                  for (const m of g.meta) {
-                    allPalms.push({ x: m.x, y: m.y, z: m.z, yaw: prnd() * Math.PI * 2, sc: 0.85 + prnd() * 0.35 });
-                  }
-                }
+              const blvdPalms = (window.__foliagePlacements && window.__foliagePlacements.palms) || [];
+              for (const p of blvdPalms) {
+                if (!Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
+                const gy = clampGroundY(p.x, p.z, p.y, false);
+                allPalms.push({ x: p.x, y: gy, z: p.z, yaw: Number.isFinite(p.yaw) ? p.yaw : (prnd() * Math.PI * 2), sc: Math.max(0.82, Math.min(1.22, p.sc || (0.88 + prnd() * 0.28))) });
               }
               if (window.__oasisPalmPlacementsRef) {
                 for (const op of window.__oasisPalmPlacementsRef) {
-                  allPalms.push({ x: op.x, y: op.y - 0.1, z: op.z, yaw: prnd() * Math.PI * 2, sc: 0.85 + prnd() * 0.35 });
+                  if (!Number.isFinite(op.x) || !Number.isFinite(op.z)) continue;
+                  const gy = clampGroundY(op.x, op.z, op.y, true);
+                  allPalms.push({ x: op.x, y: gy, z: op.z, yaw: prnd() * Math.PI * 2, sc: 0.85 + prnd() * 0.30 });
                 }
               }
               if (allPalms.length) {
                 spawnInstancedBatch(parts, allPalms, true);
+                window.__glbPalmsLoaded = true;
+                if (window.__rebuiltPalmGroup) window.__rebuiltPalmGroup.visible = false;
                 for (const g of palmSwayGroups) { if (g && g.group) g.group.visible = false; }
                 if (window.__procOasisPalmMeshes) {
                   for (const m of window.__procOasisPalmMeshes) m.visible = false;
                 }
-                propAudit.loaded['./assets/models/palm_tree.glb'] = true;
-                propAudit.instancedCounts.palm_tree = allPalms.length;
               }
+              return allPalms.length;
             });
 
-            // B) streetlamp.glb -> Ocean Drive & coastal promenade
-            safeLoadGlb('./assets/models/streetlamp.glb', (gltfScene) => {
-              const parts = extractCleanGlbParts(gltfScene, { kind: 'streetlamp', targetSize: 9.6 });
+            // B) streetlamp.glb (~8.5m tall) -> Ocean Drive & coastal promenade
+            safeLoadGlb('./assets/models/streetlamp.glb', 'streetlamp.glb', (gltfScene) => {
+              const parts = extractCleanGlbParts(gltfScene, { kind: 'streetlamp', targetSize: 8.5 });
               const lps = window.__lampPlacementsRef || [];
-              if (!parts.length || !lps.length) return;
-              spawnInstancedBatch(parts, lps.map(p => ({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, sc: 1.0 })), false);
+              if (!parts.length || !lps.length) return 0;
+              const groundedLamps = lps.map(p => ({
+                x: p.x,
+                y: clampGroundY(p.x, p.z, p.y - 0.12, false),
+                z: p.z,
+                yaw: p.yaw,
+                sc: 1.0
+              }));
+              spawnInstancedBatch(parts, groundedLamps, false);
               if (window.__procLampGroup) window.__procLampGroup.visible = false;
-              propAudit.loaded['./assets/models/streetlamp.glb'] = true;
-              propAudit.instancedCounts.streetlamp = lps.length;
+              return groundedLamps.length;
             });
 
-            // C) bench.glb -> Coastal promenade boardwalk benches
-            safeLoadGlb('./assets/models/bench.glb', (gltfScene) => {
-              const parts = extractCleanGlbParts(gltfScene, { kind: 'bench', targetSize: 1.05 });
+            // C) bench.glb (~1.0m tall) -> Coastal promenade boardwalk benches
+            safeLoadGlb('./assets/models/bench.glb', 'bench.glb', (gltfScene) => {
+              const parts = extractCleanGlbParts(gltfScene, { kind: 'bench', targetSize: 1.0 });
               const bps = window.__benchPlacementsRef || [];
-              if (!parts.length || !bps.length) return;
-              spawnInstancedBatch(parts, bps.map(b => ({ x: b.x, y: b.y - 0.22, z: b.z, yaw: b.yaw, sc: 1.0 })), true);
+              if (!parts.length || !bps.length) return 0;
+              const groundedBenches = bps.map(b => ({
+                x: b.x,
+                y: clampGroundY(b.x, b.z, b.y - 0.22, false),
+                z: b.z,
+                yaw: b.yaw,
+                sc: 1.0
+              }));
+              spawnInstancedBatch(parts, groundedBenches, true);
               if (window.__procBenchInst) window.__procBenchInst.visible = false;
-              propAudit.loaded['./assets/models/bench.glb'] = true;
-              propAudit.instancedCounts.bench = bps.length;
+              return groundedBenches.length;
             });
 
-            // D) beach_umbrella.glb -> Golden-tan beach clusters
-            safeLoadGlb('./assets/models/beach_umbrella.glb', (gltfScene) => {
-              const parts = extractCleanGlbParts(gltfScene, { kind: 'umbrella', targetSize: 2.65 });
+            // D) beach_umbrella.glb (~2.8m tall) -> Beach sand clusters & coastal promenade
+            safeLoadGlb('./assets/models/beach_umbrella.glb', 'beach_umbrella.glb', (gltfScene) => {
+              const parts = extractCleanGlbParts(gltfScene, { kind: 'umbrella', targetSize: 2.8 });
               const ups = window.__umbrellaPlacementsRef || [];
-              if (!parts.length || !ups.length) return;
-              spawnInstancedBatch(parts, ups.map(u => ({ x: u.x, y: u.y, z: u.z, yaw: u.yaw, sc: 1.0 })), true);
-              if (window.__procUmbrellaMeshes) {
-                for (const m of window.__procUmbrellaMeshes) m.visible = false;
+              if (!parts.length || !ups.length) return 0;
+              const groundedUmbrellas = [];
+              for (const u of ups) {
+                if (!Number.isFinite(u.x) || !Number.isFinite(u.z)) continue;
+                const isSand = (u.isCafe === false);
+                groundedUmbrellas.push({
+                  x: u.x,
+                  y: clampGroundY(u.x, u.z, u.y, isSand),
+                  z: u.z,
+                  yaw: u.yaw || 0,
+                  sc: 1.0
+                });
               }
-              propAudit.loaded['./assets/models/beach_umbrella.glb'] = true;
-              propAudit.instancedCounts.beach_umbrella = ups.length;
+              if (groundedUmbrellas.length) {
+                spawnInstancedBatch(parts, groundedUmbrellas, true);
+                if (window.__procUmbrellaMeshes) {
+                  for (const m of window.__procUmbrellaMeshes) m.visible = false;
+                }
+              }
+              return groundedUmbrellas.length;
             });
 
-            // E) billboard.glb -> Roadside/coastal Miami glowing neon billboards
-            safeLoadGlb('./assets/models/billboard.glb', (gltfScene) => {
-              const parts = extractCleanGlbParts(gltfScene, { kind: 'billboard', targetSize: 8.4 });
-              if (!parts.length || !billboardPlacements.length) return;
+            // E) billboard.glb (~11.0m tall) -> Roadside Miami glowing neon billboards facing oncoming traffic
+            safeLoadGlb('./assets/models/billboard.glb', 'billboard.glb', (gltfScene) => {
+              const parts = extractCleanGlbParts(gltfScene, { kind: 'billboard', targetSize: 11.0 });
+              if (!parts.length || !billboardPlacements.length) return 0;
               spawnInstancedBatch(parts, billboardPlacements, true);
-              propAudit.loaded['./assets/models/billboard.glb'] = true;
-              propAudit.instancedCounts.billboard = billboardPlacements.length;
+              return billboardPlacements.length;
             });
 
-            // F) yacht.glb & sailboat.glb -> Buoyant Miami Bay Fleet beside Coast Bridge
-            function attachBayFleet(url, kind, targetLen, stripThinMasts) {
-              safeLoadGlb(url, (gltfScene) => {
+            // F) yacht.glb (~16.0m long) & sailboat.glb (~11.0m long) -> Buoyant Miami Bay Fleet beside Coast Bridge
+            function attachBayFleet(url, shortName, kind, targetLen, stripThinMasts) {
+              safeLoadGlb(url, shortName, (gltfScene) => {
                 const parts = extractCleanGlbParts(gltfScene, { kind: 'boat', scaleBy: 'length', targetSize: targetLen, stripThinMasts });
-                if (!parts.length) return;
+                if (!parts.length) return 0;
                 const matching = bayBoats.filter(b => b.kind === kind);
                 for (const b of matching) {
                   const boatRoot = new THREE.Group();
@@ -10214,7 +10260,7 @@ varying vec3 vGlbLeafWNorm;`)
                     m.frustumCulled = false;
                     boatRoot.add(m);
                   }
-                  boatRoot.position.set(b.x, b.y - 0.18, b.z);
+                  boatRoot.position.set(b.x, b.y - 0.16, b.z);
                   boatRoot.rotation.set(0, b.yaw, 0);
                   boatRoot.scale.setScalar(b.sc);
                   scene.add(boatRoot);
@@ -10225,12 +10271,11 @@ varying vec3 vGlbLeafWNorm;`)
                   if (window.__buoyantYachts.cabinInst) window.__buoyantYachts.cabinInst.visible = false;
                   if (window.__buoyantYachts.sailInst) window.__buoyantYachts.sailInst.visible = false;
                 }
-                propAudit.loaded[url] = true;
-                propAudit.instancedCounts[kind] = matching.length;
+                return matching.length;
               });
             }
-            attachBayFleet('./assets/models/yacht.glb', 'yacht', 14.5, false);
-            attachBayFleet('./assets/models/sailboat.glb', 'sailboat', 11.2, true);
+            attachBayFleet('./assets/models/yacht.glb', 'yacht.glb', 'yacht', 16.0, false);
+            attachBayFleet('./assets/models/sailboat.glb', 'sailboat.glb', 'sailboat', 11.0, true);
           })();
 
           onAssetReady();
@@ -12434,7 +12479,7 @@ varying vec3 vGlbLeafWNorm;`)
           const hSetbackInst = new THREE.InstancedMesh(unitBox, decoStuccoMat, nHotels);
           const hPenthouseInst = new THREE.InstancedMesh(unitBox, penthouseMat, nHotels);
           const hCrownInst = new THREE.InstancedMesh(unitBox, crownTrimMat, nHotels);
-          const hBeaconInst = new THREE.InstancedMesh(beaconGeo, aviationBeaconMat, nHotels);
+          const hBeaconInst = new THREE.InstancedMesh(beaconGeo, aviationBeaconMat, nHotels); hBeaconInst.visible = false;
           const hSignInst = new THREE.InstancedMesh(signGeo, hotelSignMat, nHotels);
           const awningGeo = new THREE.BoxGeometry(1, 0.34, 2.35);
           const hotelAwningMat = new THREE.MeshStandardMaterial({
@@ -12604,7 +12649,7 @@ varying vec3 vGlbLeafWNorm;`)
           const tSetbackInst = new THREE.InstancedMesh(unitBox, towerFrameMat, nT0);
           const tPenthouseInst = new THREE.InstancedMesh(unitBox, penthouseMat, nT0);
           const tSignInst = new THREE.InstancedMesh(signGeo, towerSignMat, nT0);
-          const tBeaconInst = new THREE.InstancedMesh(beaconGeo, aviationBeaconMat, nT0);
+          const tBeaconInst = new THREE.InstancedMesh(beaconGeo, aviationBeaconMat, nT0); tBeaconInst.visible = false;
 
           const tMeshes = [tPlinthInst, tPodInst, tIntInst, tGlassInst, tLedgeInst, tSetbackInst, tPenthouseInst, tSignInst, tBeaconInst];
 
@@ -12712,7 +12757,7 @@ varying vec3 vGlbLeafWNorm;`)
         if (nT1 > 0) {
           const l1ShaftInst = new THREE.InstancedMesh(unitBox, litInteriorMat, nT1);
           const l1PenthouseInst = new THREE.InstancedMesh(unitBox, penthouseMat, nT1);
-          const l1BeaconInst = new THREE.InstancedMesh(beaconGeo, aviationBeaconMat, nT1);
+          const l1BeaconInst = new THREE.InstancedMesh(beaconGeo, aviationBeaconMat, nT1); l1BeaconInst.visible = false;
           for (let i = 0; i < nT1; i++) {
             const p = lod1Towers[i];
             const w = 16.5 * (p.sx || 1.0);
@@ -13704,51 +13749,18 @@ varying vec3 vGlbLeafWNorm;`)
             sfInst.instanceMatrix.needsUpdate = true;
             sub.add(sfInst);
 
-            // C. Roadside Neon Vertical Blade Signs (cyan / magenta / warm amber)
-            const neonGeo = new THREE.BoxGeometry(0.45, 7.2, 1.25);
-            const neonInst = new THREE.InstancedMesh(neonGeo, neonSignMat, roadsideBoxes.length);
-            const neonPalette = [new THREE.Color(0x00f2ff), new THREE.Color(0xff2e93), new THREE.Color(0xffb84d)];
-            for (let i = 0; i < roadsideBoxes.length; i++) {
-              const b = roadsideBoxes[i];
-              const frontOff = Math.max(4.8, (b.footprintMax || 12) * 0.48);
-              const sideX = -b.uz * ((i % 2 === 0 ? 1 : -1) * 4.2);
-              const sideZ = b.ux * ((i % 2 === 0 ? 1 : -1) * 4.2);
-              d.position.set(b.x - b.ux * frontOff + sideX, 8.8 + (i % 3) * 2.4, b.z - b.uz * frontOff + sideZ);
-              d.rotation.set(0, Math.atan2(-b.ux, -b.uz), 0);
-              d.scale.set(1, 1, 1);
-              d.updateMatrix();
-              neonInst.setMatrixAt(i, d.matrix);
-              neonInst.setColorAt(i, neonPalette[i % neonPalette.length]);
-            }
-            neonInst.instanceMatrix.needsUpdate = true;
-            if (neonInst.instanceColor) neonInst.instanceColor.needsUpdate = true;
-            sub.add(neonInst);
           }
 
-          // D. Blinking Red Rooftop Aviation Beacons on all 35m+ skyscrapers
-          const tallBoxes = boxes.filter((b) => (b.height || 0) >= 35);
-          if (tallBoxes.length > 0) {
-            const bGeo = new THREE.SphereGeometry(0.55, 8, 8);
-            const bInst = new THREE.InstancedMesh(bGeo, beaconMat, tallBoxes.length);
-            for (let i = 0; i < tallBoxes.length; i++) {
-              const b = tallBoxes[i];
-              d.position.set(b.x, (b.height || 40) + 0.9, b.z);
-              d.rotation.set(0, 0, 0);
-              d.scale.set(1, 1, 1);
-              d.updateMatrix();
-              bInst.setMatrixAt(i, d.matrix);
-            }
-            bInst.instanceMatrix.needsUpdate = true;
-            sub.add(bInst);
-          }
+          // Removed floating rooftop red aviation beacons (bInst) & detached cyan/magenta blade signs (neonInst)
+          // to eliminate ALL stray red/blue dots floating in the sky above buildings.
 
           movieCityGroup.add(sub);
           dynamicCityPropsSubgroup = sub;
           window.__movieCityPropsStats = {
             contactShadows: boxes.length,
             storefronts: roadsideBoxes.length,
-            neonSigns: roadsideBoxes.length,
-            aviationBeacons: tallBoxes.length,
+            neonSigns: 0,
+            aviationBeacons: 0,
             bollards: window.__movieCityBollardCount || 0
           };
           updateDracoBuildingLighting(typeof timeIndex !== 'undefined' ? timeIndex : 1);
@@ -14385,6 +14397,7 @@ varying vec3 vGlbLeafWNorm;`)
         }
 
         window.__rebuiltPalmGroup = palmGroup;
+        if (window.__glbPalmsLoaded) palmGroup.visible = false;
         window.__rebuiltPalmData = {
           totalTrunks,
           totalCrowns,
