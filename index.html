@@ -5180,7 +5180,7 @@
         {
           name: 'DAY',
           top: 0x0c4294, mid: 0x3e92df, horizon: 0xdcf1ff,
-          fogColor: 0xc2e2fa, fogDensity: 0.00019,
+          fogColor: 0xb8e0fa, fogDensity: 0.00032,
           sunDir: new THREE.Vector3(0.62, 0.58, -0.52).normalize(),
           sunCol: 0xfff1cc, sunNear: 1.85, sunFar: 0.62,
           hemiSky: 0x99d0ff, hemiGround: 0x3b3632, hemiIntensity: 0.58,
@@ -5193,7 +5193,7 @@
         {
           name: 'SUNSET',
           top: 0x26124a, mid: 0xd6486e, horizon: 0xffa64d,
-          fogColor: 0xe6846e, fogDensity: 0.00026,
+          fogColor: 0xf29f74, fogDensity: 0.00042,
           sunDir: new THREE.Vector3(-0.74, 0.15, -0.65).normalize(),
           sunCol: 0xff9d47, sunNear: 1.22, sunFar: 0.48,
           hemiSky: 0xff94b2, hemiGround: 0x3d2236, hemiIntensity: 0.68,
@@ -5206,7 +5206,7 @@
         {
           name: 'WET NIGHT',
           top: 0x02050d, mid: 0x0a132c, horizon: 0x1c1438,
-          fogColor: 0x0d142c, fogDensity: 0.00046,
+          fogColor: 0x0d1230, fogDensity: 0.00062,
           sunDir: new THREE.Vector3(-0.45, 0.52, -0.72).normalize(),
           sunCol: 0x7daeff, sunNear: 0.24, sunFar: 0.12,
           hemiSky: 0x2a3f78, hemiGround: 0x14182e, hemiIntensity: 0.40,
@@ -10249,24 +10249,55 @@
           const isDay = (tIdx === 0);
           const isSunset = (tIdx === 1);
           const isNight = (tIdx === 2);
-          // Crisp HDRI reflections + warm sunset-tinted & Wet Night illuminated window highlights
-          const glassEnv = isNight ? 2.25 : (isSunset ? 2.15 : 1.80);
-          const glassEmissive = isNight ? 0.62 : (isSunset ? 0.36 : 0.05);
-          // Bright architectural facade readability (zero pitch-black silhouettes in Sunset; glare-free matte in Wet Night)
-          const matteEnv = isNight ? 0.26 : (isSunset ? 0.58 : 0.52);
-          const matteEmissive = isNight ? 0.04 : (isSunset ? 0.18 : 0.06);
+          // Selective glass/window glow ONLY (warm amber/gold or cool cyan in Wet Night; golden-hour rim in Sunset)
+          const glassEnv = isNight ? 2.15 : (isSunset ? 2.25 : 1.80);
+          const glassEmissive = isNight ? 0.46 : (isSunset ? 0.34 : 0.0);
+          // Opaque concrete/stone walls: moody dark midnight slate in Wet Night (ZERO white washout!)
+          const matteEnv = isNight ? 0.25 : (isSunset ? 0.50 : 0.48);
+          const matteEmissive = isNight ? 0.0 : (isSunset ? 0.12 : 0.0);
 
           for (const gm of window.__dracoBldgGlassMats) {
             if (!gm) continue;
             if ('envMapIntensity' in gm) gm.envMapIntensity = glassEnv;
             if ('emissiveIntensity' in gm) gm.emissiveIntensity = glassEmissive;
+            if ('emissive' in gm && gm.userData) {
+              if (isNight && gm.userData.__nightGlassHex) gm.emissive.setHex(gm.userData.__nightGlassHex);
+              else if (isSunset) gm.emissive.setHex(0xffc675);
+            }
           }
           for (const mm of window.__dracoBldgMatteMats) {
             if (!mm) continue;
+            if (mm.color && mm.userData) {
+              if (isNight && mm.userData.__nightSlateColor) {
+                mm.color.copy(mm.userData.__nightSlateColor);
+              } else if (mm.userData.__daySunsetColor) {
+                mm.color.copy(mm.userData.__daySunsetColor);
+              }
+            }
             if ('envMapIntensity' in mm) mm.envMapIntensity = matteEnv;
-            if ('roughness' in mm) mm.roughness = isNight ? Math.max(mm.roughness || 0.84, 0.84) : Math.max(mm.roughness || 0.74, 0.74);
-            if ('emissive' in mm) mm.emissive.setHex(isSunset ? 0x4a3228 : (isDay ? 0x262c34 : 0x101828));
+            if ('roughness' in mm) mm.roughness = isNight ? Math.max(mm.roughness || 0.88, 0.88) : Math.max(mm.roughness || 0.76, 0.76);
+            if ('emissive' in mm) mm.emissive.setHex(isSunset ? 0x3b261d : 0x000000);
             if ('emissiveIntensity' in mm) mm.emissiveIntensity = matteEmissive;
+          }
+
+          // Sync Movie City instanced props (storefronts, neon signs, bollards) with Day / Sunset / Wet Night
+          if (window.__movieCityPropMats) {
+            const pm = window.__movieCityPropMats;
+            if (pm.storefront) {
+              pm.storefront.emissiveIntensity = isNight ? 1.55 : (isSunset ? 0.95 : 0.08);
+            }
+            if (pm.neonSign) {
+              pm.neonSign.emissiveIntensity = isNight ? 2.4 : (isSunset ? 1.35 : 0.0);
+              pm.neonSign.opacity = isDay ? 0.25 : 0.96;
+            }
+            if (pm.bollardCap) {
+              pm.bollardCap.emissiveIntensity = isNight ? 2.2 : (isSunset ? 1.2 : 0.05);
+            }
+          }
+          // Sync camera-linked rear rim/fill light for sculpted Lambo rear bodywork
+          if (window.__carRearFillLight) {
+            window.__carRearFillLight.color.setHex(isNight ? 0x74d8ff : (isSunset ? 0xffcfa0 : 0xdceeff));
+            window.__carRearFillLight.intensity = isNight ? 1.05 : (isSunset ? 1.65 : 1.15);
           }
         }
         window.__updateDracoBuildingLighting = updateDracoBuildingLighting;
@@ -10344,10 +10375,11 @@
                   clonedMat.envMapIntensity = 2.05;
                 }
                 if ('emissive' in clonedMat) {
-                  // Warm golden illuminated windows (with occasional cool architectural accent)
-                  const warmTint = ((glassCount % 4) === 0) ? 0xbbe0ff : 0xffe0a8;
-                  clonedMat.emissive = new THREE.Color(warmTint);
-                  clonedMat.emissiveIntensity = (timeIndex === 2) ? 0.58 : (timeIndex === 0 ? 0.14 : 0.0);
+                  const nightHex = ((glassCount % 3) === 0) ? 0x4de8ff : 0xffbf5e;
+                  clonedMat.userData = clonedMat.userData || {};
+                  clonedMat.userData.__nightGlassHex = nightHex;
+                  clonedMat.emissive = new THREE.Color(timeIndex === 1 ? 0xffc675 : nightHex);
+                  clonedMat.emissiveIntensity = (timeIndex === 2) ? 0.46 : (timeIndex === 1 ? 0.34 : 0.0);
                 }
                 window.__dracoBldgGlassMats.push(clonedMat);
               } else {
@@ -10358,10 +10390,17 @@
                 if (clonedMat.color && clonedMat.color.getHSL) {
                   const hsl = { h: 0, s: 0, l: 0 };
                   clonedMat.color.getHSL(hsl);
-                  if (hsl.l < 0.54) {
-                    const liftedL = Math.max(0.54, Math.min(0.80, hsl.l + 0.28));
-                    clonedMat.color.setHSL(hsl.h, Math.min(hsl.s, 0.32), liftedL);
+                  const daySunsetCol = clonedMat.color.clone();
+                  if (hsl.l < 0.50) {
+                    const liftedL = Math.max(0.50, Math.min(0.76, hsl.l + 0.24));
+                    daySunsetCol.setHSL(hsl.h, Math.min(hsl.s, 0.32), liftedL);
                   }
+                  // Moody midnight slate for Wet Night so opaque walls NEVER wash out white
+                  const nightSlateCol = daySunsetCol.clone().multiplyScalar(0.32).lerp(new THREE.Color(0x1b2538), 0.45);
+                  clonedMat.userData = clonedMat.userData || {};
+                  clonedMat.userData.__daySunsetColor = daySunsetCol;
+                  clonedMat.userData.__nightSlateColor = nightSlateCol;
+                  clonedMat.color.copy(timeIndex === 2 ? nightSlateCol : daySunsetCol);
                 }
                 if ('roughness' in clonedMat) clonedMat.roughness = Math.max(clonedMat.roughness !== undefined ? clonedMat.roughness : 0.78, 0.76);
                 if ('metalness' in clonedMat) clonedMat.metalness = Math.min(clonedMat.metalness || 0.0, 0.10);
@@ -10583,10 +10622,19 @@
             inst.scale.set(xzMul, yMul, xzMul);
             inst.position.set(px, 0, pz);
             inst.rotation.y = c.yaw + Math.floor(rng() * 4) * (Math.PI * 0.5);
+            // Re-enable castShadow ONLY on closest 16 roadside towers (receiveShadow stays false everywhere!)
+            if (roadsideCount < 16) {
+              inst.traverse((m) => { if (m && m.isMesh) { m.castShadow = true; m.receiveShadow = false; } });
+            }
             dracoBldgGroup.add(inst);
             placedBoxes.push({
               x: px,
               z: pz,
+              yaw: c.yaw,
+              ux: c.ux,
+              uz: c.uz,
+              height: Number(targetH.toFixed(1)),
+              isRoadside: true,
               radius: maxHalfHorizontalExtent,
               footprintMax: Number(Math.max(scaledW, scaledD).toFixed(2)),
               roadClearance: Number(actualRoadDist.toFixed(2)),
@@ -10641,6 +10689,11 @@
             placedBoxes.push({
               x: px,
               z: pz,
+              yaw: c.yaw,
+              ux: c.ux,
+              uz: c.uz,
+              height: Number(targetH.toFixed(1)),
+              isRoadside: false,
               radius: radius1,
               footprintMax: Number(Math.max(scaledW, scaledD).toFixed(2)),
               roadClearance: Number(actualRoadDist.toFixed(2)),
@@ -10653,6 +10706,7 @@
           window.__dracoStreetscapeActive = true;
           if (t2) window.__dracoBldgStatus.tower2 = 'loaded_glb_roadside_' + roadsideCount;
           if (t1) window.__dracoBldgStatus.tower1 = 'loaded_glb_midground_' + midgroundCount;
+          if (typeof rebuildMovieCityBuildingProps === 'function') rebuildMovieCityBuildingProps();
           return roadsideCount + midgroundCount;
         }
         window.__rebuildDenseDracoStreetscape = rebuildDenseDracoStreetscape;
@@ -10669,9 +10723,255 @@
           inst.position.set(pose.x, 0, pose.z);
           inst.rotation.y = pose.yaw;
           dracoBldgGroup.add(inst);
+          if (typeof rebuildMovieCityBuildingProps === 'function') rebuildMovieCityBuildingProps();
           return pose;
         }
         window.__placeLandmarkHotel = placeLandmarkHotel;
+
+        // =========================================================================
+        // CINEMATIC "MOVIE CITY" PROPS: CONTACT SHADOWS, STOREFRONTS, BLINKING
+        // ROOFTOP BEACONS, NEON VERTICAL SIGNS, SIDEWALK BOLLARDS & CAR REAR FILL
+        // =========================================================================
+        const movieCityGroup = new THREE.Group();
+        movieCityGroup.name = 'movie_city_instanced_props';
+        scene.add(movieCityGroup);
+        window.__movieCityGroup = movieCityGroup;
+
+        function createRadialContactAoTex() {
+          const c = document.createElement('canvas');
+          c.width = 128; c.height = 128;
+          const ctx = c.getContext('2d');
+          const grad = ctx.createRadialGradient(64, 64, 14, 64, 64, 62);
+          grad.addColorStop(0.0, 'rgba(6, 8, 14, 0.72)');
+          grad.addColorStop(0.55, 'rgba(6, 8, 14, 0.42)');
+          grad.addColorStop(1.0, 'rgba(6, 8, 14, 0.0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 128, 128);
+          const tex = new THREE.CanvasTexture(c);
+          tex.needsUpdate = true;
+          return tex;
+        }
+
+        const contactAoMat = new THREE.MeshBasicMaterial({
+          map: createRadialContactAoTex(),
+          transparent: true,
+          opacity: 0.76,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1
+        });
+        const storefrontMat = new THREE.MeshStandardMaterial({
+          color: 0xffe4b5,
+          emissive: 0xffb85c,
+          emissiveIntensity: 0.95,
+          roughness: 0.18,
+          metalness: 0.25,
+          toneMapped: false
+        });
+        const beaconMat = new THREE.MeshBasicMaterial({
+          color: 0xff2030,
+          toneMapped: false
+        });
+        const neonSignMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          emissive: 0xffffff,
+          emissiveIntensity: 1.35,
+          roughness: 0.2,
+          transparent: true,
+          opacity: 0.96,
+          toneMapped: false
+        });
+        const bollardBodyMat = new THREE.MeshStandardMaterial({
+          color: 0x262c36,
+          metalness: 0.75,
+          roughness: 0.35
+        });
+        const bollardCapMat = new THREE.MeshStandardMaterial({
+          color: 0xffd28a,
+          emissive: 0xffb347,
+          emissiveIntensity: 1.2,
+          roughness: 0.2,
+          toneMapped: false
+        });
+        window.__movieCityPropMats = {
+          contactAo: contactAoMat,
+          storefront: storefrontMat,
+          beacon: beaconMat,
+          neonSign: neonSignMat,
+          bollardCap: bollardCapMat
+        };
+
+        // 1. Sidewalk Bollards along outer curb edge (ROAD_HALF + 0.55m, strictly outside drivable road)
+        (function buildSidewalkBollards() {
+          const curbX = ((typeof ROAD_HALF === 'number') ? ROAD_HALF : 9.0) + 0.55;
+          const bSpots = [];
+          const stride = Math.max(4, Math.floor(roadSamples.length / 64));
+          for (let i = 0; i < roadSamples.length; i += stride) {
+            const rs = roadSamples[i];
+            const fl = Math.hypot(rs.tx, rs.tz) || 1.0;
+            const fx = -rs.tx / fl, fz = -rs.tz / fl;
+            const rx = -fz, rz = fx;
+            bSpots.push({ x: rs.x + rx * curbX, y: rs.y, z: rs.z + rz * curbX });
+            bSpots.push({ x: rs.x - rx * curbX, y: rs.y, z: rs.z - rz * curbX });
+          }
+          const nB = bSpots.length;
+          const bGeo = new THREE.CylinderGeometry(0.11, 0.13, 0.88, 8);
+          const cGeo = new THREE.CylinderGeometry(0.115, 0.115, 0.10, 8);
+          const bodyInst = new THREE.InstancedMesh(bGeo, bollardBodyMat, nB);
+          const capInst = new THREE.InstancedMesh(cGeo, bollardCapMat, nB);
+          const d = new THREE.Object3D();
+          for (let i = 0; i < nB; i++) {
+            const p = bSpots[i];
+            d.position.set(p.x, p.y + 0.44, p.z);
+            d.rotation.set(0, 0, 0);
+            d.scale.set(1, 1, 1);
+            d.updateMatrix();
+            bodyInst.setMatrixAt(i, d.matrix);
+            d.position.set(p.x, p.y + 0.84, p.z);
+            d.updateMatrix();
+            capInst.setMatrixAt(i, d.matrix);
+          }
+          bodyInst.instanceMatrix.needsUpdate = true;
+          capInst.instanceMatrix.needsUpdate = true;
+          movieCityGroup.add(bodyInst);
+          movieCityGroup.add(capInst);
+          window.__movieCityBollardCount = nB;
+        })();
+
+        // 2. Contact Shadows, Ground-Floor Storefronts, 35m+ Rooftop Beacons & Roadside Neon Vertical Signs
+        let dynamicCityPropsSubgroup = null;
+        function rebuildMovieCityBuildingProps() {
+          if (dynamicCityPropsSubgroup) {
+            movieCityGroup.remove(dynamicCityPropsSubgroup);
+            dynamicCityPropsSubgroup = null;
+          }
+          const boxes = (window.__dracoPlacedBoxes || []).slice();
+          const hotelObj = dracoBldgGroup.getObjectByName('draco_landmark_hotel');
+          if (hotelObj) {
+            boxes.push({
+              x: hotelObj.position.x,
+              z: hotelObj.position.z,
+              yaw: hotelObj.rotation.y,
+              ux: 0, uz: 1,
+              height: 65,
+              isRoadside: false,
+              radius: 26,
+              footprintMax: 42
+            });
+          }
+          if (boxes.length === 0) return;
+
+          const sub = new THREE.Group();
+          sub.name = 'movie_city_building_props';
+          const d = new THREE.Object3D();
+
+          // A. Soft radial AO contact shadow decal (y = 0.03) under every placed .glb building
+          const aoGeo = new THREE.PlaneGeometry(1, 1);
+          aoGeo.rotateX(-Math.PI * 0.5);
+          const aoInst = new THREE.InstancedMesh(aoGeo, contactAoMat, boxes.length);
+          for (let i = 0; i < boxes.length; i++) {
+            const b = boxes[i];
+            const sz = Math.max(14, (b.footprintMax || 14) * 1.48);
+            d.position.set(b.x, 0.03, b.z);
+            d.rotation.set(0, b.yaw || 0, 0);
+            d.scale.set(sz, 1, sz);
+            d.updateMatrix();
+            aoInst.setMatrixAt(i, d.matrix);
+          }
+          aoInst.instanceMatrix.needsUpdate = true;
+          sub.add(aoInst);
+
+          // B. Glowing ground-floor retail/hotel storefronts at roadside tower bases
+          const roadsideBoxes = boxes.filter((b) => b.isRoadside);
+          if (roadsideBoxes.length > 0) {
+            const sfGeo = new THREE.BoxGeometry(8.5, 3.6, 0.35);
+            const sfInst = new THREE.InstancedMesh(sfGeo, storefrontMat, roadsideBoxes.length);
+            for (let i = 0; i < roadsideBoxes.length; i++) {
+              const b = roadsideBoxes[i];
+              const frontOff = Math.max(4.5, (b.footprintMax || 12) * 0.46);
+              d.position.set(b.x - b.ux * frontOff, 1.9, b.z - b.uz * frontOff);
+              d.rotation.set(0, Math.atan2(-b.ux, -b.uz), 0);
+              d.scale.set(1, 1, 1);
+              d.updateMatrix();
+              sfInst.setMatrixAt(i, d.matrix);
+            }
+            sfInst.instanceMatrix.needsUpdate = true;
+            sub.add(sfInst);
+
+            // C. Roadside Neon Vertical Blade Signs (cyan / magenta / warm amber)
+            const neonGeo = new THREE.BoxGeometry(0.45, 7.2, 1.25);
+            const neonInst = new THREE.InstancedMesh(neonGeo, neonSignMat, roadsideBoxes.length);
+            const neonPalette = [new THREE.Color(0x00f2ff), new THREE.Color(0xff2e93), new THREE.Color(0xffb84d)];
+            for (let i = 0; i < roadsideBoxes.length; i++) {
+              const b = roadsideBoxes[i];
+              const frontOff = Math.max(4.8, (b.footprintMax || 12) * 0.48);
+              const sideX = -b.uz * ((i % 2 === 0 ? 1 : -1) * 4.2);
+              const sideZ = b.ux * ((i % 2 === 0 ? 1 : -1) * 4.2);
+              d.position.set(b.x - b.ux * frontOff + sideX, 8.8 + (i % 3) * 2.4, b.z - b.uz * frontOff + sideZ);
+              d.rotation.set(0, Math.atan2(-b.ux, -b.uz), 0);
+              d.scale.set(1, 1, 1);
+              d.updateMatrix();
+              neonInst.setMatrixAt(i, d.matrix);
+              neonInst.setColorAt(i, neonPalette[i % neonPalette.length]);
+            }
+            neonInst.instanceMatrix.needsUpdate = true;
+            if (neonInst.instanceColor) neonInst.instanceColor.needsUpdate = true;
+            sub.add(neonInst);
+          }
+
+          // D. Blinking Red Rooftop Aviation Beacons on all 35m+ skyscrapers
+          const tallBoxes = boxes.filter((b) => (b.height || 0) >= 35);
+          if (tallBoxes.length > 0) {
+            const bGeo = new THREE.SphereGeometry(0.55, 8, 8);
+            const bInst = new THREE.InstancedMesh(bGeo, beaconMat, tallBoxes.length);
+            for (let i = 0; i < tallBoxes.length; i++) {
+              const b = tallBoxes[i];
+              d.position.set(b.x, (b.height || 40) + 0.9, b.z);
+              d.rotation.set(0, 0, 0);
+              d.scale.set(1, 1, 1);
+              d.updateMatrix();
+              bInst.setMatrixAt(i, d.matrix);
+            }
+            bInst.instanceMatrix.needsUpdate = true;
+            sub.add(bInst);
+          }
+
+          movieCityGroup.add(sub);
+          dynamicCityPropsSubgroup = sub;
+          window.__movieCityPropsStats = {
+            contactShadows: boxes.length,
+            storefronts: roadsideBoxes.length,
+            neonSigns: roadsideBoxes.length,
+            aviationBeacons: tallBoxes.length,
+            bollards: window.__movieCityBollardCount || 0
+          };
+          updateDracoBuildingLighting(typeof timeIndex !== 'undefined' ? timeIndex : 1);
+        }
+        window.__rebuildMovieCityBuildingProps = rebuildMovieCityBuildingProps;
+
+        // 3. Subtle Camera-Linked Rear Rim/Fill Light (zero shadow cost, keeps Lambo rear sculpted in Sunset)
+        const carRearFillLight = new THREE.PointLight(0xffcfa0, 1.65, 16, 1.8);
+        carRearFillLight.castShadow = false;
+        scene.add(carRearFillLight);
+        window.__carRearFillLight = carRearFillLight;
+
+        window.__updateMovieCityProps = function (timeSec) {
+          // Pulse rooftop red aviation beacons cleanly (~0.9 Hz)
+          const pulse = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(timeSec * 5.6), 3.0);
+          beaconMat.color.setRGB(1.4 * pulse, 0.12 * pulse, 0.16 * pulse);
+
+          // Position rear rim/fill light slightly behind & above player car for sculpted rear bodywork
+          if (typeof carState !== 'undefined' && carState.pos) {
+            const fx = Math.sin(carState.yaw || 0);
+            const fz = Math.cos(carState.yaw || 0);
+            carRearFillLight.position.set(
+              carState.pos.x - fx * 4.4,
+              carState.pos.y + 2.35,
+              carState.pos.z - fz * 4.4
+            );
+          }
+        };
 
         function loadHostedBuildingGLB(bldgKey) {
           const url = BLDG_GLB_PATHS[bldgKey];
@@ -14261,6 +14561,7 @@
         updateTropicalRain(dt);
         updateCamera(dt);
         if (typeof window.__updateSkylineLODs === 'function') window.__updateSkylineLODs(camera.position);
+        if (typeof window.__updateMovieCityProps === 'function') window.__updateMovieCityProps(now * 0.001);
         if (window.__asphaltPomUniforms && window.__asphaltPomUniforms.uWetness.value > 0.01) {
           window.__asphaltPomUniforms.uTime.value = performance.now() * 0.001;
         }
