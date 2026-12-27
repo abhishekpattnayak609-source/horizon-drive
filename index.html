@@ -581,12 +581,12 @@
       position: fixed;
       inset: 0;
       display: flex;
-      align-items: stretch;
+      align-items: flex-start;
       justify-content: flex-start;
-      background: linear-gradient(90deg, rgba(10, 12, 22, 0.34) 0%, rgba(10, 12, 22, 0.0) 38%);
+      background: linear-gradient(90deg, rgba(8, 11, 20, 0.24) 0%, rgba(8, 11, 20, 0.0) 26%);
       pointer-events: none;
       z-index: 60;
-      font-family: 'Inter', system-ui, sans-serif;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
       color: #f8fafc;
       padding: 20px 22px;
     }
@@ -601,23 +601,222 @@
       pointer-events: none !important;
       transition: opacity 0.35s ease;
     }
+    /* AAA Forza / Gran Turismo Low-Profile Frosted Glass Left Action Dock (leaves 80%+ viewport for 3D car) */
     .showroom-dock {
       pointer-events: auto;
-      width: 312px;
-      max-width: 92vw;
+      width: 244px;
+      max-width: 88vw;
       max-height: calc(100vh - 40px);
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 13px;
-      padding: 22px 20px 16px 20px;
-      border-radius: 22px;
-      background: linear-gradient(165deg, rgba(22, 24, 34, 0.72), rgba(14, 16, 26, 0.80));
-      backdrop-filter: blur(22px) saturate(140%);
-      -webkit-backdrop-filter: blur(22px) saturate(140%);
+      gap: 11px;
+      padding: 16px 15px 14px 15px;
+      border-radius: 16px;
+      background: linear-gradient(160deg, rgba(16, 20, 30, 0.56), rgba(10, 13, 22, 0.68));
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.20);
     }
+    .showroom-tw-floating {
+      pointer-events: auto;
+      position: fixed;
+      top: 20px;
+      right: 22px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: linear-gradient(150deg, rgba(16, 20, 30, 0.58), rgba(10, 13, 22, 0.72));
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      z-index: 64;
+    }
+    .showroom-mp-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .showroom-mp-grid .showroom-mp-btn {
+      padding: 9px 8px;
+      font-size: 10.5px;
+      justify-content: center;
+      gap: 5px;
+      border-radius: 10px;
+    }
+    .car-stat-fill {
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      background: linear-gradient(90deg, #22e8ff 0%, #ff5a6e 100%) !important;
+    }
+    .car-hud-class {
+      border: 1px solid rgba(34, 232, 255, 0.45);
+      background: rgba(34, 232, 255, 0.12);
+      color: #67f3ff;
+      letter-spacing: 0.14em;
+    }
+    /* Photo Mode Studio Collapsible Floating Camera Panel */
+    #photo-studio-panel {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 274px;
+      max-height: calc(100vh - 86px);
+      overflow-y: auto;
+      z-index: 56;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding: 13px 14px 14px 14px;
+      border-radius: 16px;
+      background: linear-gradient(160deg, rgba(12, 16, 26, 0.72), rgba(8, 10, 18, 0.84));
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, sans-serif;
+      user-select: none;
+      transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body.photo-mode #photo-studio-panel { display: flex; }
+    body.photo-mode.cinema-letterbox #photo-studio-panel { top: calc(var(--cinema-bar-h) + 12px); max-height: calc(100vh - var(--cinema-bar-h) * 2 - 24px); }
+    body.photo-mode.photo-hint-hidden #photo-studio-panel,
+    body.photo-snapping #photo-studio-panel,
+    body.photo-snapping #photo-mode-pill {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    #photo-studio-panel.collapsed .ps-body { display: none; }
+    .ps-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ps-title {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #67f3ff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ps-collapse-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #e2e8f0;
+      border-radius: 7px;
+      padding: 3px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ps-body { display: flex; flex-direction: column; gap: 10px; }
+    .ps-sec-lbl {
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: rgba(226, 232, 240, 0.64);
+      margin-bottom: 5px;
+    }
+    .ps-filter-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+    .ps-chip {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #cbd5e1;
+      border-radius: 8px;
+      padding: 5px 4px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .ps-chip:hover { border-color: rgba(34, 232, 255, 0.5); color: #fff; }
+    .ps-chip.active {
+      background: rgba(34, 232, 255, 0.18);
+      border-color: rgba(34, 232, 255, 0.72);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(34, 232, 255, 0.24);
+    }
+    .ps-slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .ps-slider-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      color: rgba(241, 245, 249, 0.85);
+    }
+    .ps-slider-val { color: #67f3ff; font-variant-numeric: tabular-nums; }
+    .ps-slider {
+      width: 100%;
+      accent-color: #22e8ff;
+      height: 4px;
+      cursor: pointer;
+    }
+    .ps-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .ps-actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .ps-snap-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #fff;
+      cursor: pointer;
+      background: linear-gradient(95deg, #ff4058 0%, #ff6f52 100%);
+      box-shadow: 0 6px 20px rgba(255, 70, 92, 0.42);
+      transition: transform 0.12s ease, filter 0.14s ease;
+    }
+    .ps-snap-btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .ps-reset-btn {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.07);
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    #photo-shutter-flash {
+      position: fixed;
+      inset: 0;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 99;
+      transition: opacity 0.24s ease-out;
+    }
+    #photo-shutter-flash.flash { opacity: 0.65; transition: none; }
     .showroom-emblem {
       display: flex;
       flex-direction: column;
@@ -758,16 +957,16 @@
     .showroom-car-hud {
       pointer-events: auto;
       position: fixed;
-      right: 26px;
-      bottom: 24px;
-      width: min(460px, calc(100vw - 368px));
-      padding: 16px 18px 14px 18px;
-      border-radius: 20px;
-      background: linear-gradient(155deg, rgba(16, 20, 32, 0.76), rgba(10, 12, 22, 0.86));
-      backdrop-filter: blur(22px) saturate(145%);
-      -webkit-backdrop-filter: blur(22px) saturate(145%);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 22px 52px rgba(0, 0, 0, 0.54), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      right: 22px;
+      bottom: 20px;
+      width: min(410px, calc(100vw - 300px));
+      padding: 14px 16px 12px 16px;
+      border-radius: 16px;
+      background: linear-gradient(155deg, rgba(14, 18, 28, 0.58), rgba(9, 12, 20, 0.74));
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.20);
       display: flex;
       flex-direction: column;
       gap: 11px;
@@ -1431,6 +1630,67 @@
   </div>
 
   <div id="canvas-container"></div>
+  <div id="photo-shutter-flash"></div>
+  <div id="photo-studio-panel" aria-label="Photo Mode Studio">
+    <div class="ps-header">
+      <div class="ps-title"><span>●</span><span>PHOTO STUDIO</span></div>
+      <button id="ps-collapse-btn" class="ps-collapse-btn" type="button">Hide</button>
+    </div>
+    <div class="ps-body">
+      <div>
+        <div class="ps-sec-lbl">Cinema Filter</div>
+        <div class="ps-filter-grid" id="ps-filter-grid">
+          <button class="ps-chip active" type="button" data-filter="0">None</button>
+          <button class="ps-chip" type="button" data-filter="1">Miami Neon</button>
+          <button class="ps-chip" type="button" data-filter="2">Golden Hour</button>
+          <button class="ps-chip" type="button" data-filter="3">Noir B&amp;W</button>
+          <button class="ps-chip" type="button" data-filter="4">Vintage</button>
+          <button class="ps-chip" type="button" data-filter="5">Vibrant</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="ps-toggle-row" style="margin-bottom:6px;">
+          <span>Depth of Field (Bokeh)</span>
+          <input id="ps-dof-toggle" type="checkbox" style="accent-color:#22e8ff;cursor:pointer;" />
+        </div>
+        <div class="ps-slider-row">
+          <div class="ps-slider-top"><span>Focus Distance</span><span id="ps-focus-val" class="ps-slider-val">38%</span></div>
+          <input id="ps-focus-slider" class="ps-slider" type="range" min="15" max="95" value="38" />
+        </div>
+        <div class="ps-slider-row" style="margin-top:5px;">
+          <div class="ps-slider-top"><span>Aperture / Blur</span><span id="ps-aperture-val" class="ps-slider-val">55%</span></div>
+          <input id="ps-aperture-slider" class="ps-slider" type="range" min="0" max="100" value="55" />
+        </div>
+      </div>
+
+      <div>
+        <div class="ps-sec-lbl">Camera Framing</div>
+        <div class="ps-slider-row">
+          <div class="ps-slider-top"><span>FOV / Zoom</span><span id="ps-fov-val" class="ps-slider-val">52°</span></div>
+          <input id="ps-fov-slider" class="ps-slider" type="range" min="28" max="82" value="52" />
+        </div>
+        <div class="ps-slider-row" style="margin-top:5px;">
+          <div class="ps-slider-top"><span>Camera Roll</span><span id="ps-roll-val" class="ps-slider-val">0°</span></div>
+          <input id="ps-roll-slider" class="ps-slider" type="range" min="-25" max="25" value="0" />
+        </div>
+        <div class="ps-slider-row" style="margin-top:5px;">
+          <div class="ps-slider-top"><span>Exposure</span><span id="ps-exp-val" class="ps-slider-val">1.00x</span></div>
+          <input id="ps-exp-slider" class="ps-slider" type="range" min="60" max="160" value="100" />
+        </div>
+      </div>
+
+      <div class="ps-toggle-row">
+        <span>2.39:1 Letterbox (B)</span>
+        <button id="ps-letterbox-btn" class="ps-chip" type="button" style="padding:3px 10px;">OFF</button>
+      </div>
+
+      <div class="ps-actions">
+        <button id="ps-snap-btn" class="ps-snap-btn" type="button">SNAP PHOTO (PNG)</button>
+        <button id="ps-reset-btn" class="ps-reset-btn" type="button">Reset</button>
+      </div>
+    </div>
+  </div>
   <div id="toast">Lighting: Day</div>
 
   <div id="speed-vignette-fx"></div>
@@ -1574,41 +1834,34 @@
   <div id="lobby-overlay">
     <div class="showroom-dock">
       <div class="showroom-emblem">
-        <svg viewBox="0 0 320 96" xmlns="http://www.w3.org/2000/svg" aria-label="Horizon Drive Miami">
+        <svg viewBox="0 0 320 82" xmlns="http://www.w3.org/2000/svg" aria-label="Horizon Drive Miami" style="width:206px;">
           <defs>
             <linearGradient id="hdNeonGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#38f9ff" />
-              <stop offset="50%" stop-color="#e879f9" />
-              <stop offset="100%" stop-color="#ff4d94" />
+              <stop offset="0%" stop-color="#22e8ff" />
+              <stop offset="55%" stop-color="#f8fafc" />
+              <stop offset="100%" stop-color="#ff5a6e" />
             </linearGradient>
           </defs>
-          <path d="M98 20 L160 6 L222 20 L206 27 L160 15 L114 27 Z" fill="none" stroke="url(#hdNeonGrad)" stroke-width="3.2" stroke-linejoin="round"/>
-          <path d="M126 68 L160 88 L194 68" fill="none" stroke="url(#hdNeonGrad)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-          <text x="160" y="47" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="900" font-style="italic" font-size="29" letter-spacing="1.2" fill="url(#hdNeonGrad)">HORIZON DRIVE</text>
-          <text x="160" y="66" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="900" font-style="italic" font-size="18" letter-spacing="4" fill="#ff73b9">MIAMI</text>
-          <line x1="76" y1="60" x2="112" y2="60" stroke="#38f9ff" stroke-width="2.5" stroke-linecap="round"/>
-          <line x1="208" y1="60" x2="244" y2="60" stroke="#38f9ff" stroke-width="2.5" stroke-linecap="round"/>
+          <text x="160" y="38" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="900" font-style="italic" font-size="28" letter-spacing="1.8" fill="url(#hdNeonGrad)">HORIZON DRIVE</text>
+          <text x="160" y="60" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="13" letter-spacing="6.5" fill="#67f3ff">MIAMI EDITION</text>
+          <line x1="48" y1="70" x2="272" y2="70" stroke="url(#hdNeonGrad)" stroke-width="1.5" stroke-opacity="0.55" stroke-linecap="round"/>
         </svg>
       </div>
 
-      <button id="btn-solo-start" class="showroom-solo-btn" type="button">
-        <span>🏁</span><span>PLAY SOLO (3 LAPS)</span>
+      <button id="btn-solo-start" class="showroom-solo-btn" type="button" style="padding:11px 14px;font-size:13px;">
+        <span>PLAY SOLO</span><span style="opacity:0.8;font-size:10px;font-weight:800;">3 LAPS</span>
       </button>
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:0 2px;margin-top:-6px;">
-        <span style="font-size:10px;color:rgba(226,232,240,0.68);">Fill Solo grid with AI racers</span>
-        <input id="chk-solo-ai" type="checkbox" checked style="accent-color:#ff4d7d;cursor:pointer;" />
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:0 2px;margin-top:-4px;">
+        <span style="font-size:9.5px;color:rgba(226,232,240,0.68);letter-spacing:0.04em;">AI Rival Grid (3 Cars)</span>
+        <input id="chk-solo-ai" type="checkbox" checked style="accent-color:#22e8ff;cursor:pointer;" />
       </div>
 
       <div>
-        <div class="showroom-section-lbl">Multiplayer</div>
-        <div style="display:flex;flex-direction:column;gap:7px;">
+        <div class="showroom-section-lbl" style="margin-bottom:5px;">Multiplayer</div>
+        <div class="showroom-mp-grid">
           <button id="tab-solo" type="button" style="display:none;" aria-hidden="true">Solo</button>
-          <button id="tab-host" class="showroom-mp-btn mode-tab" type="button">
-            <span>⌂</span><span>HOST RACE</span>
-          </button>
-          <button id="tab-join" class="showroom-mp-btn mode-tab" type="button">
-            <span>🔑</span><span>JOIN RACE</span>
-          </button>
+          <button id="tab-host" class="showroom-mp-btn mode-tab" type="button"><span>HOST</span></button>
+          <button id="tab-join" class="showroom-mp-btn mode-tab" type="button"><span>JOIN</span></button>
         </div>
 
         <div id="pane-solo" class="lobby-pane active" style="display:none;"><div id="solo-slots"></div></div>
@@ -1623,7 +1876,7 @@
           </div>
           <div id="host-status" class="mp-status" style="margin:6px 0;">Opening WebRTC room...</div>
           <div class="slot-list" id="host-slots" style="margin-bottom:8px;"></div>
-          <button id="btn-start-race" class="cta-btn" type="button" disabled style="padding:10px;font-size:12px;">Waiting for Players (1 / 2+)</button>
+          <button id="btn-start-race" class="cta-btn" type="button" disabled style="padding:9px;font-size:11px;">Waiting for Players (1 / 2+)</button>
         </div>
 
         <div id="pane-join" class="lobby-pane" style="margin-top:8px;">
@@ -1633,56 +1886,29 @@
           </div>
           <div id="join-status" class="mp-status" style="margin-bottom:6px;">Enter a 4-char Room Code.</div>
           <div class="slot-list" id="join-slots" style="margin-bottom:8px;"></div>
-          <button id="btn-guest-ready" class="cta-btn secondary" type="button" disabled style="padding:9px;font-size:12px;">Toggle Ready</button>
+          <button id="btn-guest-ready" class="cta-btn secondary" type="button" disabled style="padding:9px;font-size:11px;">Toggle Ready</button>
         </div>
       </div>
 
-      <div>
-        <div class="showroom-section-lbl">Vehicle Livery</div>
-        <div class="showroom-livery-row" id="livery-swatches">
-          <button class="livery-item active" type="button" data-livery="0" title="Stealth Gunmetal">
-            <span class="livery-dot" style="background:radial-gradient(circle at 32% 28%, #9aa3b2, #363c48 70%);"></span>
-            <span>Gunmetal</span>
-          </button>
-          <button class="livery-item" type="button" data-livery="1" title="Pearl White">
-            <span class="livery-dot" style="background:radial-gradient(circle at 32% 28%, #ffffff, #cbd5e1 72%);"></span>
-            <span>Pearl<br/>White</span>
-          </button>
-          <button class="livery-item" type="button" data-livery="2" title="Rosso Crimson">
-            <span class="livery-dot" style="background:radial-gradient(circle at 32% 28%, #ff4d6d, #8c0d1b 75%);"></span>
-            <span>Rosso<br/>Crimson</span>
-          </button>
-          <button class="livery-item" type="button" data-livery="3" title="Midnight Blue">
-            <span class="livery-dot" style="background:radial-gradient(circle at 32% 28%, #3b82f6, #0b1e54 75%);"></span>
-            <span>Midnight<br/>Blue</span>
-          </button>
-          <button class="livery-item" type="button" data-livery="4" title="Neon Cyan">
-            <span class="livery-dot" style="background:radial-gradient(circle at 32% 28%, #a5f3fc, #06b6d4 65%, #0e7490);"></span>
-            <span>Neon<br/>Cyan</span>
-          </button>
-        </div>
-      </div>
+      <div style="display:none;" id="livery-swatches" aria-hidden="true"></div>
 
-      <div>
-        <div class="showroom-section-lbl">Time &amp; Weather</div>
-        <div class="showroom-tw-row">
-          <div class="showroom-seg" id="showroom-time-seg">
-            <button type="button" data-time="1" class="active">Sunset</button>
-            <button type="button" data-time="2">Wet Night</button>
-            <button type="button" data-time="0">Day</button>
-          </div>
-          <button id="showroom-rain-btn" class="showroom-rain-btn" type="button">Rain: OFF</button>
-        </div>
-        <div class="showroom-drag-hint">↻ Drag to rotate 3D showroom</div>
-      </div>
-
-      <div class="showroom-footer">
+      <div class="showroom-footer" style="margin-top:2px;">
         <input id="mp-name" class="showroom-name-input" type="text" maxlength="14" value="DRIVER_1" aria-label="Driver Name" />
         <div style="display:flex;gap:5px;">
           <button id="showroom-audio-btn" class="showroom-mini-btn" type="button">Sound</button>
           <button id="showroom-solo-reset" class="showroom-mini-btn" type="button">Solo</button>
         </div>
       </div>
+      <div class="showroom-drag-hint" style="margin-top:-4px;font-size:9.5px;opacity:0.65;">↻ Drag to orbit 3D showroom</div>
+    </div>
+
+    <div class="showroom-tw-floating" aria-label="Time and Weather">
+      <div class="showroom-seg" id="showroom-time-seg" style="border-radius:999px;">
+        <button type="button" data-time="1" class="active" style="padding:5px 11px;">Sunset</button>
+        <button type="button" data-time="2" style="padding:5px 11px;">Wet Night</button>
+        <button type="button" data-time="0" style="padding:5px 11px;">Day</button>
+      </div>
+      <button id="showroom-rain-btn" class="showroom-rain-btn" type="button" style="border-radius:999px;padding:5px 11px;">Rain: OFF</button>
     </div>
 
     <div id="showroom-car-hud" class="showroom-car-hud" aria-label="Vehicle Selection">
@@ -2805,7 +3031,15 @@
               uVibrance: { value: 0.20 },
               uShadowTint: { value: new THREE.Vector3(0.88, 0.93, 1.09) },
               uHighlightTint: { value: new THREE.Vector3(1.10, 0.99, 0.88) },
-              uAnamorphicStrength: { value: 0.24 }
+              uAnamorphicStrength: { value: 0.24 },
+              uPhotoFilter: { value: 0 },
+              uPhotoExposure: { value: 1.0 },
+              uDofEnabled: { value: 0.0 },
+              uDofFocus: { value: 0.38 },
+              uDofAperture: { value: 0.55 },
+              uDofCenter: { value: new THREE.Vector2(0.5, 0.48) },
+              uAerialColor: { value: new THREE.Vector3(0.95, 0.62, 0.45) },
+              uAerialStrength: { value: 0.085 }
             },
             vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
             fragmentShader: `
@@ -2820,6 +3054,14 @@
               uniform vec3 uShadowTint;
               uniform vec3 uHighlightTint;
               uniform float uAnamorphicStrength;
+              uniform int uPhotoFilter;
+              uniform float uPhotoExposure;
+              uniform float uDofEnabled;
+              uniform float uDofFocus;
+              uniform float uDofAperture;
+              uniform vec2 uDofCenter;
+              uniform vec3 uAerialColor;
+              uniform float uAerialStrength;
               varying vec2 vUv;
               vec3 sanitizeHDR(vec3 c) {
                 return vec3(
@@ -2913,6 +3155,71 @@
                 float vibScale = 1.0 + uVibrance * (1.0 - smoothstep(0.15, 0.85, curSat));
                 cLuma = dot(col, luma);
                 col = clamp(mix(vec3(cLuma), col, uSaturation * vibScale), 0.0, 1.0);
+
+                // Optional Photo Mode 12-Tap Optical Bokeh Depth of Field (car stays razor-sharp, background blurs smoothly)
+                if (uDofEnabled > 0.5 && uDofAperture > 0.01) {
+                  vec2 dOff = (vUv - uDofCenter) * vec2(1.0, 1.35);
+                  float radial = length(dOff);
+                  float focusZone = mix(0.14, 0.42, clamp(uDofFocus, 0.0, 1.0));
+                  float coc = smoothstep(focusZone * 0.62, focusZone + 0.34, radial) * uDofAperture;
+                  // Keep lower foreground road slightly sharper than distant skyline/horizon
+                  float horizonBoost = smoothstep(0.24, 0.68, vUv.y);
+                  coc = clamp(coc * (0.65 + 0.55 * horizonBoost), 0.0, 1.0);
+                  if (coc > 0.01) {
+                    vec3 acc = col;
+                    float wSum = 1.0;
+                    float maxR = coc * 14.0;
+                    for (int bi = 0; bi < 12; bi++) {
+                      float fi = float(bi);
+                      float ang = fi * 2.3999632;
+                      float rad = sqrt((fi + 0.5) / 12.0) * maxR;
+                      vec2 uvTap = clamp(vUv + vec2(cos(ang), sin(ang)) * rad * uResolution, vec2(0.002), vec2(0.998));
+                      vec3 sTap = sanitizeHDR(texture2D(tDiffuse, uvTap).xyz);
+                      float bw = 1.0 + max(dot(sTap, luma) - 0.72, 0.0) * 1.4;
+                      acc += sTap * bw;
+                      wSum += bw;
+                    }
+                    col = mix(col, acc / max(wSum, 1.0), clamp(coc * 1.15, 0.0, 0.96));
+                  }
+                }
+
+                // Subtle atmospheric aerial perspective horizon haze for foreground/midground/skyline depth separation
+                float horizonBand = exp(-pow((vUv.y - 0.54) / 0.16, 2.0));
+                col = mix(col, mix(col, uAerialColor, 0.38), clamp(horizonBand * uAerialStrength, 0.0, 0.22));
+
+                // Photo Studio Exposure adjustment
+                col = max(col * clamp(uPhotoExposure, 0.4, 2.0), vec3(0.0));
+
+                // Photo Studio Live Cinema Color Filters
+                if (uPhotoFilter == 1) {
+                  // Miami Neon: electric cyan shadows + vivid magenta/coral highlights
+                  float fl = dot(col, luma);
+                  col *= mix(vec3(0.76, 1.06, 1.24), vec3(1.22, 0.88, 1.16), smoothstep(0.22, 0.78, fl));
+                  col = mix(vec3(fl), col, 1.32);
+                } else if (uPhotoFilter == 2) {
+                  // Golden Hour: lush honeyed amber highlights + warm sunset roll-off
+                  float fl = dot(col, luma);
+                  col *= mix(vec3(0.96, 0.88, 0.80), vec3(1.20, 1.04, 0.78), smoothstep(0.15, 0.85, fl));
+                  col = mix(vec3(fl), col, 1.18);
+                } else if (uPhotoFilter == 3) {
+                  // Noir B&W: high-contrast silver-gelatin monochrome with subtle cool selenium shadow tint
+                  float bw = dot(col, vec3(0.26, 0.62, 0.12));
+                  bw = clamp((bw - 0.45) * 1.38 + 0.45, 0.0, 1.0);
+                  col = vec3(bw) * mix(vec3(0.93, 0.96, 1.04), vec3(1.02, 1.0, 0.97), bw);
+                } else if (uPhotoFilter == 4) {
+                  // Vintage Film: lifted warm blacks, faded Kodak cyan-cream tones & subtle organic grain
+                  col = col * 0.90 + vec3(0.045, 0.036, 0.028);
+                  float fl = dot(col, luma);
+                  col *= mix(vec3(0.92, 0.98, 1.02), vec3(1.10, 1.03, 0.88), smoothstep(0.2, 0.8, fl));
+                  col = mix(vec3(fl), col, 0.86);
+                  float grain = (fract(sin(dot(vUv * 512.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.045;
+                  col += vec3(grain);
+                } else if (uPhotoFilter == 5) {
+                  // Vibrant: Forza Horizon hyper-vivid coastal punch
+                  float fl = dot(col, luma);
+                  col = mix(vec3(fl), col, 1.34);
+                  col = clamp((col - 0.48) * 1.10 + 0.48, 0.0, 1.0);
+                }
 
                 // Subtle photographic optical vignette
                 vec2 vc = vUv - 0.5;
@@ -6040,6 +6347,18 @@
           if (fu.uAnamorphicStrength) {
             fu.uAnamorphicStrength.value = timeIndex === 2 ? 0.32 : (timeIndex === 1 ? 0.28 : 0.17);
           }
+          if (fu.uAerialColor && fu.uAerialStrength) {
+            if (timeIndex === 0) {
+              fu.uAerialColor.value.set(0.68, 0.86, 0.99);
+              fu.uAerialStrength.value = 0.075;
+            } else if (timeIndex === 1) {
+              fu.uAerialColor.value.set(0.98, 0.62, 0.40);
+              fu.uAerialStrength.value = 0.095;
+            } else {
+              fu.uAerialColor.value.set(0.10, 0.16, 0.32);
+              fu.uAerialStrength.value = 0.065;
+            }
+          }
         }
 
         renderer.toneMappingExposure = p.exposure;
@@ -7081,6 +7400,14 @@
         targetHeightOffset: 0.88,
         fov: 52,
         targetFov: 52,
+        roll: 0,
+        targetRoll: 0,
+        filterIndex: 0,
+        dofEnabled: false,
+        dofFocus: 0.38,
+        dofAperture: 0.55,
+        exposure: 1.0,
+        studioCollapsed: false,
         dragButton: -1,
         fadeTimer: null,
         lastSnapshotBytes: 0
@@ -7110,9 +7437,28 @@
       }
       window.__toggleCinemaLetterbox = toggleCinemaLetterbox;
 
+      function syncPhotoStudioUniforms() {
+        if (window.__fxaaPass && window.__fxaaPass.uniforms) {
+          const fu = window.__fxaaPass.uniforms;
+          if (fu.uPhotoFilter) fu.uPhotoFilter.value = photoModeState.active ? photoModeState.filterIndex : 0;
+          if (fu.uPhotoExposure) fu.uPhotoExposure.value = photoModeState.active ? photoModeState.exposure : 1.0;
+          if (fu.uDofEnabled) fu.uDofEnabled.value = (photoModeState.active && photoModeState.dofEnabled) ? 1.0 : 0.0;
+          if (fu.uDofFocus) fu.uDofFocus.value = photoModeState.dofFocus;
+          if (fu.uDofAperture) fu.uDofAperture.value = photoModeState.dofAperture;
+        }
+        const lbBtn = document.getElementById('ps-letterbox-btn');
+        if (lbBtn) {
+          lbBtn.textContent = photoModeState.letterbox ? 'ON' : 'OFF';
+          lbBtn.classList.toggle('active', !!photoModeState.letterbox);
+        }
+      }
+      window.__syncPhotoStudioUniforms = syncPhotoStudioUniforms;
+
       function capturePhotoModePNG() {
         try {
-          // On-demand render immediately before toDataURL so full-res WebGL buffer is captured cleanly at 60+ FPS
+          // Auto-hide Photo Studio panel & pill so zero HUD is visible during full-res WebGL capture
+          document.body.classList.add('photo-snapping');
+          syncPhotoStudioUniforms();
           if (composer) composer.render();
           else renderer.render(scene, camera);
           const dataUrl = renderer.domElement.toDataURL('image/png');
@@ -7124,9 +7470,19 @@
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
-          wakePhotoPill();
+          // Subtle shutter flash feedback
+          const flash = document.getElementById('photo-shutter-flash');
+          if (flash) {
+            flash.classList.add('flash');
+            requestAnimationFrame(() => setTimeout(() => flash.classList.remove('flash'), 35));
+          }
+          setTimeout(() => {
+            document.body.classList.remove('photo-snapping');
+            wakePhotoPill();
+          }, 80);
           return true;
         } catch (err) {
+          document.body.classList.remove('photo-snapping');
           return false;
         }
       }
@@ -7171,8 +7527,112 @@
           camera.fov = photoModeState.savedFov || 58;
           camera.updateProjectionMatrix();
         }
+        syncPhotoStudioUniforms();
         return photoModeState.active;
       }
+
+      // Wire Photo Studio Panel interactive controls
+      (function wirePhotoStudioPanel() {
+        const panel = document.getElementById('photo-studio-panel');
+        if (!panel) return;
+        const colBtn = document.getElementById('ps-collapse-btn');
+        if (colBtn) {
+          colBtn.addEventListener('click', () => {
+            photoModeState.studioCollapsed = !photoModeState.studioCollapsed;
+            panel.classList.toggle('collapsed', photoModeState.studioCollapsed);
+            colBtn.textContent = photoModeState.studioCollapsed ? 'Studio' : 'Hide';
+          });
+        }
+        const filterBtns = panel.querySelectorAll('#ps-filter-grid .ps-chip');
+        filterBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            photoModeState.filterIndex = parseInt(btn.dataset.filter || '0', 10) || 0;
+            filterBtns.forEach((b) => b.classList.toggle('active', b === btn));
+            syncPhotoStudioUniforms();
+          });
+        });
+        const dofToggle = document.getElementById('ps-dof-toggle');
+        if (dofToggle) {
+          dofToggle.addEventListener('change', () => {
+            photoModeState.dofEnabled = !!dofToggle.checked;
+            syncPhotoStudioUniforms();
+          });
+        }
+        const focusSl = document.getElementById('ps-focus-slider');
+        const focusVal = document.getElementById('ps-focus-val');
+        if (focusSl) {
+          focusSl.addEventListener('input', () => {
+            const v = parseInt(focusSl.value, 10) || 38;
+            photoModeState.dofFocus = v / 100;
+            if (focusVal) focusVal.textContent = v + '%';
+            syncPhotoStudioUniforms();
+          });
+        }
+        const apSl = document.getElementById('ps-aperture-slider');
+        const apVal = document.getElementById('ps-aperture-val');
+        if (apSl) {
+          apSl.addEventListener('input', () => {
+            const v = parseInt(apSl.value, 10) || 55;
+            photoModeState.dofAperture = v / 100;
+            if (apVal) apVal.textContent = v + '%';
+            syncPhotoStudioUniforms();
+          });
+        }
+        const fovSl = document.getElementById('ps-fov-slider');
+        const fovVal = document.getElementById('ps-fov-val');
+        if (fovSl) {
+          fovSl.addEventListener('input', () => {
+            const v = parseInt(fovSl.value, 10) || 52;
+            photoModeState.targetFov = v;
+            if (fovVal) fovVal.textContent = v + '°';
+          });
+        }
+        const rollSl = document.getElementById('ps-roll-slider');
+        const rollVal = document.getElementById('ps-roll-val');
+        if (rollSl) {
+          rollSl.addEventListener('input', () => {
+            const v = parseInt(rollSl.value, 10) || 0;
+            photoModeState.targetRoll = v;
+            if (rollVal) rollVal.textContent = v + '°';
+          });
+        }
+        const expSl = document.getElementById('ps-exp-slider');
+        const expVal = document.getElementById('ps-exp-val');
+        if (expSl) {
+          expSl.addEventListener('input', () => {
+            const v = parseInt(expSl.value, 10) || 100;
+            photoModeState.exposure = v / 100;
+            if (expVal) expVal.textContent = (v / 100).toFixed(2) + 'x';
+            syncPhotoStudioUniforms();
+          });
+        }
+        const lbBtn = document.getElementById('ps-letterbox-btn');
+        if (lbBtn) {
+          lbBtn.addEventListener('click', () => { toggleCinemaLetterbox(); syncPhotoStudioUniforms(); });
+        }
+        const snapBtn = document.getElementById('ps-snap-btn');
+        if (snapBtn) snapBtn.addEventListener('click', () => capturePhotoModePNG());
+        const resetBtn = document.getElementById('ps-reset-btn');
+        if (resetBtn) {
+          resetBtn.addEventListener('click', () => {
+            photoModeState.filterIndex = 0;
+            photoModeState.dofEnabled = false;
+            photoModeState.dofFocus = 0.38;
+            photoModeState.dofAperture = 0.55;
+            photoModeState.targetFov = 52;
+            photoModeState.targetRoll = 0;
+            photoModeState.exposure = 1.0;
+            filterBtns.forEach((b) => b.classList.toggle('active', b.dataset.filter === '0'));
+            if (dofToggle) dofToggle.checked = false;
+            if (focusSl) focusSl.value = '38'; if (focusVal) focusVal.textContent = '38%';
+            if (apSl) apSl.value = '55'; if (apVal) apVal.textContent = '55%';
+            if (fovSl) fovSl.value = '52'; if (fovVal) fovVal.textContent = '52°';
+            if (rollSl) rollSl.value = '0'; if (rollVal) rollVal.textContent = '0°';
+            if (expSl) expSl.value = '100'; if (expVal) expVal.textContent = '1.00x';
+            syncPhotoStudioUniforms();
+          });
+        }
+      })();
       window.__togglePhotoMode = togglePhotoMode;
 
       window.addEventListener('keydown', (e) => {
@@ -11272,67 +11732,248 @@ varying vec3 vGlbLeafLocalPos;`)
             if (wheelNames.has(obj.name)) extractedWheels.push(obj);
           });
 
-          // Load Blender-sculpted Miami Street Racer standing beside the driver's door (Showroom Hero)
+          // Proper 3D Showroom Motorsport Driver (./assets/models/driver.glb + Anatomically Proportioned Sculpted Fallback)
           const racerGroup = window.__showroomRacer = new THREE.Group();
-          racerGroup.name = 'Showroom_Miami_Racer';
-          // Positioned right next to the Lamborghini driver door, angled toward camera
-          racerGroup.position.set(-1.38, 0.0, 0.28);
-          racerGroup.rotation.y = Math.PI - 0.38;
+          racerGroup.name = 'Showroom_Motorsport_Driver';
+          racerGroup.position.set(-1.46, 0.0, 0.26);
+          racerGroup.rotation.y = -0.36;
           carRoot.add(racerGroup);
 
-          parseGLB(
-            base64ToArrayBuffer(RACER_GLB_B64),
-            (rGltf) => {
-              const rScene = rGltf.scene;
-              rScene.traverse((obj) => {
+          // Procedural woven Nomex racing fabric normal/roughness texture
+          const suitFabricTex = (function makeNomexTex() {
+            const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+            const g = c.getContext('2d');
+            g.fillStyle = '#8080ff'; g.fillRect(0, 0, 128, 128);
+            for (let y = 0; y < 128; y += 4) {
+              for (let x = 0; x < 128; x += 4) {
+                g.fillStyle = ((x + y) % 8 === 0) ? '#7278ff' : '#8e88ff';
+                g.fillRect(x, y, 2, 2);
+              }
+            }
+            const t = new THREE.CanvasTexture(c);
+            t.wrapS = t.wrapT = THREE.RepeatWrapping;
+            t.repeat.set(8, 8);
+            return t;
+          })();
+
+          // Grounded contact-AO shadow pool beneath driver's boots
+          if (typeof window.__getSoftContactAoTex === 'function') {
+            const dAoGeo = new THREE.PlaneGeometry(0.95, 0.95);
+            dAoGeo.rotateX(-Math.PI * 0.5);
+            const dAoMat = new THREE.MeshBasicMaterial({
+              map: window.__getSoftContactAoTex(),
+              transparent: true, opacity: 0.72, depthWrite: false,
+              polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+            });
+            const dAo = new THREE.Mesh(dAoGeo, dAoMat);
+            dAo.position.set(0, 0.025, 0);
+            racerGroup.add(dAo);
+          }
+
+          // Anatomically proportioned sculpted 3D motorsport driver (1.78m tall, zero blocky glowing torso)
+          const sculptedDriver = (function buildSculptedMotorsportDriver() {
+            const grp = new THREE.Group();
+            grp.name = 'Sculpted_Motorsport_Driver_Fallback';
+
+            const suitMat = new THREE.MeshStandardMaterial({
+              color: 0x1b202b,
+              normalMap: suitFabricTex,
+              normalScale: new THREE.Vector2(0.45, 0.45),
+              roughness: 0.82,
+              metalness: 0.05,
+              envMap: cubeRenderTarget.texture,
+              envMapIntensity: 0.45
+            });
+            const suitWhiteMat = new THREE.MeshStandardMaterial({
+              color: 0xe6eaf0,
+              normalMap: suitFabricTex,
+              normalScale: new THREE.Vector2(0.35, 0.35),
+              roughness: 0.78,
+              metalness: 0.04
+            });
+            const suitAccentMat = new THREE.MeshStandardMaterial({
+              color: 0xe63950,
+              roughness: 0.62,
+              metalness: 0.12
+            });
+            const bootGloveMat = new THREE.MeshStandardMaterial({
+              color: 0x11141a,
+              roughness: 0.46,
+              metalness: 0.18
+            });
+            const helmetShellMat = new THREE.MeshPhysicalMaterial({
+              color: 0x101520,
+              metalness: 0.45,
+              roughness: 0.08,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.03,
+              envMap: cubeRenderTarget.texture,
+              envMapIntensity: 1.85
+            });
+            const visorMat = new THREE.MeshPhysicalMaterial({
+              color: 0x0b1629,
+              metalness: 0.94,
+              roughness: 0.02,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.01,
+              envMap: cubeRenderTarget.texture,
+              envMapIntensity: 2.35
+            });
+
+            const addMesh = (parent, geo, mat, px, py, pz, rx, ry, rz, sx, sy, sz) => {
+              const m = new THREE.Mesh(geo, mat);
+              m.position.set(px || 0, py || 0, pz || 0);
+              m.rotation.set(rx || 0, ry || 0, rz || 0);
+              m.scale.set(sx || 1, sy || 1, sz || 1);
+              m.castShadow = true;
+              m.receiveShadow = true;
+              parent.add(m);
+              return m;
+            };
+
+            // Lower body (grounded at y = 0)
+            for (const side of [-1, 1]) {
+              const lx = side * 0.115;
+              // Sculpted racing boot (sole at y = 0)
+              addMesh(grp, new THREE.SphereGeometry(0.068, 12, 10), bootGloveMat, lx, 0.055, 0.04, 0, side * -0.08, 0, 0.9, 0.75, 1.95);
+              addMesh(grp, new THREE.CylinderGeometry(0.058, 0.062, 0.16, 12), bootGloveMat, lx, 0.14, 0.0, 0, 0, 0);
+              // Calf & knee
+              addMesh(grp, new THREE.CylinderGeometry(0.072, 0.056, 0.36, 14), suitMat, lx, 0.37, -0.01, 0.04, 0, side * -0.02);
+              addMesh(grp, new THREE.SphereGeometry(0.074, 12, 10), suitMat, lx, 0.55, 0.01);
+              // Thigh
+              addMesh(grp, new THREE.CylinderGeometry(0.094, 0.074, 0.40, 14), suitMat, lx * 0.94, 0.74, 0.0, -0.03, 0, side * 0.03);
+            }
+            // Pelvis / hips + sculpted racing belt
+            addMesh(grp, new THREE.SphereGeometry(0.165, 16, 12), suitMat, 0, 0.93, 0, 0, 0, 0, 1.18, 0.78, 0.76);
+            addMesh(grp, new THREE.CylinderGeometry(0.175, 0.18, 0.055, 18), bootGloveMat, 0, 0.99, 0, 0, 0, 0, 1.08, 1, 0.72);
+
+            // Upper body group (subtle breathing / weight-shift anchor)
+            const upperGrp = new THREE.Group();
+            upperGrp.position.set(0, 1.01, 0);
+            grp.add(upperGrp);
+            grp.userData.upperBody = upperGrp;
+
+            // Contoured athletic torso (Lathe profile for smooth waist -> chest -> shoulders)
+            const torsoPts = [
+              new THREE.Vector2(0.155, 0.00),
+              new THREE.Vector2(0.168, 0.14),
+              new THREE.Vector2(0.205, 0.32),
+              new THREE.Vector2(0.212, 0.44),
+              new THREE.Vector2(0.115, 0.49),
+              new THREE.Vector2(0.075, 0.52)
+            ];
+            const torsoGeo = new THREE.LatheGeometry(torsoPts, 20);
+            addMesh(upperGrp, torsoGeo, suitMat, 0, 0.0, 0, 0, 0, 0, 1.08, 1.0, 0.68);
+            // Crisp white chest panel + coral motorsport shoulder stripes
+            addMesh(upperGrp, new THREE.CylinderGeometry(0.195, 0.162, 0.25, 16, 1, false, -0.7, 1.4), suitWhiteMat, 0, 0.29, 0.015, 0, 0, 0, 1.04, 1.0, 0.69);
+            addMesh(upperGrp, new THREE.BoxGeometry(0.32, 0.036, 0.16), suitAccentMat, 0, 0.39, 0.065);
+            // Carbon racing collar / HANS neck support
+            addMesh(upperGrp, new THREE.TorusGeometry(0.095, 0.028, 10, 18), bootGloveMat, 0, 0.495, 0.0, Math.PI * 0.5, 0, 0);
+
+            // Anatomically proportioned shoulders, arms & gloved hands (natural relaxed athletic stance)
+            for (const side of [-1, 1]) {
+              // Contoured shoulder deltoid blended smoothly into torso
+              addMesh(upperGrp, new THREE.SphereGeometry(0.072, 14, 12), suitMat, side * 0.215, 0.405, 0.0, 0, 0, 0, 0.96, 0.92, 0.96);
+              // Upper arm
+              addMesh(upperGrp, new THREE.CylinderGeometry(0.058, 0.049, 0.31, 14), suitMat, side * 0.242, 0.255, 0.01, 0.05, 0, side * -0.10);
+              // Subtle elbow guard
+              addMesh(upperGrp, new THREE.SphereGeometry(0.050, 12, 10), bootGloveMat, side * 0.256, 0.105, 0.025);
+              // Forearm angled slightly forward
+              addMesh(upperGrp, new THREE.CylinderGeometry(0.048, 0.038, 0.27, 14), suitMat, side * 0.245, -0.02, 0.075, -0.28, 0, side * 0.07);
+              // Sculpted racing glove
+              addMesh(upperGrp, new THREE.SphereGeometry(0.044, 12, 10), bootGloveMat, side * 0.232, -0.15, 0.115, 0, 0, 0, 0.85, 1.35, 0.72);
+            }
+
+            // Aerodynamic Full-Face Motorsport Helmet (clearcoat carbon shell + reflective mirror visor)
+            const headGrp = new THREE.Group();
+            headGrp.position.set(0, 0.625, 0.01);
+            upperGrp.add(headGrp);
+            grp.userData.headGrp = headGrp;
+
+            addMesh(headGrp, new THREE.SphereGeometry(0.138, 22, 18), helmetShellMat, 0, 0.01, 0, 0, 0, 0, 0.94, 1.05, 1.12);
+            // Chin bar contour
+            addMesh(headGrp, new THREE.CylinderGeometry(0.112, 0.095, 0.09, 16), helmetShellMat, 0, -0.055, 0.055, 0.22, 0, 0, 0.96, 1.0, 1.05);
+            // Aerodynamic rear helmet spoiler
+            addMesh(headGrp, new THREE.BoxGeometry(0.12, 0.032, 0.09), suitAccentMat, 0, 0.055, -0.125, -0.32, 0, 0);
+            // Tinted reflective mirror visor (dynamic HDRI reflections!)
+            addMesh(headGrp, new THREE.SphereGeometry(0.132, 18, 12, -1.05, 2.10, 1.12, 0.66), visorMat, 0, 0.012, 0.024, 0, 0, 0, 0.96, 1.0, 1.06);
+
+            return grp;
+          })();
+
+          racerGroup.add(sculptedDriver);
+          window.__racerLoaded = true;
+          window.__driverAudit = { source: 'sculpted_fallback', heightM: 1.78, visible: true };
+
+          // Load hosted ./assets/models/driver.glb via Draco-enabled GLTFLoader (normalizes to 1.78m, bottom-center y = 0)
+          (function loadHostedDriverGlb() {
+            const loader = (typeof window.__dracoGltfLoader !== 'undefined' && window.__dracoGltfLoader)
+              ? window.__dracoGltfLoader
+              : (typeof THREE.GLTFLoader !== 'undefined' ? (() => {
+                  const l = new THREE.GLTFLoader();
+                  if (typeof THREE.DRACOLoader !== 'undefined') {
+                    const draco = window.__dracoLoaderInstance || new THREE.DRACOLoader();
+                    draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+                    draco.setDecoderConfig({ type: 'js' });
+                    l.setDRACOLoader(draco);
+                    window.__dracoLoaderInstance = draco;
+                  }
+                  window.__dracoGltfLoader = l;
+                  return l;
+                })() : null);
+            if (!loader) return;
+            loader.load('./assets/models/driver.glb', (dGltf) => {
+              if (!dGltf || !dGltf.scene) return;
+              const dScene = dGltf.scene;
+              dScene.position.set(0, 0, 0);
+              dScene.rotation.set(0, 0, 0);
+              dScene.scale.set(1, 1, 1);
+              dScene.updateMatrixWorld(true);
+              const dBox = new THREE.Box3().setFromObject(dScene);
+              const dSize = new THREE.Vector3();
+              const dCenter = new THREE.Vector3();
+              dBox.getSize(dSize);
+              dBox.getCenter(dCenter);
+              if (dSize.y > 0.01) {
+                const sc = 1.78 / dSize.y;
+                dScene.scale.setScalar(sc);
+                dScene.position.set(-dCenter.x * sc, -dBox.min.y * sc, -dCenter.z * sc);
+              }
+              dScene.traverse((obj) => {
                 if (!obj.isMesh) return;
                 obj.castShadow = true;
                 obj.receiveShadow = true;
-                const mn = (obj.material && obj.material.name) ? obj.material.name : '';
-                if (mn === 'Racer_Helmet') {
+                const mat = obj.material;
+                if (!mat) return;
+                const nm = ((obj.name || '') + ' ' + (mat.name || '')).toLowerCase();
+                if (/visor|glass|shield/.test(nm)) {
                   obj.material = new THREE.MeshPhysicalMaterial({
-                    color: 0x10131a, metalness: 0.55, roughness: 0.07,
-                    clearcoat: 1.0, clearcoatRoughness: 0.03,
-                    envMap: cubeRenderTarget.texture, envMapIntensity: 1.65
-                  });
-                } else if (mn === 'Racer_Visor') {
-                  obj.material = new THREE.MeshPhysicalMaterial({
-                    color: 0x0a1324, metalness: 0.94, roughness: 0.02,
+                    color: 0x0a1526, metalness: 0.94, roughness: 0.02,
                     clearcoat: 1.0, clearcoatRoughness: 0.01,
-                    envMap: cubeRenderTarget.texture, envMapIntensity: 2.15
+                    envMap: cubeRenderTarget.texture, envMapIntensity: 2.3
                   });
-                } else if (mn === 'Racer_NeonCyan') {
-                  obj.material = new THREE.MeshStandardMaterial({
-                    color: 0x22e8ff, emissive: 0x00f0ff, emissiveIntensity: 3.1,
-                    roughness: 0.2, toneMapped: false
-                  });
-                } else if (mn === 'Racer_NeonMagenta') {
-                  obj.material = new THREE.MeshStandardMaterial({
-                    color: 0xff3b9a, emissive: 0xff1f8f, emissiveIntensity: 2.8,
-                    roughness: 0.2, toneMapped: false
-                  });
-                } else if (mn === 'Racer_Leather' || mn === 'Racer_LeatherTrim') {
-                  obj.material = new THREE.MeshPhysicalMaterial({
-                    color: mn === 'Racer_Leather' ? 0x14161c : 0x1e212a,
-                    metalness: 0.14, roughness: 0.42,
-                    clearcoat: 0.28, clearcoatRoughness: 0.45,
-                    envMap: cubeRenderTarget.texture, envMapIntensity: 0.85
-                  });
-                } else if (mn === 'Racer_Denim') {
-                  obj.material = new THREE.MeshStandardMaterial({
-                    color: 0x182030, roughness: 0.88, metalness: 0.02
-                  });
-                } else if (mn === 'Racer_Gloves') {
-                  obj.material = new THREE.MeshStandardMaterial({
-                    color: 0x111318, roughness: 0.36, metalness: 0.22
-                  });
+                } else if (/helmet/.test(nm)) {
+                  mat.roughness = Math.min(0.14, mat.roughness || 0.10);
+                  mat.metalness = Math.max(0.35, mat.metalness || 0.45);
+                  mat.envMap = cubeRenderTarget.texture;
+                  mat.envMapIntensity = 1.8;
+                } else {
+                  mat.roughness = Math.max(0.68, mat.roughness || 0.80);
+                  if (!mat.normalMap) {
+                    mat.normalMap = suitFabricTex;
+                    mat.normalScale = new THREE.Vector2(0.35, 0.35);
+                  }
                 }
               });
-              racerGroup.add(rScene);
-              window.__racerLoaded = true;
-            },
-            (err) => { console.warn('Racer GLB parse skipped:', err); }
-          );
+              sculptedDriver.visible = false;
+              racerGroup.add(dScene);
+              window.__driverAudit = { source: 'driver.glb', heightM: 1.78, visible: true };
+              console.log('[GLB] Loaded: driver.glb height: 1.78m');
+            }, undefined, (err) => {
+              const msg = (err && (err.message || (err.target && err.target.statusText))) || String(err || 'Not found');
+              console.warn('[GLB] Fallback sculpted driver active (driver.glb):', msg);
+            });
+          })();
 
                     // Clone full Terzo Millennio (including all 4 wheels) BEFORE reparenting player wheels
           window.__terzoTemplate = carScene.clone(true);
@@ -15179,10 +15820,17 @@ varying vec3 vGlbLeafLocalPos;`)
           }
           if (window.__showroomRacer) {
             window.__showroomRacer.visible = true;
-            const bt = performance.now() * 0.0018;
-            // Subtle confident idle breathing & weight shift
-            window.__showroomRacer.position.y = Math.sin(bt) * 0.012;
-            window.__showroomRacer.rotation.z = Math.sin(bt * 0.65) * 0.012;
+            const bt = performance.now() * 0.0017;
+            // Subtle natural idle breathing & slight weight shift (feet stay grounded at y = 0)
+            window.__showroomRacer.position.y = 0.0;
+            window.__showroomRacer.rotation.z = Math.sin(bt * 0.55) * 0.010;
+            const fb = window.__showroomRacer.getObjectByName('Sculpted_Motorsport_Driver_Fallback');
+            if (fb && fb.visible && fb.userData.upperBody) {
+              fb.userData.upperBody.position.y = 1.01 + Math.sin(bt * 1.45) * 0.009;
+              if (fb.userData.headGrp) {
+                fb.userData.headGrp.rotation.y = Math.sin(bt * 0.42) * 0.08;
+              }
+            }
           }
           // Position showroom hero lights relative to the car & racer
           showroomKeyLight.position.set(carState.pos.x + Math.sin(carState.yaw + 0.5) * 4.2, carState.pos.y + 2.8, carState.pos.z + Math.cos(carState.yaw + 0.5) * 4.2);
@@ -15235,6 +15883,7 @@ varying vec3 vGlbLeafLocalPos;`)
           photoModeState.dist += (photoModeState.targetDist - photoModeState.dist) * k;
           photoModeState.heightOffset += (photoModeState.targetHeightOffset - photoModeState.heightOffset) * k;
           photoModeState.fov += (photoModeState.targetFov - photoModeState.fov) * k;
+          photoModeState.roll += (photoModeState.targetRoll - photoModeState.roll) * k;
 
           const horiz = Math.cos(photoModeState.pitch) * photoModeState.dist;
           const lookY = carState.pos.y + photoModeState.heightOffset;
@@ -15245,6 +15894,16 @@ varying vec3 vGlbLeafLocalPos;`)
             carState.pos.z + Math.cos(photoModeState.yaw) * horiz
           );
           camera.lookAt(carState.pos.x, lookY, carState.pos.z);
+          if (Math.abs(photoModeState.roll) > 0.01) {
+            camera.rotateZ(THREE.MathUtils.degToRad(photoModeState.roll));
+          }
+          if (window.__fxaaPass && window.__fxaaPass.uniforms && window.__fxaaPass.uniforms.uDofCenter) {
+            const pProj = new THREE.Vector3(carState.pos.x, carState.pos.y + 0.82, carState.pos.z).project(camera);
+            window.__fxaaPass.uniforms.uDofCenter.value.set(
+              Math.max(0.1, Math.min(0.9, pProj.x * 0.5 + 0.5)),
+              Math.max(0.1, Math.min(0.9, pProj.y * 0.5 + 0.5))
+            );
+          }
           cinCam.followInit = false;
           camPosCurrent.copy(camera.position);
           camLookCurrent.set(carState.pos.x, lookY, carState.pos.z);
