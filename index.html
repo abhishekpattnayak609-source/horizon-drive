@@ -4519,10 +4519,8 @@
           cabinInst.instanceMatrix.needsUpdate = true;
           scene.add(hullInst);
           scene.add(cabinInst);
-          if (mastInst && sailInst) {
-            mastInst.instanceMatrix.needsUpdate = true;
+          if (sailInst) {
             sailInst.instanceMatrix.needsUpdate = true;
-            scene.add(mastInst);
             scene.add(sailInst);
           }
           window.__buoyantYachts = { list: yachtPlacements, hullInst, cabinInst, sailboats, mastInst, sailInst };
@@ -4844,8 +4842,8 @@
             new THREE.Vector3(0, 9.00, -1.75),
             new THREE.Vector3(0, 8.84, -2.75)
           ]);
-          const armFrontGeo = new THREE.TubeGeometry(armCurveFront, 18, 0.072, 10, false);
-          const armBackGeo = new THREE.TubeGeometry(armCurveBack, 18, 0.066, 10, false);
+          const armFrontGeo = new THREE.TubeGeometry(armCurveFront, 18, 0.105, 10, false);
+          const armBackGeo = new THREE.TubeGeometry(armCurveBack, 18, 0.095, 10, false);
 
           // Sculpted Aerodynamic Cobra-Head Luminaire Housing (Extruded tapered shell!)
           const lumShape = new THREE.Shape();
@@ -4866,11 +4864,11 @@
           const lensGeo = new THREE.BoxGeometry(0.42, 0.06, 0.90);
 
           const lampAlumMat = window.__lampAlumMat = new THREE.MeshStandardMaterial({
-            color: 0x3b4452,
-            metalness: 0.92,
-            roughness: 0.24,
+            color: 0x738194,
+            metalness: 0.78,
+            roughness: 0.30,
             roughnessMap: alumRoughTex,
-            envMapIntensity: 1.75
+            envMapIntensity: 1.45
           });
           const lampPedestalMat = new THREE.MeshStandardMaterial({
             color: 0xbcb5aa,
@@ -6127,6 +6125,25 @@
         zone: 0,
         pitchVisual: 0,
         rollVisual: 0,
+        pitchVel: 0,
+        rollVel: 0,
+        suspY: 0,
+        suspVelY: 0,
+        prevRoadY: 0,
+        prevRoadVelY: 0,
+        roadYInit: false,
+        gear: 1,
+        gearIdx: 0,
+        rpmNorm: 0.08,
+        shiftDip: 1.0,
+        shiftDipTimer: 0,
+        slipAngle: 0,
+        driftBlend: 0,
+        brakeHoldTime: 0,
+        yawImpulseVel: 0,
+        lastYawRate: 0,
+        isWetRoad: false,
+        wetGripMul: 1.0,
         smoothedNormal: new THREE.Vector3(0, 1, 0)
       };
 
@@ -6155,6 +6172,23 @@
         carState.visualYaw = carState.yaw;
         carState.rollVisual = 0;
         carState.pitchVisual = 0;
+        carState.rollVel = 0;
+        carState.pitchVel = 0;
+        carState.suspY = 0;
+        carState.suspVelY = 0;
+        carState.prevRoadY = s.y + 0.14;
+        carState.prevRoadVelY = 0;
+        carState.roadYInit = true;
+        carState.gear = 1;
+        carState.gearIdx = 0;
+        carState.rpmNorm = 0.08;
+        carState.shiftDip = 1.0;
+        carState.shiftDipTimer = 0;
+        carState.slipAngle = 0;
+        carState.driftBlend = 0;
+        carState.brakeHoldTime = 0;
+        carState.yawImpulseVel = 0;
+        carState.lastYawRate = 0;
         carState.prevSpeed = 0;
         carState.smoothedAccel = 0;
         carState.steerAngle = 0;
@@ -6790,14 +6824,13 @@
         const nitroNow = Boolean(keys.nitro && !inLobby && carState.speed > 4);
         const brakingHard = Boolean(!inLobby && keys.down && carState.speed > 6);
 
-        // Simulated 6-gear RPM curve + crisp gear-shift RPM dip
-        let gIdx = 0;
-        for (let g = 0; g < GEAR_BANDS_KMH.length - 1; g++) {
-          if (absKmh >= GEAR_BANDS_KMH[g]) gIdx = g;
+        // Physics-synced 6-gear RPM curve + crisp gear-shift torque/RPM dip
+        let gIdx = (typeof carState.gearIdx === 'number') ? carState.gearIdx : 0;
+        let rpmNorm = (typeof carState.rpmNorm === 'number') ? carState.rpmNorm : 0;
+        if (inLobby) {
+          gIdx = 0;
+          rpmNorm = 0.08;
         }
-        const gLow = GEAR_BANDS_KMH[gIdx];
-        const gHigh = GEAR_BANDS_KMH[gIdx + 1];
-        let rpmNorm = Math.max(0, Math.min(1, (absKmh - gLow) / Math.max(18, gHigh - gLow)));
 
         const nowMs = performance.now();
         if (gIdx > lastGearIdx && throttleOn && absKmh > 40) {
@@ -6815,7 +6848,8 @@
         prevThrottleOn = throttleOn;
         prevNitroOn = nitroNow;
 
-        const shiftDip = (nowMs < gearShiftDropUntilMs) ? 0.84 : 1.0;
+        const physShiftDip = (typeof carState.shiftDip === 'number') ? carState.shiftDip : 1.0;
+        const shiftDip = Math.min(physShiftDip, (nowMs < gearShiftDropUntilMs) ? 0.84 : 1.0);
 
         // Per-car harmonic frequencies, whine/turbo spool & RPM-tracked lowpass cutoff
         const rawBase = inLobby
@@ -7738,8 +7772,13 @@
               return;
             }
 
-            // Hide legacy plain white roadside poles/lights from world.glb so only upgraded curved coastal streetlamps render
-            if (obj.name === 'Roadside_Lights' || obj.name === 'Roadside_Poles' || /street.?lamp|light.?pole/i.test(obj.name)) {
+            // Hide legacy roadside poles, metal struts, and lights from world.glb so only upgraded curved coastal streetlamps render (zero stray thin poles/wires in sky)
+            if (
+              obj.name === 'Roadside_Lights' ||
+              obj.name === 'Roadside_Poles' ||
+              obj.name === 'Roadside_Metal' ||
+              /street.?lamp|light.?pole|cable|wire|antenna/i.test(obj.name)
+            ) {
               obj.visible = false;
               return;
             }
@@ -9196,13 +9235,6 @@
               polygonOffsetFactor: -2,
               polygonOffsetUnits: -2
             });
-            const bridgeCableMat = new THREE.MeshStandardMaterial({
-              color: 0xcbd5e1,
-              metalness: 0.90,
-              roughness: 0.24,
-              envMap: cubeRenderTarget.texture,
-              envMapIntensity: 1.4
-            });
             // Recessed Deck Lighting Strips with Selective HDR Bloom (toneMapped: false)
             const bridgeLightStripMat = window.__bridgeLightStripMat = new THREE.MeshStandardMaterial({
               color: 0xe6fbff,
@@ -9277,7 +9309,6 @@
             const towerLegGeo = new THREE.BoxGeometry(1.85, 42.0, 2.35);
             const towerCrossGeo = new THREE.BoxGeometry(deckW + 3.2, 1.65, 2.1);
             const towerCrownGeo = new THREE.BoxGeometry(deckW + 3.6, 0.45, 2.3);
-            const cableGeo = new THREE.CylinderGeometry(0.065, 0.065, 1.0, 6);
 
             // Collect pier bent indices & twin cable-stay tower indices
             const pierIndices = [];
@@ -9303,9 +9334,6 @@
             const towerCrossInst = new THREE.InstancedMesh(towerCrossGeo, bridgeConcreteMat, nTowers * 2);
             const towerCrownInst = new THREE.InstancedMesh(towerCrownGeo, bridgeTowerBeaconMat, nTowers);
 
-            // 8 cable pairs per side per tower (4 fore + 4 aft on left & right = 16 cables per tower)
-            const cablesPerTower = 16;
-            const cableInst = new THREE.InstancedMesh(cableGeo, bridgeCableMat, nTowers * cablesPerTower);
 
             const dObj = new THREE.Object3D();
             const pA = new THREE.Vector3(), pB = new THREE.Vector3(), mid = new THREE.Vector3();
@@ -9457,32 +9485,6 @@
               dObj.updateMatrix();
               towerCrownInst.setMatrixAt(ti, dObj.matrix);
 
-              // Stayed Steel Cables fanning fore & aft from each tower leg to the deck edge
-              const offsets = [-6, -4, -2, -1, 1, 2, 4, 6];
-              for (const off of offsets) {
-                const anchorIdx = Math.max(spanStart, Math.min(spanEnd, tSampleIdx + off));
-                const sa = roadSamples[anchorIdx];
-                const san = roadSamples[(anchorIdx + 1) % N];
-                const adx = san.x - sa.x, adz = san.z - sa.z;
-                const adl = Math.hypot(adx, adz) || 1;
-                const arx = -adz / adl, arz = adx / adl;
-                const tierH = towerTopY - 3.6 - (Math.abs(off) - 1) * 1.45;
-
-                for (let si = 0; si < 2; si++) {
-                  const side = si === 0 ? -1 : 1;
-                  pA.set(s.x + rx * side * towerLat, tierH, s.z + rz * side * towerLat);
-                  pB.set(sa.x + arx * side * (ROAD_HALF + 0.85), sa.y + 0.85, sa.z + arz * side * (ROAD_HALF + 0.85));
-                  mid.addVectors(pA, pB).multiplyScalar(0.5);
-                  dir.subVectors(pB, pA);
-                  const cLen = dir.length();
-                  qAlign.setFromUnitVectors(upVec, dir.clone().normalize());
-                  dObj.position.copy(mid);
-                  dObj.quaternion.copy(qAlign);
-                  dObj.scale.set(1, cLen, 1);
-                  dObj.updateMatrix();
-                  cableInst.setMatrixAt(cableIdx++, dObj.matrix);
-                }
-              }
             }
 
             // Removed ultra-thin metallic bridge cables (cableInst) so zero dark dotted diagonal streaks alias across the sky
@@ -9705,12 +9707,14 @@
           name: 'Terzo Millennio',
           shortName: 'Terzo',
           carClass: 'Hypercar',
-          topSpeed: 96,
-          accel: 94,
-          handling: 88,
-          topSpeedMul: 1.00,
-          accelMul: 1.00,
+          topSpeed: 99,
+          accel: 95,
+          handling: 89,
+          topSpeedMul: 1.05,
+          accelMul: 1.02,
           gripMul: 1.00,
+          launchMul: 1.03,
+          nitroMul: 1.14,
           defaultLivery: 0
         },
         {
@@ -9719,12 +9723,14 @@
           name: '911 GT3 RS',
           shortName: 'GT3 RS',
           carClass: 'Track',
-          topSpeed: 90,
-          accel: 92,
-          handling: 98,
-          topSpeedMul: 0.96,
-          accelMul: 0.99,
-          gripMul: 1.12,
+          topSpeed: 91,
+          accel: 93,
+          handling: 99,
+          topSpeedMul: 0.97,
+          accelMul: 1.00,
+          gripMul: 1.15,
+          launchMul: 1.02,
+          nitroMul: 1.00,
           defaultLivery: 3
         },
         {
@@ -9733,12 +9739,14 @@
           name: 'GT-R R35 Nismo',
           shortName: 'GT-R',
           carClass: 'JDM',
-          topSpeed: 93,
-          accel: 97,
-          handling: 91,
-          topSpeedMul: 0.98,
+          topSpeed: 94,
+          accel: 98,
+          handling: 92,
+          topSpeedMul: 0.99,
           accelMul: 1.06,
-          gripMul: 1.05,
+          gripMul: 1.06,
+          launchMul: 1.16,
+          nitroMul: 1.02,
           defaultLivery: 1
         },
         {
@@ -9747,12 +9755,14 @@
           name: 'SF90 Stradale',
           shortName: 'SF90',
           carClass: 'Hybrid',
-          topSpeed: 99,
-          accel: 99,
-          handling: 93,
-          topSpeedMul: 1.04,
-          accelMul: 1.05,
-          gripMul: 1.03,
+          topSpeed: 97,
+          accel: 98,
+          handling: 94,
+          topSpeedMul: 1.03,
+          accelMul: 1.06,
+          gripMul: 1.04,
+          launchMul: 1.08,
+          nitroMul: 1.06,
           defaultLivery: 2
         }
       ];
@@ -13863,7 +13873,12 @@
       let camYaw = 0;
       let lastCamDist = 6.0;
 
+      const GEAR_TORQUE_RATIOS = [1.34, 1.18, 1.04, 0.92, 0.81, 0.72];
+
       function stepPhysics(dt) {
+        // Clamp frame dt strictly <= 0.05 at start of physics to prevent tab-switch or spike jitter
+        dt = Math.max(0.0001, Math.min(dt, 0.05));
+
         const forward = tempForward.set(Math.sin(carState.yaw), 0, Math.cos(carState.yaw));
         const right = tempRight.set(Math.cos(carState.yaw), 0, -Math.sin(carState.yaw));
 
@@ -13877,9 +13892,20 @@
           carState.lateralSpeed = 0;
           carState.isDrifting = false;
           carState.isBraking = true;
+          carState.gear = 1;
+          carState.gearIdx = 0;
+          carState.rpmNorm = 0.08;
+          carState.shiftDip = 1.0;
+          carState.shiftDipTimer = 0;
+          carState.slipAngle = 0;
+          carState.driftBlend = 0;
+          carState.brakeHoldTime = 0;
+          carState.yawImpulseVel = 0;
+          carBodyGroup.position.y = 0;
           syncCarTransform();
           return;
         }
+
         const usingNitro = keys.nitro && carState.nitro > 4 && keys.up;
         carState.isNitro = usingNitro;
         if (usingNitro) carState.nitro = Math.max(0, carState.nitro - 28 * dt);
@@ -13888,36 +13914,104 @@
         if (nitroFillEl) nitroFillEl.style.width = carState.nitro.toFixed(0) + '%';
 
         const curCarSpec = getCarSpec(activeCarId);
-        const maxForwardSpeed = (usingNitro ? 88.0 : 72.0) * curCarSpec.topSpeedMul;
+        const launchMul = curCarSpec.launchMul || 1.0;
+        const nitroMul = curCarSpec.nitroMul || 1.0;
+        const isWetRoad = Boolean((typeof weatherState !== 'undefined' && weatherState.rainEnabled) || (typeof timeIndex !== 'undefined' && timeIndex === 2));
+        const wetGripMul = isWetRoad ? 0.83 : 1.0;
+        const wetBrakeMul = isWetRoad ? 0.82 : 1.0;
+        carState.isWetRoad = isWetRoad;
+        carState.wetGripMul = wetGripMul;
+
+        // 1. 6-Speed Automatic Transmission & Multi-Gear Torque Curve (Synced to Web Audio)
+        const absKmh = Math.abs(fwdSpeed) * 3.6;
+        let gIdx = carState.gearIdx || 0;
+        while (gIdx < GEAR_BANDS_KMH.length - 2 && absKmh >= GEAR_BANDS_KMH[gIdx + 1]) {
+          gIdx++;
+        }
+        while (gIdx > 0 && absKmh < GEAR_BANDS_KMH[gIdx] - 4.0) {
+          gIdx--;
+        }
+        if (gIdx > (carState.gearIdx || 0) && keys.up && absKmh > 40) {
+          carState.shiftDipTimer = 0.095; // Crisp 95ms upshift torque & RPM dip
+        }
+        carState.gearIdx = gIdx;
+        carState.gear = gIdx + 1;
+
+        const gLow = GEAR_BANDS_KMH[gIdx];
+        const gHigh = GEAR_BANDS_KMH[gIdx + 1];
+        const rpmNorm = Math.max(0, Math.min(1, (absKmh - gLow) / Math.max(18, gHigh - gLow)));
+        carState.rpmNorm = rpmNorm;
+
+        if (carState.shiftDipTimer > 0) {
+          carState.shiftDipTimer = Math.max(0, carState.shiftDipTimer - dt);
+          carState.shiftDip = 0.84;
+        } else {
+          carState.shiftDip = 1.0;
+        }
+
+        const maxForwardSpeed = (usingNitro ? 88.5 : 72.5) * curCarSpec.topSpeedMul;
         const maxReverseSpeed = 20.0;
-        const accelForce = (usingNitro ? 52.0 : 36.0) * curCarSpec.accelMul;
-        const brakeForce = 48.0;
+        const baseDriveForce = 33.5 * curCarSpec.accelMul;
+        const gearRatio = GEAR_TORQUE_RATIOS[gIdx] || 0.72;
+        const rpmTorqueBand = 0.78 + 0.34 * Math.sin(rpmNorm * Math.PI * 0.88);
+        const launchBoost = (gIdx === 0 && fwdSpeed < 22.0) ? launchMul : (gIdx === 1 ? 1.0 + (launchMul - 1.0) * 0.35 : 1.0);
+        const nitroBonus = usingNitro ? (18.5 * nitroMul) : 0.0;
+        const shiftTorqueMul = carState.shiftDip < 0.99 ? 0.62 : 1.0;
 
         let brakingVisual = false;
+        let brakeForceApplied = 0;
 
         if (keys.up) {
-          if (fwdSpeed < -1.0) { fwdSpeed += brakeForce * dt; brakingVisual = true; }
-          else {
-            const speedFactor = 1 - Math.max(0, fwdSpeed / maxForwardSpeed) * 0.42;
-            fwdSpeed += accelForce * speedFactor * dt;
+          carState.brakeHoldTime = Math.max(0, carState.brakeHoldTime - dt * 5.0);
+          if (fwdSpeed < -1.0) {
+            fwdSpeed += 48.0 * wetBrakeMul * dt;
+            brakingVisual = true;
+          } else {
+            const topTaper = Math.max(0.18, 1.0 - Math.pow(Math.max(0, fwdSpeed / maxForwardSpeed), 1.65) * 0.72);
+            const wheelDrive = (baseDriveForce * gearRatio * rpmTorqueBand * launchBoost * shiftTorqueMul + nitroBonus) * topTaper;
+            // Realistic quadratic aerodynamic drag + rolling resistance near top speed
+            const aeroDrag = 0.0036 * fwdSpeed * Math.abs(fwdSpeed);
+            const rollDrag = 0.38;
+            fwdSpeed += (wheelDrive - aeroDrag - rollDrag) * dt;
           }
         } else if (keys.down) {
-          if (fwdSpeed > 1.0) { fwdSpeed -= brakeForce * dt; brakingVisual = true; }
-          else { fwdSpeed -= 22.0 * dt; brakingVisual = true; }
+          if (fwdSpeed > 1.0) {
+            // Progressive braking: smooth initial bite ramping cleanly to full deceleration without abrupt lock-up
+            carState.brakeHoldTime = Math.min(1.0, carState.brakeHoldTime + dt);
+            const brakeProg = 0.44 + 0.56 * (1.0 - Math.exp(-carState.brakeHoldTime * 6.5));
+            const maxBrakeDecel = 50.0 * wetBrakeMul;
+            const aeroAssist = 0.0038 * fwdSpeed * fwdSpeed;
+            brakeForceApplied = maxBrakeDecel * brakeProg;
+            fwdSpeed = Math.max(0, fwdSpeed - (brakeForceApplied + aeroAssist) * dt);
+            brakingVisual = true;
+          } else {
+            carState.brakeHoldTime = 0;
+            fwdSpeed -= 22.0 * dt;
+            brakingVisual = true;
+          }
         } else {
-          const coastDrag = 0.38;
-          fwdSpeed *= Math.max(0, 1 - coastDrag * dt);
-          if (Math.abs(fwdSpeed) < 0.08) fwdSpeed = 0;
+          carState.brakeHoldTime = Math.max(0, carState.brakeHoldTime - dt * 4.5);
+          // Natural engine braking + quadratic aerodynamic drag when lifting off throttle
+          if (Math.abs(fwdSpeed) > 0.08) {
+            const dirSignC = fwdSpeed >= 0 ? 1 : -1;
+            const engineBrake = 1.35 + rpmNorm * 2.1;
+            const aeroCoast = 0.0042 * fwdSpeed * fwdSpeed;
+            const decel = (engineBrake + aeroCoast) * dt;
+            if (Math.abs(fwdSpeed) <= decel) fwdSpeed = 0;
+            else fwdSpeed -= dirSignC * decel;
+          } else {
+            fwdSpeed = 0;
+          }
         }
 
         if (keys.handbrake) {
           brakingVisual = true;
-          fwdSpeed *= Math.max(0, 1 - 0.78 * dt);
+          fwdSpeed *= Math.max(0, 1.0 - (0.72 * wetBrakeMul) * dt);
         }
 
         fwdSpeed = Math.max(-maxReverseSpeed, Math.min(maxForwardSpeed, fwdSpeed));
 
-        // Ultra-responsive steering (+45% ramp-in, +35% self-centering, +25% overall yaw authority & tighter cornering grip)
+        // 2. Snappy Steering + Responsive Slip-Angle Tire Model & Controlled Drift Physics
         const speedMag = Math.abs(fwdSpeed);
         const steerInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
         const speedSteerCurve = 1.0 / (1.0 + speedMag * 0.0135);
@@ -13925,23 +14019,73 @@
         const steerRate = Math.abs(steerInput) > 0.01 ? 21.8 : 23.0; // Near-instant turn-in & crisp self-centering return
         carState.steerAngle += (targetSteer - carState.steerAngle) * (1 - Math.exp(-steerRate * dt));
 
+        // Slip angle & smooth transition between planted front-end grip and controllable power slide
+        const rawSlip = speedMag > 1.5 ? Math.atan2(latSpeed, Math.max(2.0, speedMag)) : 0;
+        carState.slipAngle = rawSlip;
+        const absSlip = Math.abs(rawSlip);
+
+        const highSpeedSnapDrift = !keys.handbrake && speedMag > 36.0 && Math.abs(steerInput) > 0.5 && Math.abs(carState.steerAngle) > 0.145;
+        const wantSlide = (keys.handbrake && speedMag > 7.5) || highSpeedSnapDrift || absSlip > 0.17;
+        const targetDriftBlend = keys.handbrake ? 1.0 : (highSpeedSnapDrift ? 0.58 : (absSlip > 0.17 ? Math.min(0.75, absSlip * 2.4) : 0.0));
+        const driftBlendRate = wantSlide ? 7.5 : 5.2;
+        carState.driftBlend += (targetDriftBlend - carState.driftBlend) * (1 - Math.exp(-driftBlendRate * dt));
+
+        // Counter-steer detection: steering into the direction of the rear slide
+        const isCounterSteer = Math.abs(steerInput) > 0 && (steerInput * latSpeed > 0.35);
+
+        let frameYawRate = 0;
         if (speedMag > 0.25) {
           const dirSign = fwdSpeed >= 0 ? 1 : -1;
           const turnAuthority = Math.min(1, speedMag / 4.6);
           const highSpeedExcess = Math.max(0, speedMag - 44.0);
           const highSpeedPlanted = 1 / (1 + speedMag * 0.0120 + highSpeedExcess * 0.0125);
-          const driftBoost = keys.handbrake ? 1.58 : 1.0;
-          carState.yaw += carState.steerAngle * 4.19 * turnAuthority * highSpeedPlanted * driftBoost * dirSign * dt;
+          const driftYawBoost = 1.0 + carState.driftBlend * (keys.handbrake ? 0.56 : 0.22);
+          const gripTurnFactor = 0.94 + (curCarSpec.gripMul - 1.0) * 0.45;
+          const wetTurnFactor = isWetRoad ? 0.94 : 1.0;
 
-          if (keys.handbrake && Math.abs(steerInput) > 0 && speedMag > 7) {
-            latSpeed += -steerInput * 17.0 * dt;
+          // Natural counter-steer stabilization during drifts so wide slides hold cleanly without spinning out
+          const counterSteerYawDamp = (isCounterSteer && carState.driftBlend > 0.2) ? 0.72 : 1.0;
+          frameYawRate = carState.steerAngle * 4.19 * turnAuthority * highSpeedPlanted * driftYawBoost * gripTurnFactor * wetTurnFactor * counterSteerYawDamp * dirSign;
+
+          // Gentle self-aligning torque from slip angle so the tail naturally tracks through wide curves
+          if (carState.driftBlend > 0.15 && absSlip > 0.08 && !keys.handbrake) {
+            frameYawRate -= Math.sign(rawSlip) * Math.min(0.42, absSlip * 0.85) * 0.35;
+          }
+
+          carState.yaw += frameYawRate * dt;
+
+          // Initiate rear-end power slide smoothly on handbrake or hard high-speed corner entry
+          if (keys.handbrake && Math.abs(steerInput) > 0 && speedMag > 7.5) {
+            const slideKick = (isWetRoad ? 19.2 : 17.2) * (1.0 - Math.min(0.45, absSlip * 1.1));
+            latSpeed += -steerInput * slideKick * dt;
+          } else if (highSpeedSnapDrift) {
+            const snapKick = (isWetRoad ? 7.8 : 5.4) * (1.0 - Math.min(0.5, absSlip * 1.6));
+            latSpeed += -steerInput * snapKick * dt;
           }
         }
 
-        // Tighter cornering lateral grip + snappy handbrake drift with fast counter-steer recovery
-        const isCounterSteer = keys.handbrake && Math.abs(steerInput) > 0 && (steerInput * latSpeed > 0);
-        const lateralGrip = keys.handbrake ? (isCounterSteer ? 4.4 : 1.45) : (12.2 * curCarSpec.gripMul);
-        latSpeed *= Math.max(0, 1 - lateralGrip * dt);
+        // Apply damped collision yaw impulse velocity (from glancing OBB side-swipes)
+        if (Math.abs(carState.yawImpulseVel) > 0.001) {
+          carState.yaw += carState.yawImpulseVel * dt;
+          frameYawRate += carState.yawImpulseVel;
+          carState.yawImpulseVel *= Math.exp(-9.5 * dt);
+          if (Math.abs(carState.yawImpulseVel) < 0.002) carState.yawImpulseVel = 0;
+        }
+        carState.lastYawRate = frameYawRate;
+
+        // Slip-angle tire grip curve: planted at low slip, progressive controllable slide at high slip, wet-road modulated
+        const baseGrip = 12.4 * curCarSpec.gripMul * wetGripMul;
+        const slideGrip = (isCounterSteer ? 4.8 : 1.65) * wetGripMul;
+        const slipDropoff = 1.0 / (1.0 + Math.pow(absSlip / 0.32, 1.8) * 0.65);
+        const lateralGrip = baseGrip * (1.0 - carState.driftBlend) * slipDropoff + slideGrip * carState.driftBlend;
+        latSpeed *= Math.exp(-lateralGrip * dt);
+        latSpeed = Math.max(-24.0, Math.min(24.0, latSpeed));
+
+        // Subtle longitudinal tire scrub proportional to slip angle during hard drifts
+        if (absSlip > 0.14 && speedMag > 12.0) {
+          const scrub = Math.min(0.32, Math.sin(absSlip) * Math.sin(absSlip) * 0.95);
+          fwdSpeed *= Math.max(0.88, 1.0 - scrub * dt);
+        }
 
         const newFwdX = Math.sin(carState.yaw), newFwdZ = Math.cos(carState.yaw);
         const newRightX = Math.cos(carState.yaw), newRightZ = -Math.sin(carState.yaw);
@@ -13952,10 +14096,7 @@
         carState.pos.x += carState.vel.x * dt;
         carState.pos.z += carState.vel.z * dt;
 
-        // Clamp frame dt strictly <= 0.05 inside physics to prevent tab-switch or spike jitter
-        dt = Math.max(0.0001, Math.min(dt, 0.05));
-
-        // SOLID INVISIBLE COLLISION GUARDRAILS ALONG BOTH EDGES OF THE HIGHWAY LOOP (Smooth Curb Slide, Zero Bounce Oscillation)
+        // SOLID INVISIBLE COLLISION GUARDRAILS ALONG BOTH EDGES OF THE HIGHWAY LOOP (Smooth Forgiving Curb Glide, Zero Bounce)
         const q = queryNearestRoad(carState.pos.x, carState.pos.z);
         const MAX_LAT = Math.max(5.2, ROAD_HALF - 2.15); // Strict roadHalfWidth - carHalfWidth clamp: zero curb/sidewalk clipping
         if (q.sample) {
@@ -13966,7 +14107,7 @@
             carState.pos.x -= q.rx * sign * excess;
             carState.pos.z -= q.rz * sign * excess;
 
-            // Zero out ONLY the outward lateral velocity component (1.0x) and slide smoothly along the curb
+            // Zero out ONLY the outward lateral velocity component (1.0x) and glide smoothly along the rail
             const nx = q.rx * sign, nz = q.rz * sign;
             const vOut = carState.vel.x * nx + carState.vel.z * nz;
             if (vOut > 0) {
@@ -13974,21 +14115,21 @@
               if (vOut > 1.6 && Math.abs(carState.speed) > 10 && nowB - lastBarrierAudioMs > 350) {
                 lastBarrierAudioMs = nowB;
                 if (typeof playCollisionAudio === 'function') playCollisionAudio(Math.min(1.1, vOut / 18), vOut < 4.5);
-                // Zero camera shake on curb slides — smooth glide along barrier
+                // Zero camera shake on curb glides
               }
               carState.vel.x -= nx * vOut;
               carState.vel.z -= nz * vOut;
-              const slideDrag = Math.max(0.94, 1.0 - 0.75 * dt);
+              // Forgiving speed scrub while gliding along guardrail (no dead stop, no bounce oscillation)
+              const slideDrag = Math.max(0.96, 1.0 - 0.55 * dt);
               carState.vel.multiplyScalar(slideDrag);
               fwdSpeed = carState.vel.dot(tempForward.set(newFwdX, 0, newFwdZ));
               latSpeed = carState.vel.dot(tempRight.set(newRightX, 0, newRightZ));
             }
           }
 
-          // LOCK Y-HEIGHT, PITCH & ROLL SMOOTHLY TO THE ROAD SPLINE SURFACE
+          // LOCK Y-HEIGHT, PITCH & ROLL SMOOTHLY TO THE ROAD SPLINE SURFACE (All 4 wheels cleanly planted)
           const clampedLat = Math.max(-MAX_LAT, Math.min(MAX_LAT, q.latOff));
           const targetY = q.sample.y + 0.14 + Math.sin(q.sample.bank) * clampedLat;
-          // Lock car Y cleanly to asphalt surface (zero sinking into curb/sidewalk)
           carState.pos.y = targetY;
           carState.onRoad = true;
           carState.zone = q.sample.zone;
@@ -14007,12 +14148,15 @@
         carState.speed = fwdSpeed;
         carState.lateralSpeed = latSpeed;
         carState.isBraking = brakingVisual;
-        carState.isDrifting = (keys.handbrake && speedMag > 10 && Math.abs(latSpeed) > 2.2) || Math.abs(latSpeed) > 6.5;
+        carState.isDrifting = (keys.handbrake && speedMag > 10 && Math.abs(latSpeed) > 2.0) || (absSlip > 0.16 && speedMag > 16) || Math.abs(latSpeed) > 5.8;
 
-        // Decoupled critically damped visual mesh transform & realistic chassis weight transfer (zero frame-to-frame micro-stutter)
+        // Decoupled critically damped visual mesh transform (zero frame-to-frame micro-stutter, zero camera vibration)
         if (!carState.visualInit || carState.visualPos.distanceToSquared(carState.pos) > 36) {
           carState.visualPos.copy(carState.pos);
           carState.visualInit = true;
+          carState.prevRoadY = carState.pos.y;
+          carState.prevRoadVelY = 0;
+          carState.roadYInit = true;
         } else {
           const posAlphaXZ = 1 - Math.exp(-34 * dt);
           const posAlphaY = 1 - Math.exp(-24 * dt);
@@ -14026,19 +14170,59 @@
         while (dVisYaw < -Math.PI) dVisYaw += Math.PI * 2;
         carState.visualYaw += dVisYaw * (1 - Math.exp(-28 * dt));
 
-        // Realistic chassis weight transfer: gentle nose lift on hard accel/Nitro, subtle nose dip on braking, smooth cornering roll
+        // 3. Critically Damped Spring-Damper Chassis Suspension & Weight Transfer
         const rawAccel = (fwdSpeed - (carState.prevSpeed || 0)) / Math.max(dt, 0.004);
         carState.prevSpeed = fwdSpeed;
-        carState.smoothedAccel += (rawAccel - carState.smoothedAccel) * (1 - Math.exp(-6.5 * dt));
-        const accelNorm = Math.max(-1.0, Math.min(1.0, carState.smoothedAccel / 26.0));
-        const latFactor = Math.max(-1.2, Math.min(1.2, carState.steerAngle * Math.min(speedMag / 22, 1.35) + (latSpeed / 24.0) * 0.35));
+        carState.smoothedAccel += (rawAccel - carState.smoothedAccel) * (1 - Math.exp(-7.5 * dt));
+        const accelNorm = Math.max(-1.2, Math.min(1.2, carState.smoothedAccel / 24.0));
 
-        const targetRoll = -latFactor * 0.088;
+        // Lateral G-force from yaw rate * forward speed + lateral slip
+        const latG = Math.max(-1.6, Math.min(1.6, (fwdSpeed * frameYawRate) / 19.0 + (latSpeed / 26.0) * 0.35));
+
+        // Vertical road elevation change acceleration (Coast Bridge climbs, crests & descents)
+        if (!carState.roadYInit) {
+          carState.prevRoadY = carState.pos.y;
+          carState.prevRoadVelY = 0;
+          carState.roadYInit = true;
+        }
+        const roadVelY = (carState.pos.y - carState.prevRoadY) / Math.max(dt, 0.004);
+        const clampedRoadVelY = Math.max(-12, Math.min(12, roadVelY));
+        const roadAccelY = Math.max(-25, Math.min(25, (clampedRoadVelY - carState.prevRoadVelY) / Math.max(dt, 0.004)));
+        carState.prevRoadY = carState.pos.y;
+        carState.prevRoadVelY += (clampedRoadVelY - carState.prevRoadVelY) * (1 - Math.exp(-16 * dt));
+
+        // Critically damped vertical chassis heave spring-damper (carBodyGroup.position.y while wheels stay planted)
+        const targetSuspY = Math.max(-0.075, Math.min(0.055,
+          -roadAccelY * 0.0042
+          - Math.max(0, accelNorm) * 0.018
+          - (usingNitro ? 0.014 : 0)
+          + (brakingVisual ? Math.min(0.014, Math.max(0, -accelNorm) * 0.012) : 0)
+        ));
+        const suspOmega = 13.0;
+        const suspZeta = 0.96;
+        const suspForce = (targetSuspY - carState.suspY) * (suspOmega * suspOmega) - carState.suspVelY * (2.0 * suspZeta * suspOmega);
+        carState.suspVelY += suspForce * dt;
+        carState.suspY = Math.max(-0.085, Math.min(0.065, carState.suspY + carState.suspVelY * dt));
+        carBodyGroup.position.y = carState.suspY;
+
+        // Critically damped spring-damper roll (lateral G) & pitch (launch/Nitro squat & braking nose dive)
+        const targetRoll = -latG * 0.072;
         const targetPitch = brakingVisual
-          ? Math.min(0.036, 0.018 + Math.max(0, -accelNorm) * 0.018)
-          : (accelNorm > 0.05 || usingNitro ? -Math.min(0.030, Math.max(0, accelNorm) * 0.018 + (usingNitro ? 0.012 : 0)) : 0);
-        carState.rollVisual += (targetRoll - carState.rollVisual) * (1 - Math.exp(-7.2 * dt));
-        carState.pitchVisual += (targetPitch - carState.pitchVisual) * (1 - Math.exp(-7.0 * dt));
+          ? Math.min(0.048, 0.014 + Math.max(0, -accelNorm) * 0.032)
+          : ((accelNorm > 0.04 || usingNitro)
+            ? -Math.min(0.044, Math.max(0, accelNorm) * 0.026 + (usingNitro ? 0.016 : 0))
+            : 0);
+
+        const bodyOmega = 10.5;
+        const bodyZeta = 0.94;
+        const rollAcc = (targetRoll - carState.rollVisual) * (bodyOmega * bodyOmega) - carState.rollVel * (2.0 * bodyZeta * bodyOmega);
+        carState.rollVel += rollAcc * dt;
+        carState.rollVisual += carState.rollVel * dt;
+
+        const pitchAcc = (targetPitch - carState.pitchVisual) * (bodyOmega * bodyOmega) - carState.pitchVel * (2.0 * bodyZeta * bodyOmega);
+        carState.pitchVel += pitchAcc * dt;
+        carState.pitchVisual += carState.pitchVel * dt;
+
         carBodyGroup.rotation.z = carState.rollVisual;
         carBodyGroup.rotation.x = carState.pitchVisual;
 
@@ -15892,6 +16076,43 @@
         if (notify) showToast(weatherState.rainEnabled ? 'Miami Tropical Rain: ON' : 'Miami Tropical Rain: OFF');
       }
 
+            window.__physicsUpgradeAudit = function() {
+        const spec = getCarSpec(activeCarId);
+        return {
+          carId: activeCarId,
+          topSpeedMul: spec.topSpeedMul,
+          accelMul: spec.accelMul,
+          gripMul: spec.gripMul,
+          launchMul: spec.launchMul || 1.0,
+          nitroMul: spec.nitroMul || 1.0,
+          speedKmh: +(carState.speed * 3.6).toFixed(2),
+          latSpeed: +carState.lateralSpeed.toFixed(3),
+          gear: carState.gear,
+          rpmNorm: +carState.rpmNorm.toFixed(3),
+          shiftDip: +carState.shiftDip.toFixed(3),
+          slipAngleDeg: +(carState.slipAngle * 180 / Math.PI).toFixed(2),
+          driftBlend: +carState.driftBlend.toFixed(3),
+          isDrifting: !!carState.isDrifting,
+          isBraking: !!carState.isBraking,
+          brakeHoldTime: +carState.brakeHoldTime.toFixed(3),
+          isWetRoad: !!carState.isWetRoad,
+          wetGripMul: +carState.wetGripMul.toFixed(3),
+          suspY: +carState.suspY.toFixed(4),
+          bodyPosY: +carBodyGroup.position.y.toFixed(4),
+          pitchVisual: +carState.pitchVisual.toFixed(4),
+          rollVisual: +carState.rollVisual.toFixed(4),
+          yawImpulseVel: +carState.yawImpulseVel.toFixed(4),
+          microShakeAmp: (typeof cinCam !== 'undefined' && typeof cinCam.microShakeAmp === 'number') ? cinCam.microShakeAmp : 0,
+          bridgeCableCount: window.__rebuiltBridgeData ? window.__rebuiltBridgeData.cableCount : 0
+        };
+      };
+      window.__jumpToCoastBridge = function() {
+        const idx = (window.__rebuiltBridgeData && window.__rebuiltBridgeData.spanStart) ? (window.__rebuiltBridgeData.spanStart + 4) : 64;
+        placeCarAtSample(idx);
+        syncCarTransform();
+        return idx;
+      };
+
       window.__runSceneLineAudit = function() {
         let visibleLines = 0, visiblePoints = 0, wireframeMeshes = 0, visibleRings = 0;
         scene.traverse((obj) => {
@@ -16792,36 +17013,51 @@
             const shootX = -avgFwdX * 0.85 + tangX * (vRelT >= 0 ? -0.35 : 0.35) + hit.nx * 0.22;
             const shootZ = -avgFwdZ * 0.85 + tangZ * (vRelT >= 0 ? -0.35 : 0.35) + hit.nz * 0.22;
 
-            if (isHardHit) {
-              // Planted, heavyweight OBB collision response (~55% softer bounce & yaw torque)
-              const j = Math.max(1.2, (1.0 + 0.16) * closingSpeed * 0.28);
+            // Distinguish glancing side-swipes from direct nose/rear collisions for momentum-preserving deflection
+            const normalFwdAlign = Math.abs(hit.nx * lFx + hit.nz * lFz);
+            const isGlancingSwipe = (normalFwdAlign < 0.55 && closingSpeed < 7.5);
+            const arm = (hit.cx - carState.pos.x) * hit.nz - (hit.cz - carState.pos.z) * hit.nx;
+
+            if (isHardHit && !isGlancingSwipe) {
+              // Momentum-preserving heavyweight OBB impact with smooth damped yaw impulse (never dead-stops or sticks)
+              const j = Math.max(1.4, (1.0 + 0.22) * closingSpeed * 0.34);
               const impX = hit.nx * j;
               const impZ = hit.nz * j;
               const fwdImp = impX * lFx + impZ * lFz;
               const latImp = impX * lRx + impZ * lRz;
 
-              carState.speed = Math.max(-16, Math.min(78, carState.speed + fwdImp * 0.42 - Math.min(2.8, closingSpeed * 0.07)));
-              carState.lateralSpeed += latImp * 0.38;
-              const arm = (hit.cx - carState.pos.x) * hit.nz - (hit.cz - carState.pos.z) * hit.nx;
-              carState.yaw += Math.max(-0.055, Math.min(0.055, arm * j * 0.0035));
+              carState.speed = Math.max(-16, Math.min(82, carState.speed + fwdImp * 0.46 - Math.min(2.2, closingSpeed * 0.055)));
+              carState.lateralSpeed = Math.max(-18, Math.min(18, carState.lateralSpeed + latImp * 0.52));
+              carState.yawImpulseVel = Math.max(-1.4, Math.min(1.4, (carState.yawImpulseVel || 0) + arm * j * 0.042));
 
               if (r.isAI) {
                 const rFwdImp = -(impX * rFx + impZ * rFz);
-                r.speed = Math.max(8, Math.min(72, r.speed + rFwdImp * 0.45));
+                r.speed = Math.max(8, Math.min(76, r.speed + rFwdImp * 0.52));
               } else {
                 broadcastCollisionHit(r.id, -impX * 0.48, -impZ * 0.48, -hit.nx, -hit.nz, hit.cx, carState.pos.y, hit.cz, intensity, false);
               }
 
-              if (typeof window.__applyImpactShake === 'function') window.__applyImpactShake(0.028 + closingSpeed * 0.003, hit.nx);
+              if (typeof window.__applyImpactShake === 'function') window.__applyImpactShake(0.026 + closingSpeed * 0.0028, hit.nx);
               emitCollisionSparks(hit.cx, carState.pos.y, hit.cz, shootX, shootZ, (lVx + rVx) * 0.5, (lVz + rVz) * 0.5, Math.round(14 + intensity * 10), intensity);
               playCollisionAudio(intensity, false);
             } else {
-              carState.speed *= Math.max(0.92, 1.0 - 0.18 * dt);
-              emitCollisionSparks(hit.cx, carState.pos.y, hit.cz, shootX, shootZ, (lVx + rVx) * 0.5, (lVz + rVz) * 0.5, 6, Math.max(0.65, intensity));
-              if (!r.isAI) {
-                broadcastCollisionHit(r.id, -hit.nx * 0.7, -hit.nz * 0.7, -hit.nx, -hit.nz, hit.cx, carState.pos.y, hit.cz, intensity, true);
+              // Glancing side-swipe: preserve ~96% forward momentum, cleanly deflect laterally & impart slight yaw impulse
+              const swipeJ = Math.max(1.1, closingSpeed * 0.42 + hit.pen * 3.8);
+              const sImpX = hit.nx * swipeJ;
+              const sImpZ = hit.nz * swipeJ;
+              const sLatImp = sImpX * lRx + sImpZ * lRz;
+
+              carState.speed *= Math.max(0.95, 1.0 - 0.12 * dt);
+              carState.lateralSpeed = Math.max(-14, Math.min(14, carState.lateralSpeed + sLatImp * 0.58));
+              carState.yawImpulseVel = Math.max(-0.85, Math.min(0.85, (carState.yawImpulseVel || 0) + arm * swipeJ * 0.028));
+              if (r.isAI) {
+                r.speed = Math.max(8, Math.min(76, r.speed * 0.992));
               }
-              // Zero shake on soft scrapes — keep camera gliding smoothly
+              emitCollisionSparks(hit.cx, carState.pos.y, hit.cz, shootX, shootZ, (lVx + rVx) * 0.5, (lVz + rVz) * 0.5, isHardHit ? 10 : 6, Math.max(0.65, intensity));
+              if (!r.isAI) {
+                broadcastCollisionHit(r.id, -sImpX * 0.45, -sImpZ * 0.45, -hit.nx, -hit.nz, hit.cx, carState.pos.y, hit.cz, intensity, true);
+              }
+              // Zero shake on glancing side-swipes — keep camera gliding smoothly
               playCollisionAudio(Math.max(0.5, intensity), true);
             }
             lVx = lFx * carState.speed + lRx * carState.lateralSpeed;
