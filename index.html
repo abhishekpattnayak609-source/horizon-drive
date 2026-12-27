@@ -2821,17 +2821,24 @@
               uniform vec3 uHighlightTint;
               uniform float uAnamorphicStrength;
               varying vec2 vUv;
+              vec3 sanitizeHDR(vec3 c) {
+                return vec3(
+                  (c.r >= 0.0 && c.r <= 65000.0) ? min(c.r, 12.0) : 0.0,
+                  (c.g >= 0.0 && c.g <= 65000.0) ? min(c.g, 12.0) : 0.0,
+                  (c.b >= 0.0 && c.b <= 65000.0) ? min(c.b, 12.0) : 0.0
+                );
+              }
               void main() {
-                // High-Precision FXAA 3.11 Edge & Subpixel Anti-Aliasing (eliminates jagged car edges, lamp poles & window mullions)
-                vec3 rgbNW = texture2D(tDiffuse, vUv + vec2(-1.0, -1.0) * uResolution).xyz;
-                vec3 rgbNE = texture2D(tDiffuse, vUv + vec2( 1.0, -1.0) * uResolution).xyz;
-                vec3 rgbSW = texture2D(tDiffuse, vUv + vec2(-1.0,  1.0) * uResolution).xyz;
-                vec3 rgbSE = texture2D(tDiffuse, vUv + vec2( 1.0,  1.0) * uResolution).xyz;
-                vec3 rgbN  = texture2D(tDiffuse, vUv + vec2( 0.0, -1.0) * uResolution).xyz;
-                vec3 rgbS  = texture2D(tDiffuse, vUv + vec2( 0.0,  1.0) * uResolution).xyz;
-                vec3 rgbW  = texture2D(tDiffuse, vUv + vec2(-1.0,  0.0) * uResolution).xyz;
-                vec3 rgbE  = texture2D(tDiffuse, vUv + vec2( 1.0,  0.0) * uResolution).xyz;
-                vec3 rgbM  = texture2D(tDiffuse, vUv).xyz;
+                // High-Precision FXAA 3.11 Edge & Subpixel Anti-Aliasing (NaN/Inf-sanitized for HalfFloatType HDR)
+                vec3 rgbNW = sanitizeHDR(texture2D(tDiffuse, vUv + vec2(-1.0, -1.0) * uResolution).xyz);
+                vec3 rgbNE = sanitizeHDR(texture2D(tDiffuse, vUv + vec2( 1.0, -1.0) * uResolution).xyz);
+                vec3 rgbSW = sanitizeHDR(texture2D(tDiffuse, vUv + vec2(-1.0,  1.0) * uResolution).xyz);
+                vec3 rgbSE = sanitizeHDR(texture2D(tDiffuse, vUv + vec2( 1.0,  1.0) * uResolution).xyz);
+                vec3 rgbN  = sanitizeHDR(texture2D(tDiffuse, vUv + vec2( 0.0, -1.0) * uResolution).xyz);
+                vec3 rgbS  = sanitizeHDR(texture2D(tDiffuse, vUv + vec2( 0.0,  1.0) * uResolution).xyz);
+                vec3 rgbW  = sanitizeHDR(texture2D(tDiffuse, vUv + vec2(-1.0,  0.0) * uResolution).xyz);
+                vec3 rgbE  = sanitizeHDR(texture2D(tDiffuse, vUv + vec2( 1.0,  0.0) * uResolution).xyz);
+                vec3 rgbM  = sanitizeHDR(texture2D(tDiffuse, vUv).xyz);
                 vec3 luma = vec3(0.299, 0.587, 0.114);
                 float lumaNW = dot(rgbNW, luma), lumaNE = dot(rgbNE, luma);
                 float lumaSW = dot(rgbSW, luma), lumaSE = dot(rgbSE, luma);
@@ -2868,10 +2875,10 @@
                 // Subtle horizontal anamorphic lens flare streaks strictly on HDR highlights (sun, headlights, taillights, Nitro)
                 if (uAnamorphicStrength > 0.01) {
                   float hx = uResolution.x;
-                  vec3 sL1 = texture2D(tDiffuse, vUv + vec2(-12.0 * hx, 0.0)).xyz;
-                  vec3 sR1 = texture2D(tDiffuse, vUv + vec2( 12.0 * hx, 0.0)).xyz;
-                  vec3 sL2 = texture2D(tDiffuse, vUv + vec2(-28.0 * hx, 0.0)).xyz;
-                  vec3 sR2 = texture2D(tDiffuse, vUv + vec2( 28.0 * hx, 0.0)).xyz;
+                  vec3 sL1 = sanitizeHDR(texture2D(tDiffuse, vUv + vec2(-12.0 * hx, 0.0)).xyz);
+                  vec3 sR1 = sanitizeHDR(texture2D(tDiffuse, vUv + vec2( 12.0 * hx, 0.0)).xyz);
+                  vec3 sL2 = sanitizeHDR(texture2D(tDiffuse, vUv + vec2(-28.0 * hx, 0.0)).xyz);
+                  vec3 sR2 = sanitizeHDR(texture2D(tDiffuse, vUv + vec2( 28.0 * hx, 0.0)).xyz);
                   vec3 flare =
                     max(sL1 - vec3(0.96), vec3(0.0)) * 0.34 +
                     max(sR1 - vec3(0.96), vec3(0.0)) * 0.34 +
@@ -2907,7 +2914,7 @@
                 // Subtle photographic optical vignette
                 vec2 vc = vUv - 0.5;
                 float vig = 1.0 - smoothstep(0.18, 0.88, dot(vc, vc) * 2.1) * uVignette;
-                gl_FragColor = vec4(col * vig, 1.0);
+                gl_FragColor = vec4(clamp(max(col * vig, vec3(0.0)), vec3(0.0), vec3(1.0)), 1.0);
               }
             `
           };
@@ -2982,7 +2989,7 @@
           '    float st = step(0.9965, hash(floor(dir * 260.0)));',
           '    col += vec3(0.85, 0.92, 1.0) * st * starIntensity * smoothstep(0.08, 0.35, h);',
           '  }',
-          '  gl_FragColor = vec4(col, 1.0);',
+          '  gl_FragColor = vec4(clamp(max(col, vec3(0.0)), vec3(0.0), vec3(8.0)), 1.0);',
           '}'
         ].join('\n')
       });
@@ -3282,11 +3289,12 @@
           'uniform float uTime;',
           'varying vec2 vUv;',
           'void main() {',
-          '  float horiz = sin(vUv.x * 3.14159);',
+          '  float horiz = clamp(sin(clamp(vUv.x, 0.0, 1.0) * 3.14159), 0.0, 1.0);',
           '  float vert = smoothstep(0.0, 0.45, vUv.y) * smoothstep(1.0, 0.15, vUv.y);',
           '  float shimmer = 0.82 + 0.18 * sin(vUv.x * 16.0 + uTime * 0.6);',
-          '  float alpha = pow(horiz, 2.2) * vert * shimmer * uOpacity;',
-          '  gl_FragColor = vec4(uColor, alpha);',
+          '  float alpha = clamp(pow(max(horiz, 0.0001), 2.2) * smoothstep(0.0, 0.06, horiz) * vert * shimmer * uOpacity, 0.0, 1.0);',
+          '  if (alpha <= 0.001) discard;',
+          '  gl_FragColor = vec4(max(uColor, vec3(0.0)), alpha);',
           '}'
         ].join('\n')
       });
@@ -4656,7 +4664,7 @@
                 vec2 c = gl_PointCoord - 0.5;
                 float r = length(c) * 2.0;
                 if (r > 1.0) discard;
-                float soft = pow(1.0 - r, 2.0);
+                float soft = pow(max(1.0 - r, 0.0001), 2.0);
                 vec3 col = mix(vec3(0.92, 0.96, 1.0), uTint, 0.35);
                 gl_FragColor = vec4(col, soft * vAlpha);
               }
@@ -5669,7 +5677,7 @@
           'void main() {',
           '  if (uOpacity <= 0.005) discard;',
           '  float across = sin(vUv.x * 3.14159);',
-          '  float along = pow(1.0 - vUv.y, 1.75);',
+          '  float along = pow(max(1.0 - vUv.y, 0.0001), 1.75) * smoothstep(1.0, 0.92, vUv.y);',
           '  float a = across * across * along * uOpacity;',
           '  gl_FragColor = vec4(uColor, a);',
           '}'
@@ -5795,8 +5803,8 @@
           varying vec3 vViewDir;
           void main() {
             // Soft silhouette edge falloff + smooth longitudinal fade away from lens
-            float edge = pow(abs(dot(normalize(vNormalView), normalize(vViewDir))), 1.65);
-            float along = smoothstep(0.0, 0.16, 1.0 - vUv.y) * pow(vUv.y, 1.55);
+            float edge = pow(max(abs(dot(normalize(vNormalView), normalize(vViewDir))), 0.0001), 1.65);
+            float along = smoothstep(0.0, 0.16, 1.0 - vUv.y) * pow(max(vUv.y, 0.0001), 1.55) * smoothstep(0.0, 0.04, vUv.y);
             float alpha = edge * along * uOpacity;
             if (alpha < 0.002) discard;
             gl_FragColor = vec4(uColor, alpha);
@@ -7756,25 +7764,25 @@
                     vec3 waterBody = mix(uDeepColor, uShallowColor, shallowMix);
                     // Sunlit tropical turquoise subsurface wave-crest scatter (glows on backlit rolling swells in Day/Sunset)
                     float dayLift = 1.0 - uNightMode * 0.72;
-                    float sss = pow(max(0.0, dot(V, -uSunDir + N * 0.42)), 2.4) * max(0.0, vWaveH + 0.48) * 0.78 * dayLift;
+                    float sss = pow(max(0.0001, dot(V, -uSunDir + N * 0.42)), 2.4) * max(0.0, vWaveH + 0.48) * 0.78 * dayLift;
                     waterBody += uShallowColor * mix(uSunColor, vec3(0.18, 0.98, 1.0), 0.55) * sss;
                     waterBody += vec3(0.02, 0.11, 0.16) * (0.35 + 0.65 * shallowMix) * dayLift;
 
                     // Crisp Fresnel HDRI sky reflection (luminous coastal blue-cyan sheen without washing out white or crushing dark)
                     float ndv = max(dot(N, V), 0.001);
-                    float fresnel = 0.04 + 0.96 * pow(1.0 - ndv, 3.8);
+                    float fresnel = 0.04 + 0.96 * pow(max(1.0 - ndv, 0.0001), 3.8);
                     vec3 R = reflect(-V, N);
-                    vec3 skyRefl = mix(uHorizonColor, uSkyTopColor, clamp(pow(max(R.y, 0.0), 0.38), 0.0, 1.0));
+                    vec3 skyRefl = mix(uHorizonColor, uSkyTopColor, clamp(pow(max(R.y, 0.0001), 0.38), 0.0, 1.0));
                     skyRefl = mix(uDeepColor * 1.38 + vec3(0.04, 0.12, 0.20) * dayLift, skyRefl, 0.72);
 
                     // Sparkling dual-lobe solar specular sun-path glitter + Wet Night cyan/magenta neon water shimmer
                     vec3 sDir = normalize(uSunDir);
-                    float specSparkle = pow(max(dot(R, sDir), 0.0), 220.0) * 3.8;
-                    float specPath = pow(max(dot(R, sDir), 0.0), 28.0) * 0.62;
+                    float specSparkle = pow(max(dot(R, sDir), 0.0001), 220.0) * 3.8;
+                    float specPath = pow(max(dot(R, sDir), 0.0001), 28.0) * 0.62;
                     vec3 col = mix(waterBody, skyRefl, clamp(fresnel * 0.58, 0.08, 0.56));
                     col += uSunColor * (specSparkle + specPath);
                     if (uNightMode > 0.5) {
-                      float neonWave = pow(max(0.0, sin(wp.x * 0.08 + n1 * 5.0 - uTime * 1.8) * 0.5 + 0.5), 4.0);
+                      float neonWave = pow(max(0.0001, sin(wp.x * 0.08 + n1 * 5.0 - uTime * 1.8) * 0.5 + 0.5), 4.0);
                       vec3 neonCol = mix(vec3(0.08, 0.72, 1.0), vec3(0.95, 0.18, 0.68), smoothstep(0.35, 0.65, n2));
                       col += neonCol * neonWave * (0.14 + fresnel * 0.24) * detailFade;
                     }
@@ -8823,18 +8831,18 @@
                   vec3 N = normalize(vec3((r1 + r2) * 0.12, 1.0, (r1 - r2) * 0.12));
                   vec3 V = normalize(cameraPosition - vWorldPos);
                   float ndv = max(dot(N, V), 0.001);
-                  float fresnel = 0.05 + 0.95 * pow(1.0 - ndv, 3.6);
+                  float fresnel = 0.05 + 0.95 * pow(max(1.0 - ndv, 0.0001), 3.6);
 
                   // Physical depth absorption: crystal-clear sunlit teal shallows -> luminous cerulean center
-                  float dAbsorb = clamp(pow(vDepth, 0.68), 0.0, 1.0);
+                  float dAbsorb = clamp(pow(max(vDepth, 0.0001), 0.68), 0.0, 1.0);
                   vec3 body = mix(uShallowColor, uDeepColor, dAbsorb);
                   vec3 R = reflect(-V, N);
-                  vec3 skyRefl = mix(uHorizonColor, uSkyTopColor, clamp(pow(max(R.y, 0.0), 0.42), 0.0, 1.0));
+                  vec3 skyRefl = mix(uHorizonColor, uSkyTopColor, clamp(pow(max(R.y, 0.0001), 0.42), 0.0, 1.0));
                   vec3 col = mix(body, skyRefl, clamp(fresnel * 0.56, 0.08, 0.58));
 
                   // Sparkling sun specular & delicate shore-edge ripple foam
                   vec3 sDir = normalize(uSunDir);
-                  float spec = pow(max(dot(R, sDir), 0.0), 190.0) * 3.2 + pow(max(dot(R, sDir), 0.0), 26.0) * 0.36;
+                  float spec = pow(max(dot(R, sDir), 0.0001), 190.0) * 3.2 + pow(max(dot(R, sDir), 0.0001), 26.0) * 0.36;
                   col += uSunColor * spec;
                   float shoreFoam = smoothstep(0.16, 0.02, vDepth) * (0.55 + 0.45 * sin(wp.x * 0.9 + wp.y * 0.7 - uTime * 2.5));
                   col = mix(col, mix(vec3(0.92, 0.98, 1.0), uSunColor, 0.2), shoreFoam * 0.58 * (1.0 - uNightMode * 0.5));
@@ -9846,10 +9854,10 @@
             .replace('#include <dithering_fragment>', `
               vec3 fV = normalize(cameraPosition - vFlakeWorldPos);
               vec3 fN = normalize(vFlakeWorldNorm);
-              float ndv = max(dot(fN, fV), 0.0);
-              float fFres = pow(1.0 - ndv, 3.2);
+              float ndv = clamp(dot(fN, fV), 0.0, 0.9999);
+              float fFres = pow(max(1.0 - ndv, 0.0001), 3.2);
               // Metallic basecoat Fresnel edge darkening (flop) so fender curves sculpt dramatically
-              float edgeFlop = mix(1.0, 0.72, pow(1.0 - ndv, 1.85));
+              float edgeFlop = mix(1.0, 0.72, pow(max(1.0 - ndv, 0.0001), 1.85));
               gl_FragColor.rgb *= edgeFlop;
               // Dual-scale micro-flake metallic shimmer beneath 0.06 clearcoat
               float fRand1 = flakeHash(floor(vFlakeWorldPos * 195.0));
@@ -11783,7 +11791,7 @@
               interiorCol += lightCol * ceilLamp * isLit * (0.55 * uNightGlow);
 
               // Subtle Fresnel exterior glass reflection (keeps glass reflective vs matte stucco)
-              float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+              float fresnel = pow(max(1.0 - clamp(dot(N, V), 0.0, 0.9999), 0.0001), 3.2);
               vec3 glassRefl = uSkyTint * (0.16 + 0.46 * fresnel);
 
               vec3 mullionCol = vec3(0.05, 0.06, 0.08);
@@ -13552,11 +13560,13 @@
               vec3 pViewDir = normalize(cameraPosition - vPalmWorldPos);
               vec3 pSun = normalize(uSunDir);
               vec3 pNorm = normalize(vPalmWorldNormal);
-              float backScatter = pow(clamp(dot(pViewDir, -pSun), 0.0, 1.0), 2.4);
+              float backDot = clamp(dot(pViewDir, -pSun), 0.0, 1.0);
+              float backScatter = backDot > 0.001 ? pow(backDot, 2.4) : 0.0;
               float wrapTrans = clamp(dot(pNorm, pSun) * 0.5 + 0.5, 0.0, 1.0);
-              float rimGlow = pow(1.0 - abs(dot(pNorm, pViewDir)), 1.6);
-              float sssFactor = (backScatter * 0.78 + wrapTrans * 0.34 + rimGlow * 0.22) * uSssIntensity;
-              gl_FragColor.rgb += diffuseColor.rgb * uSssColor * sssFactor * 0.72;
+              float rimDot = clamp(1.0 - abs(dot(pNorm, pViewDir)), 0.0, 1.0);
+              float rimGlow = rimDot > 0.001 ? pow(rimDot, 1.6) : 0.0;
+              float sssFactor = clamp((backScatter * 0.78 + wrapTrans * 0.34 + rimGlow * 0.22) * uSssIntensity, 0.0, 2.5);
+              gl_FragColor.rgb = max(gl_FragColor.rgb + diffuseColor.rgb * uSssColor * sssFactor * 0.72, vec3(0.0));
               #include <dithering_fragment>`);
         };
         archedFrondMat.customProgramCacheKey = () => 'palm_backlit_sss_v1';
@@ -16143,6 +16153,15 @@
           bridgeCableCount: window.__rebuiltBridgeData ? window.__rebuiltBridgeData.cableCount : 0
         };
       };
+      window.__triggerTestSparks = function() {
+        const fx = Math.sin(carState.yaw), fz = Math.cos(carState.yaw);
+        const rx = Math.cos(carState.yaw), rz = -Math.sin(carState.yaw);
+        const sx = carState.pos.x + rx * 1.15 + fx * 0.6;
+        const sy = carState.pos.y + 0.55;
+        const sz = carState.pos.z + rz * 1.15 + fz * 0.6;
+        emitCollisionSparks(sx, sy, sz, -fx * 0.7 + rx * 0.6, -fz * 0.7 + rz * 0.6, fx * 18, fz * 18, 32, 1.8);
+        return true;
+      };
       window.__jumpToCoastBridge = function() {
         const idx = (window.__rebuiltBridgeData && window.__rebuiltBridgeData.spanStart) ? (window.__rebuiltBridgeData.spanStart + 4) : 64;
         placeCarAtSample(idx);
@@ -16386,23 +16405,24 @@
             float alpha = vParams.z;
             if (alpha <= 0.004) discard;
 
-            float x = abs(vUv.x * 2.0 - 1.0);
-            float y = vUv.y; // 0 = motion-blurred tail, 1 = hot leading head
+            float x = clamp(abs(vUv.x * 2.0 - 1.0), 0.0, 1.0);
+            float y = clamp(vUv.y, 0.0, 1.0); // 0 = motion-blurred tail, 1 = hot leading head
+            float ySafe = max(y, 0.0001);
 
             float shapeMask;
             float coreGlow;
             if (kind < 0.5) {
-              // Razor-sharp velocity-stretched incandescent needle/ribbon (zero round dots)
-              float taper = 0.14 + 0.86 * pow(y, 0.52) * (1.0 - 0.42 * pow(y, 5.0));
+              // Razor-sharp velocity-stretched incandescent needle/ribbon (zero NaN / zero black dots)
+              float taper = 0.14 + 0.86 * pow(ySafe, 0.52) * (1.0 - 0.42 * pow(ySafe, 5.0));
               float edge = smoothstep(1.0, 0.0, x / max(0.08, taper));
-              float trail = pow(y, 1.25) * smoothstep(1.0, 0.87, y);
+              float trail = pow(ySafe, 1.25) * smoothstep(0.0, 0.04, y) * smoothstep(1.0, 0.87, y);
               shapeMask = edge * trail;
               coreGlow = exp(-x * x * 16.0) * smoothstep(0.18, 0.93, y) * smoothstep(1.0, 0.88, y);
             } else {
               // Tiny hot ricochet micro-spark / slow-falling ember sliver
               float taper = 0.35 + 0.65 * sin(y * 3.14159);
               float edge = smoothstep(1.0, 0.0, x / max(0.12, taper));
-              float trail = pow(y, 0.75) * smoothstep(1.0, 0.78, y);
+              float trail = pow(ySafe, 0.75) * smoothstep(0.0, 0.05, y) * smoothstep(1.0, 0.78, y);
               shapeMask = edge * trail;
               coreGlow = exp(-x * x * 9.0) * smoothstep(0.25, 0.85, y);
             }
@@ -16427,8 +16447,9 @@
             col *= (0.42 + 0.58 * y);
             col += cWhite * (coreGlow * temp * (kind < 0.5 ? 0.95 : 0.45));
 
-            float finalAlpha = shapeMask * alpha;
-            gl_FragColor = vec4(col * finalAlpha, finalAlpha);
+            float finalAlpha = clamp(shapeMask * alpha, 0.0, 1.0);
+            vec3 finalCol = clamp(max(col * finalAlpha, vec3(0.0)), vec3(0.0), vec3(8.5));
+            gl_FragColor = vec4(finalCol, finalAlpha);
           }
         `,
         transparent: true,
@@ -16509,10 +16530,10 @@
             if (r >= 1.0) discard;
 
             float wisp = 0.65 + 0.35 * sin(p.x * 4.5 + seed) * cos(p.y * 4.5 - seed * 1.3);
-            float soft = pow(1.0 - r, 1.85) * wisp;
+            float soft = pow(max(1.0 - r, 0.0001), 1.85) * wisp;
             // Cool friction smoke base warmly under-lit by incandescent sparks at birth
-            vec3 smokeCol = mix(vec3(0.42, 0.40, 0.44), vec3(1.55, 0.72, 0.24), heat * (1.0 - r * 0.65));
-            float a = soft * alpha;
+            vec3 smokeCol = clamp(max(mix(vec3(0.42, 0.40, 0.44), vec3(1.55, 0.72, 0.24), clamp(heat * (1.0 - r * 0.65), 0.0, 1.0)), vec3(0.0)), vec3(0.0), vec3(4.0));
+            float a = clamp(soft * alpha, 0.0, 1.0);
             gl_FragColor = vec4(smokeCol, a);
           }
         `,
