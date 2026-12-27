@@ -1322,6 +1322,7 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
@@ -10859,7 +10860,83 @@
         setTimeout(finalizeStaticInstancedCulling, 600);
         requestAnimationFrame(animate);
       };
-    })();
+      // --- Poly Haven HDRI Reflections (UTF-8 Safe Hook) ---
+  if (typeof THREE !== 'undefined' && typeof THREE.RGBELoader !== 'undefined' && typeof renderer !== 'undefined' && typeof scene !== 'undefined') {
+    const phPmrem = new THREE.PMREMGenerator(renderer);
+    phPmrem.compileEquirectangularShader();
+    const phHdris = {
+      sunset: './assets/kloppenheim_06_puresky_2k.hdr',
+      night: './assets/qwantani_night_puresky_2k.hdr'
+    };
+    window.applyPolyHavenEnv = function(modeKey) {
+      const url = phHdris[modeKey];
+      if (!url) return;
+      new THREE.RGBELoader().setDataType(THREE.UnsignedByteType).load(
+        url,
+        (hdrTex) => {
+          scene.environment = phPmrem.fromEquirectangular(hdrTex).texture;
+          hdrTex.dispose();
+          console.log('[PolyHaven] Active HDRI:', modeKey);
+        },
+        undefined,
+        (err) => console.warn('[PolyHaven] HDRI fallback:', url, err)
+      );
+    };
+    window.applyPolyHavenEnv('sunset');
+    const twSeg = document.getElementById('showroom-time-seg');
+    if (twSeg) {
+      twSeg.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-time]');
+        if (!btn) return;
+        window.applyPolyHavenEnv(btn.dataset.time === '2' ? 'night' : 'sunset');
+      });
+    }
+  }
+  // --- Poly Haven PBR Surface & Car Reflection Upgrader ---
+  if (typeof THREE !== 'undefined' && typeof scene !== 'undefined' && typeof renderer !== 'undefined') {
+    const phTexLoader = new THREE.TextureLoader();
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const loadMap = (path, rx, ry, isColor) => {
+      const t = phTexLoader.load(path);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rx, ry);
+      t.anisotropy = maxAniso;
+      if (isColor) t.encoding = THREE.sRGBEncoding;
+      return t;
+    };
+
+    const asphaltDiff = loadMap('./assets/textures/clean_asphalt_diff_2k.jpg', 28, 28, true);
+    const concreteDiff = loadMap('./assets/textures/concrete_floor_worn_001_diff_2k.jpg', 16, 16, true);
+    const concreteRough = loadMap('./assets/textures/concrete_floor_worn_001_rough_2k.jpg', 16, 16, false);
+
+    setTimeout(() => {
+      let upgraded = 0;
+      scene.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        const n = (obj.name || '').toLowerCase();
+        mats.forEach((m) => {
+          const mn = (m.name || '').toLowerCase();
+          if (mn.includes('terzo_paint') || mn.includes('paint') || m.clearcoat > 0.5) {
+            m.envMapIntensity = 1.9;
+            m.needsUpdate = true;
+            upgraded++;
+          } else if (n.includes('road') || n.includes('asphalt') || mn.includes('road') || mn.includes('asphalt')) {
+            m.map = asphaltDiff;
+            m.needsUpdate = true;
+            upgraded++;
+          } else if (n.includes('curb') || n.includes('sidewalk') || n.includes('concrete') || mn.includes('concrete')) {
+            m.map = concreteDiff;
+            m.roughnessMap = concreteRough;
+            m.needsUpdate = true;
+            upgraded++;
+          }
+        });
+      });
+      console.log('[PolyHaven] Upgraded materials:', upgraded);
+    }, 1500);
+  }
+})();
   </script>
 </body>
 </html>
