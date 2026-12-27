@@ -4746,6 +4746,8 @@
             });
             poleInst.instanceMatrix.needsUpdate = true;
             canInst.instanceMatrix.needsUpdate = true;
+            window.__procUmbrellaMeshes = (window.__procUmbrellaMeshes || []).concat([poleInst, canInst]);
+            window.__umbrellaPlacementsRef = (window.__umbrellaPlacementsRef || []).concat(umbrellaPlacements);
             scene.add(poleInst, canInst);
           }
 
@@ -4821,8 +4823,9 @@
         // POLISHED: Curved Double-Arm Coastal Streetlamps (Tapered Fluted Aluminum Poles, Bolted Concrete/Steel Pedestals,
         // Sculpted Aerodynamic Luminaire Housings, Recessed Warm-White/Amber Lenses with Selective Bloom, Zero Per-Pole PointLights)
         if (lampPlacements.length) {
-          const lampGroup = new THREE.Group();
+          const lampGroup = window.__procLampGroup = new THREE.Group();
           lampGroup.name = 'Rebuilt_DoubleArm_Streetlamps';
+          window.__lampPlacementsRef = lampPlacements;
           scene.add(lampGroup);
 
           // Procedural Brushed Aluminum Roughness Map (vertical metallic grain)
@@ -5459,6 +5462,8 @@
             benchInst.setMatrixAt(i, dummy.matrix);
           }
           benchInst.instanceMatrix.needsUpdate = true;
+          window.__procBenchInst = benchInst;
+          window.__benchPlacementsRef = stoneBenches;
           scene.add(benchInst);
         }
         if (duneWalkways.length) {
@@ -9201,6 +9206,8 @@
               pTrunkInst.instanceMatrix.needsUpdate = true;
               pCocoInst.instanceMatrix.needsUpdate = true;
               pFrondInst.instanceMatrix.needsUpdate = true;
+              window.__procOasisPalmMeshes = [pTrunkInst, pCocoInst, pFrondInst];
+              window.__oasisPalmPlacementsRef = oasisPalmPlacements;
               oasisGrp.add(pTrunkInst, pCocoInst, pFrondInst);
             }
 
@@ -9252,17 +9259,27 @@
             for (let i = spanStart; i <= spanEnd; i++) segIndices.push(i);
             const nSeg = segIndices.length;
 
-            // 1) PBR Concrete Wear Material (Dry / Wet Responsive in applyWetSurfaceSheen)
+            // 1) PBR Weathered Concrete + Brushed Architectural Steel + Restrained Cyan/Magenta LED Accents
             const wearTex = window.__pbrWearTextures || { curbMap: concreteMap, curbBump: concreteBump };
+            const maxAnisoBr = renderer.capabilities.getMaxAnisotropy();
+            if (wearTex.curbMap) wearTex.curbMap.anisotropy = maxAnisoBr;
+            if (wearTex.curbBump) wearTex.curbBump.anisotropy = maxAnisoBr;
             const bridgeConcreteMat = window.__bridgeConcreteMat = new THREE.MeshStandardMaterial({
-              color: 0xddd6cc,
+              color: 0xe0d9ce,
               map: wearTex.curbMap || concreteMap,
               bumpMap: wearTex.curbBump || concreteBump,
-              bumpScale: 0.24,
-              roughness: 0.84,
+              bumpScale: 0.28,
+              roughness: 0.82,
               metalness: 0.06,
               envMap: cubeRenderTarget.texture,
-              envMapIntensity: 0.35
+              envMapIntensity: 0.42
+            });
+            const bridgeSteelMat = window.__bridgeSteelMat = new THREE.MeshStandardMaterial({
+              color: 0xc8d2de,
+              roughness: 0.26,
+              metalness: 0.86,
+              envMap: cubeRenderTarget.texture,
+              envMapIntensity: 1.55
             });
             const bridgeBaseWetMat = window.__bridgeBaseWetMat = new THREE.MeshStandardMaterial({
               color: 0x8f8a80,
@@ -9280,19 +9297,19 @@
               polygonOffsetFactor: -2,
               polygonOffsetUnits: -2
             });
-            // Recessed Deck Lighting Strips with Selective HDR Bloom (toneMapped: false)
+            // Restrained Cyan Under-Rail & Magenta Art Deco Arch LED Accent Strips (Selective HDR Bloom)
             const bridgeLightStripMat = window.__bridgeLightStripMat = new THREE.MeshStandardMaterial({
-              color: 0xe6fbff,
-              emissive: 0x2ae8ff,
-              emissiveIntensity: 3.8,
-              roughness: 0.12,
+              color: 0xdffaff,
+              emissive: 0x1ee6ff,
+              emissiveIntensity: 2.4,
+              roughness: 0.14,
               toneMapped: false
             });
-            const bridgeTowerBeaconMat = new THREE.MeshStandardMaterial({
-              color: 0xff7ad9,
-              emissive: 0xff2a9d,
-              emissiveIntensity: 4.2,
-              roughness: 0.10,
+            const bridgeTowerBeaconMat = window.__bridgeTowerBeaconMat = new THREE.MeshStandardMaterial({
+              color: 0xffb3e6,
+              emissive: 0xff2e93,
+              emissiveIntensity: 2.8,
+              roughness: 0.12,
               toneMapped: false
             });
             miamiNeonMats.push(bridgeLightStripMat, bridgeTowerBeaconMat);
@@ -9350,12 +9367,74 @@
             const pierCapGeo = new THREE.BoxGeometry(deckW * 0.82, 1.35, 2.6);
             const pierBaseGeo = new THREE.CylinderGeometry(1.75, 2.25, 2.4, 10);
 
-            // G. Cable-Stay Pylon Tower Legs, Crossbeams, Architectural Crown & Steel Cables
-            const towerLegGeo = new THREE.BoxGeometry(1.85, 42.0, 2.35);
-            const towerCrossGeo = new THREE.BoxGeometry(deckW + 3.2, 1.65, 2.1);
-            const towerCrownGeo = new THREE.BoxGeometry(deckW + 3.6, 0.45, 2.3);
+            // E2. Continuous Solid Brushed-Steel Top Guardrail Bar atop Jersey Barriers
+            const steelRailGeo = new THREE.BoxGeometry(0.18, 0.16, 1.0);
 
-            // Collect pier bent indices & twin cable-stay tower indices
+            // G. Sculpted Miami Art Deco Twin-Arch Concrete & Brushed-Steel Pylons (ZERO thin cables or wires!)
+            const towerLegShape = new THREE.Shape();
+            towerLegShape.moveTo(-1.15, 0.0);
+            towerLegShape.lineTo( 1.15, 0.0);
+            towerLegShape.lineTo( 0.92, 18.0);
+            towerLegShape.lineTo( 0.68, 34.0);
+            towerLegShape.lineTo( 0.36, 37.5);
+            towerLegShape.lineTo(-0.36, 37.5);
+            towerLegShape.lineTo(-0.68, 34.0);
+            towerLegShape.lineTo(-0.92, 18.0);
+            towerLegShape.closePath();
+            const towerLegGeo = new THREE.ExtrudeGeometry(towerLegShape, { depth: 2.3, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.12, bevelSegments: 2 });
+            towerLegGeo.translate(0, -18.5, -1.15);
+            towerLegGeo.computeVertexNormals();
+
+            // Sweeping Sculpted Art Deco Twin-Arch Concrete Span over the Highway
+            const archHalfSpan = ROAD_HALF + 1.85;
+            const archSpanShape = new THREE.Shape();
+            const archSegs = 20;
+            for (let ai = 0; ai <= archSegs; ai++) {
+              const t = ai / archSegs;
+              const ang = Math.PI * (1.0 - t);
+              const ax = Math.cos(ang) * archHalfSpan;
+              const ay = Math.sin(ang) * 9.8 + 1.45;
+              if (ai === 0) archSpanShape.moveTo(ax, ay);
+              else archSpanShape.lineTo(ax, ay);
+            }
+            for (let ai = archSegs; ai >= 0; ai--) {
+              const t = ai / archSegs;
+              const ang = Math.PI * (1.0 - t);
+              const ax = Math.cos(ang) * (archHalfSpan - 1.55);
+              const ay = Math.sin(ang) * 7.8;
+              archSpanShape.lineTo(ax, ay);
+            }
+            archSpanShape.closePath();
+            const towerCrossGeo = new THREE.ExtrudeGeometry(archSpanShape, { depth: 2.1, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.10, bevelSegments: 2 });
+            towerCrossGeo.translate(0, 0, -1.05);
+            towerCrossGeo.computeVertexNormals();
+
+            // Brushed-Steel Art Deco Vertical Fin Ribs flanking each Pylon
+            const towerSteelFinGeo = new THREE.BoxGeometry(0.42, 31.0, 2.72);
+
+            // Restrained Magenta LED Accent Strip tracing the Art Deco Arch Crown
+            const archLedShape = new THREE.Shape();
+            for (let ai = 0; ai <= archSegs; ai++) {
+              const t = ai / archSegs;
+              const ang = Math.PI * (1.0 - t);
+              const ax = Math.cos(ang) * (archHalfSpan - 0.52);
+              const ay = Math.sin(ang) * 8.95 + 0.45;
+              if (ai === 0) archLedShape.moveTo(ax, ay);
+              else archLedShape.lineTo(ax, ay);
+            }
+            for (let ai = archSegs; ai >= 0; ai--) {
+              const t = ai / archSegs;
+              const ang = Math.PI * (1.0 - t);
+              const ax = Math.cos(ang) * (archHalfSpan - 0.88);
+              const ay = Math.sin(ang) * 8.60 + 0.10;
+              archLedShape.lineTo(ax, ay);
+            }
+            archLedShape.closePath();
+            const towerCrownGeo = new THREE.ExtrudeGeometry(archLedShape, { depth: 2.38, bevelEnabled: false });
+            towerCrownGeo.translate(0, 0, -1.19);
+            towerCrownGeo.computeVertexNormals();
+
+            // Collect pier bent indices & twin Art Deco arch tower indices
             const pierIndices = [];
             for (let i = minIdx; i <= maxIdx; i += 4) pierIndices.push(i);
             const towerIndices = [
@@ -9368,6 +9447,7 @@
             const girderInst = new THREE.InstancedMesh(girderGeo, bridgeConcreteMat, nSeg);
             const archInst = new THREE.InstancedMesh(archRibGeo, bridgeConcreteMat, nSeg);
             const barrierInst = new THREE.InstancedMesh(jerseyGeo, bridgeConcreteMat, nSeg * 2);
+            const steelRailInst = new THREE.InstancedMesh(steelRailGeo, bridgeSteelMat, nSeg * 2);
             const lightStripInst = new THREE.InstancedMesh(lightStripGeo, bridgeLightStripMat, nSeg * 2);
             const jointInst = new THREE.InstancedMesh(jointGeo, bridgeJointMat, jointIndices.length);
             const pierShaftInst = new THREE.InstancedMesh(pierShaftGeo, bridgeConcreteMat, pierIndices.length * 2);
@@ -9376,7 +9456,8 @@
 
             const nTowers = towerIndices.length;
             const towerLegInst = new THREE.InstancedMesh(towerLegGeo, bridgeConcreteMat, nTowers * 2);
-            const towerCrossInst = new THREE.InstancedMesh(towerCrossGeo, bridgeConcreteMat, nTowers * 2);
+            const towerSteelFinInst = new THREE.InstancedMesh(towerSteelFinGeo, bridgeSteelMat, nTowers * 2);
+            const towerCrossInst = new THREE.InstancedMesh(towerCrossGeo, bridgeConcreteMat, nTowers);
             const towerCrownInst = new THREE.InstancedMesh(towerCrownGeo, bridgeTowerBeaconMat, nTowers);
 
 
@@ -9425,6 +9506,13 @@
                 dObj.scale.set(1, 1, segLen * 1.04);
                 dObj.updateMatrix();
                 barrierInst.setMatrixAt(k * 2 + si, dObj.matrix);
+
+                // Solid Brushed-Steel Top Guardrail mounted atop Jersey barrier
+                dObj.position.set(mid.x + rx * side * bOff, mid.y + 1.14, mid.z + rz * side * bOff);
+                dObj.rotation.set(pitch, yaw, 0, 'YXZ');
+                dObj.scale.set(1, 1, segLen * 1.04);
+                dObj.updateMatrix();
+                steelRailInst.setMatrixAt(k * 2 + si, dObj.matrix);
 
                 const lOff = ROAD_HALF + 0.28;
                 dObj.position.set(mid.x + rx * side * lOff, mid.y + 0.36, mid.z + rz * side * lOff);
@@ -9506,25 +9594,26 @@
                 const side = si === 0 ? -1 : 1;
                 const lx = s.x + rx * side * towerLat;
                 const lz = s.z + rz * side * towerLat;
-                dObj.position.set(lx, towerTopY - 21.0, lz);
-                dObj.rotation.set(0, yaw, side * -0.025);
+                dObj.position.set(lx, s.y + 14.0, lz);
+                dObj.rotation.set(0, yaw, 0);
                 dObj.scale.set(1, 1, 1);
                 dObj.updateMatrix();
                 towerLegInst.setMatrixAt(ti * 2 + si, dObj.matrix);
+
+                // Brushed-steel Art Deco vertical fin rib
+                dObj.position.set(lx + rx * side * 0.55, s.y + 13.0, lz + rz * side * 0.55);
+                dObj.updateMatrix();
+                towerSteelFinInst.setMatrixAt(ti * 2 + si, dObj.matrix);
               }
-              // Upper & Mid Structural Crossbeams
-              dObj.position.set(s.x, towerTopY - 2.4, s.z);
+              // Sweeping Sculpted Miami Art Deco Twin-Arch Concrete Span over Highway
+              dObj.position.set(s.x, s.y + 13.8, s.z);
               dObj.rotation.set(0, yaw, 0);
               dObj.scale.set(1, 1, 1);
               dObj.updateMatrix();
-              towerCrossInst.setMatrixAt(ti * 2, dObj.matrix);
+              towerCrossInst.setMatrixAt(ti, dObj.matrix);
 
-              dObj.position.set(s.x, s.y + 13.5, s.z);
-              dObj.updateMatrix();
-              towerCrossInst.setMatrixAt(ti * 2 + 1, dObj.matrix);
-
-              // Selective-Bloom Architectural Crown Bar at Tower Apex
-              dObj.position.set(s.x, towerTopY - 1.35, s.z);
+              // Selective-Bloom Magenta LED Accent Arch tracing the Art Deco Crown
+              dObj.position.set(s.x, s.y + 13.8, s.z);
               dObj.rotation.set(0, yaw, 0);
               dObj.scale.set(1, 1, 1);
               dObj.updateMatrix();
@@ -9532,11 +9621,11 @@
 
             }
 
-            // Removed ultra-thin metallic bridge cables (cableInst) so zero dark dotted diagonal streaks alias across the sky
+            // Modern Miami Art Deco Twin-Arch Coast Bridge (ZERO thin black cables or wires in the sky)
             const allBridgeInsts = [
-              girderInst, archInst, barrierInst, lightStripInst, jointInst,
+              girderInst, archInst, barrierInst, steelRailInst, lightStripInst, jointInst,
               pierShaftInst, pierCapInst, pierBaseInst,
-              towerLegInst, towerCrossInst, towerCrownInst
+              towerLegInst, towerSteelFinInst, towerCrossInst, towerCrownInst
             ];
             for (const im of allBridgeInsts) {
               im.castShadow = (im !== lightStripInst && im !== towerCrownInst && im !== jointInst);
@@ -9737,6 +9826,413 @@
           })();
 
           scene.add(worldScene);
+
+          // =========================================================================
+          // GPU-INSTANCED .GLB PROP SYSTEM (7 Hosted Assets from ./assets/models/)
+          // + Gerstner-Buoyant Luxury Yachts/Sailboats & Jacobian Foam Wake Rings
+          // =========================================================================
+          (function initHostedGlbPropsAndBoats() {
+            const maxAnisoProp = renderer.capabilities.getMaxAnisotropy();
+            const propAudit = window.__glbPropsAudit = {
+              requested: [
+                './assets/models/palm_tree.glb',
+                './assets/models/streetlamp.glb',
+                './assets/models/bench.glb',
+                './assets/models/beach_umbrella.glb',
+                './assets/models/billboard.glb',
+                './assets/models/yacht.glb',
+                './assets/models/sailboat.glb'
+              ],
+              loaded: {},
+              instancedCounts: {},
+              bridgeArtDecoArches: true,
+              bridgeCables: 0,
+              foamWakeRings: 0
+            };
+
+            // 1) Curated 7 Luxury Bay Anchored Boat Spots beside Coast Bridge & Miami Coastline
+            const bayBoats = [
+              { kind: 'yacht',    x: 368, y: WATER_Y, z:  12, yaw:  0.42, sc: 1.05, phase: 0.3 },
+              { kind: 'sailboat', x: 396, y: WATER_Y, z:  64, yaw: -0.68, sc: 1.00, phase: 1.4 },
+              { kind: 'yacht',    x: 374, y: WATER_Y, z: 122, yaw:  0.88, sc: 1.12, phase: 2.5 },
+              { kind: 'sailboat', x: 422, y: WATER_Y, z: -28, yaw:  1.25, sc: 0.96, phase: 3.6 },
+              { kind: 'yacht',    x: 355, y: WATER_Y, z: -76, yaw: -0.35, sc: 1.00, phase: 4.7 },
+              { kind: 'sailboat', x: 408, y: WATER_Y, z: 168, yaw:  2.10, sc: 1.04, phase: 5.5 },
+              { kind: 'yacht',    x: 392, y: WATER_Y, z: 224, yaw: -1.15, sc: 1.08, phase: 0.9 }
+            ];
+            window.__glbBuoyantBoats = [];
+
+            // Subtle White Jacobian Foam Wake Rings around all 7 bay boat hulls (NaN-safe shader!)
+            const foamMat = window.__boatFoamWakeMat = new THREE.ShaderMaterial({
+              uniforms: { uTime: { value: 0 } },
+              transparent: true,
+              depthWrite: false,
+              side: THREE.DoubleSide,
+              vertexShader: `
+                varying vec2 vUv;
+                void main() {
+                  vUv = uv;
+                  vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+                  gl_Position = projectionMatrix * viewMatrix * wp;
+                }
+              `,
+              fragmentShader: `
+                uniform float uTime;
+                varying vec2 vUv;
+                void main() {
+                  vec2 p = vUv * 2.0 - 1.0;
+                  p.x *= 1.65; // Elliptical hull wake footprint
+                  float r = length(p);
+                  if (r < 0.28 || r > 1.0) discard;
+                  float phase = fract(r * 2.6 - uTime * 0.28);
+                  float ring1 = smoothstep(0.0, 0.25, phase) * smoothstep(0.75, 0.25, phase);
+                  float hullEdge = smoothstep(0.55, 0.30, r) * smoothstep(0.28, 0.35, r);
+                  float outerFade = smoothstep(1.0, 0.42, r);
+                  float foam = clamp((ring1 * 0.42 + hullEdge * 0.85) * outerFade, 0.0, 1.0);
+                  if (foam <= 0.01) discard;
+                  gl_FragColor = vec4(vec3(0.92, 0.97, 1.0), foam * 0.48);
+                }
+              `
+            });
+            const foamGeo = new THREE.PlaneGeometry(18.5, 18.5);
+            foamGeo.rotateX(-Math.PI * 0.5);
+            const foamInst = new THREE.InstancedMesh(foamGeo, foamMat, bayBoats.length);
+            foamInst.frustumCulled = false;
+            const fDummy = new THREE.Object3D();
+            for (let i = 0; i < bayBoats.length; i++) {
+              const b = bayBoats[i];
+              fDummy.position.set(b.x, b.y + 0.14, b.z);
+              fDummy.rotation.set(0, b.yaw, 0);
+              fDummy.scale.setScalar(b.sc * (b.kind === 'yacht' ? 1.15 : 0.88));
+              fDummy.updateMatrix();
+              foamInst.setMatrixAt(i, fDummy.matrix);
+            }
+            foamInst.instanceMatrix.needsUpdate = true;
+            scene.add(foamInst);
+            propAudit.foamWakeRings = bayBoats.length;
+
+            // 2) Curated 6 Roadside/Coastal Miami Billboards facing oncoming traffic (strictly clear of curbs >= ROAD_HALF + 6.8m)
+            const billboardPlacements = [];
+            const bbIndices = [16, 44, 98, 138, 182, 236];
+            const bbAds = [
+              ['MIAMI GP', 'SUNSET CIRCUIT · LIVE', 'HORIZON SERIES', '#00f5ff', '#ff2e93'],
+              ['OCEAN DRIVE', 'NIGHT CLUBS & LOUNGE', 'SOUTH BEACH', '#ff2e93', '#ffe066'],
+              ['APEX TURBO', 'HYPERCAR SHOWROOM', 'MIAMI BAY', '#38bdf8', '#f472b6'],
+              ['PALM COAST', 'LUXURY WATERFRONT', 'EST. 1986', '#ffe066', '#00f5ff'],
+              ['NEON WAVE', 'MIDNIGHT SYNTH FM', '98.4 MIAMI', '#ff2e93', '#00f5ff'],
+              ['HORIZON', 'COASTAL CHAMPIONSHIP', '3-LAP SPRINT', '#00f5ff', '#ff7a5c']
+            ];
+            for (let i = 0; i < bbIndices.length; i++) {
+              const idx = bbIndices[i] % roadSamples.length;
+              const s = roadSamples[idx];
+              if (s.zone === 1 || s.zone === 2) continue;
+              const sn = roadSamples[(idx + 1) % roadSamples.length];
+              const tx = sn.x - s.x, tz = sn.z - s.z;
+              const tl = Math.hypot(tx, tz) || 1;
+              const rx = -tz / tl, rz = tx / tl;
+              const side = (i % 2 === 0) ? -1 : 1;
+              const lat = ROAD_HALF + 7.4;
+              const bx = s.x + rx * side * lat;
+              const bz = s.z + rz * side * lat;
+              const by = Math.max(s.y - 0.15, getTerrainHeight(bx, bz));
+              const faceYaw = Math.atan2(-tx, -tz) + (side > 0 ? -0.28 : 0.28);
+              billboardPlacements.push({ x: bx, y: by, z: bz, yaw: faceYaw, sc: 1.0, adIdx: i });
+            }
+
+            // 3) Shared GLB Normalization, Line/Wireframe Stripping & GPU-Instanced Batch Builder
+            function extractCleanGlbParts(root, opts) {
+              root.updateMatrixWorld(true);
+              const toStrip = [];
+              root.traverse((o) => {
+                if (o.isLine || o.isLineSegments || o.isLineLoop || o.isPoints) {
+                  toStrip.push(o);
+                  return;
+                }
+                if (o.isMesh) {
+                  const ms = Array.isArray(o.material) ? o.material : [o.material];
+                  for (const m of ms) { if (m && m.wireframe) m.wireframe = false; }
+                  if (opts.stripThinMasts && o.geometry) {
+                    o.geometry.computeBoundingBox();
+                    const bb = o.geometry.boundingBox;
+                    if (bb) {
+                      const sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
+                      const minHoriz = Math.min(sx, sz);
+                      if (minHoriz < 0.045 && sy > 2.2) toStrip.push(o);
+                    }
+                  }
+                }
+              });
+              for (const o of toStrip) { if (o.parent) o.parent.remove(o); }
+
+              // Compute combined bounding box & normalize scale + pivot to y = 0
+              const box = new THREE.Box3().setFromObject(root);
+              const size = new THREE.Vector3();
+              const center = new THREE.Vector3();
+              box.getSize(size);
+              box.getCenter(center);
+              const refDim = opts.scaleBy === 'length' ? Math.max(size.x, size.z, 0.001) : Math.max(size.y, 0.001);
+              const normScale = (opts.targetSize || 1.0) / refDim;
+
+              const normMat = new THREE.Matrix4().compose(
+                new THREE.Vector3(-center.x * normScale, -box.min.y * normScale, -center.z * normScale),
+                new THREE.Quaternion(),
+                new THREE.Vector3(normScale, normScale, normScale)
+              );
+
+              const parts = [];
+              let largestLightMeshIdx = -1;
+              let largestLightArea = 0;
+
+              root.updateMatrixWorld(true);
+              root.traverse((o) => {
+                if (!o.isMesh || !o.geometry) return;
+                const g = o.geometry.clone();
+                const bakeMat = new THREE.Matrix4().multiplyMatrices(normMat, o.matrixWorld);
+                g.applyMatrix4(bakeMat);
+                g.computeVertexNormals();
+                g.computeBoundingBox();
+
+                const origMat = Array.isArray(o.material) ? o.material[0] : o.material;
+                const mat = origMat ? origMat.clone() : new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.65 });
+                if (mat.wireframe) mat.wireframe = false;
+                for (const tk of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'emissiveMap']) {
+                  if (mat[tk]) { mat[tk].anisotropy = maxAnisoProp; mat[tk].needsUpdate = true; }
+                }
+
+                const nm = (o.name || '').toLowerCase() + ' ' + ((mat.name || '').toLowerCase());
+                if (opts.kind === 'palm') {
+                  if (/leaf|frond|foliage|palm|green/.test(nm) || (mat.color && mat.color.g > mat.color.r * 1.05)) {
+                    mat.roughness = Math.max(0.48, mat.roughness || 0.56);
+                    mat.side = THREE.DoubleSide;
+                    // Warm NaN-safe leaf translucency / subsurface scattering
+                    mat.onBeforeCompile = (shader) => {
+                      shader.uniforms.uSunDir = { value: sunDir };
+                      shader.vertexShader = shader.vertexShader
+                        .replace('#include <common>', `#include <common>
+varying vec3 vGlbLeafWPos;
+varying vec3 vGlbLeafWNorm;`)
+                        .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+vGlbLeafWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vGlbLeafWNorm = normalize(mat3(modelMatrix) * objectNormal);`);
+                      shader.fragmentShader = shader.fragmentShader
+                        .replace('#include <common>', `#include <common>
+uniform vec3 uSunDir;
+varying vec3 vGlbLeafWPos;
+varying vec3 vGlbLeafWNorm;`)
+                        .replace('#include <dithering_fragment>', `
+                          vec3 lV = normalize(cameraPosition - vGlbLeafWPos);
+                          vec3 lS = normalize(uSunDir);
+                          float lDot = clamp(dot(lV, -lS), 0.0, 1.0);
+                          float lSss = lDot > 0.001 ? pow(lDot, 2.2) : 0.0;
+                          gl_FragColor.rgb = max(gl_FragColor.rgb + diffuseColor.rgb * vec3(1.0, 0.88, 0.45) * lSss * 0.36, vec3(0.0));
+                          #include <dithering_fragment>`);
+                    };
+                  }
+                } else if (opts.kind === 'streetlamp') {
+                  if (/bulb|lamp|light|glass|glow|head|lens|emissive/.test(nm) || (mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.2)) {
+                    mat.color = new THREE.Color(0xfff4d6);
+                    mat.emissive = new THREE.Color(0xffcf78);
+                    mat.emissiveIntensity = 3.2;
+                    mat.toneMapped = false;
+                    cityLampMats.push(mat);
+                  } else {
+                    mat.roughness = Math.min(0.42, mat.roughness || 0.32);
+                    mat.metalness = Math.max(0.65, mat.metalness || 0.78);
+                    mat.envMap = cubeRenderTarget.texture;
+                    mat.envMapIntensity = 1.35;
+                  }
+                } else if (opts.kind === 'boat') {
+                  if (/glass|window|windshield|cabin/.test(nm)) {
+                    mat.roughness = 0.06;
+                    mat.metalness = 0.88;
+                    mat.envMap = cubeRenderTarget.texture;
+                    mat.envMapIntensity = 2.1;
+                  } else {
+                    mat.roughness = Math.min(0.24, mat.roughness || 0.18);
+                    mat.envMap = cubeRenderTarget.texture;
+                    mat.envMapIntensity = 1.65;
+                  }
+                } else if (opts.kind === 'billboard') {
+                  const bb = g.boundingBox;
+                  const area = bb ? ((bb.max.x - bb.min.x) * (bb.max.y - bb.min.y)) : 0;
+                  const isBright = mat.color && (mat.color.r > 0.72 && mat.color.g > 0.72 && mat.color.b > 0.72);
+                  if (/screen|panel|board|ad|canvas|sign|face|white/.test(nm) || (isBright && area > largestLightArea)) {
+                    largestLightArea = area;
+                    largestLightMeshIdx = parts.length;
+                  }
+                }
+
+                parts.push({ geometry: g, material: mat });
+              });
+
+              if (opts.kind === 'billboard' && largestLightMeshIdx >= 0 && typeof makeCrispSignTex === 'function') {
+                const ad = bbAds[0];
+                const adTex = makeCrispSignTex(ad[0], ad[1], ad[2], ad[3], ad[4], true);
+                adTex.anisotropy = maxAnisoProp;
+                const pMat = parts[largestLightMeshIdx].material;
+                pMat.map = adTex;
+                pMat.emissive = new THREE.Color(0xffffff);
+                pMat.emissiveMap = adTex;
+                pMat.emissiveIntensity = 1.55;
+                pMat.roughness = 0.22;
+                pMat.toneMapped = false;
+                pMat.needsUpdate = true;
+                miamiNeonMats.push(pMat);
+              }
+              return parts;
+            }
+
+            function spawnInstancedBatch(parts, placements, castShad) {
+              const grp = new THREE.Group();
+              const d = new THREE.Object3D();
+              for (const part of parts) {
+                const im = new THREE.InstancedMesh(part.geometry, part.material, placements.length);
+                im.castShadow = !!castShad;
+                im.receiveShadow = true;
+                im.frustumCulled = false;
+                for (let i = 0; i < placements.length; i++) {
+                  const p = placements[i];
+                  d.position.set(p.x, p.y, p.z);
+                  d.rotation.set(0, p.yaw || 0, 0);
+                  const s = p.sc || 1.0;
+                  d.scale.set(s, s, s);
+                  d.updateMatrix();
+                  im.setMatrixAt(i, d.matrix);
+                }
+                im.instanceMatrix.needsUpdate = true;
+                grp.add(im);
+              }
+              scene.add(grp);
+              return grp;
+            }
+
+            // Only attempt network GLB loads on http/https (or if loader exists); gracefully keep procedural fallbacks on 404/failure
+            const glbLoader = (typeof window.__getOrCreateBuildingDracoLoader === 'function')
+              ? window.__getOrCreateBuildingDracoLoader()
+              : (typeof THREE.GLTFLoader !== 'undefined' ? new THREE.GLTFLoader() : null);
+
+            if (!glbLoader) return;
+
+            const safeLoadGlb = (url, onOk) => {
+              try {
+                glbLoader.load(url, (gltf) => {
+                  if (gltf && gltf.scene) onOk(gltf.scene);
+                }, undefined, () => {
+                  // Silent fallback: keep procedural props intact with zero console errors
+                  propAudit.loaded[url] = false;
+                });
+              } catch (_) {
+                propAudit.loaded[url] = false;
+              }
+            };
+
+            // A) palm_tree.glb -> Ocean Drive boulevard palms + Desert Oasis coconut palms
+            safeLoadGlb('./assets/models/palm_tree.glb', (gltfScene) => {
+              const parts = extractCleanGlbParts(gltfScene, { kind: 'palm', targetSize: 12.2 });
+              if (!parts.length) return;
+              const allPalms = [];
+              const prnd = mulberry32(8191);
+              for (const g of palmSwayGroups) {
+                if (g && g.meta) {
+                  for (const m of g.meta) {
+                    allPalms.push({ x: m.x, y: m.y, z: m.z, yaw: prnd() * Math.PI * 2, sc: 0.85 + prnd() * 0.35 });
+                  }
+                }
+              }
+              if (window.__oasisPalmPlacementsRef) {
+                for (const op of window.__oasisPalmPlacementsRef) {
+                  allPalms.push({ x: op.x, y: op.y - 0.1, z: op.z, yaw: prnd() * Math.PI * 2, sc: 0.85 + prnd() * 0.35 });
+                }
+              }
+              if (allPalms.length) {
+                spawnInstancedBatch(parts, allPalms, true);
+                for (const g of palmSwayGroups) { if (g && g.group) g.group.visible = false; }
+                if (window.__procOasisPalmMeshes) {
+                  for (const m of window.__procOasisPalmMeshes) m.visible = false;
+                }
+                propAudit.loaded['./assets/models/palm_tree.glb'] = true;
+                propAudit.instancedCounts.palm_tree = allPalms.length;
+              }
+            });
+
+            // B) streetlamp.glb -> Ocean Drive & coastal promenade
+            safeLoadGlb('./assets/models/streetlamp.glb', (gltfScene) => {
+              const parts = extractCleanGlbParts(gltfScene, { kind: 'streetlamp', targetSize: 9.6 });
+              const lps = window.__lampPlacementsRef || [];
+              if (!parts.length || !lps.length) return;
+              spawnInstancedBatch(parts, lps.map(p => ({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, sc: 1.0 })), false);
+              if (window.__procLampGroup) window.__procLampGroup.visible = false;
+              propAudit.loaded['./assets/models/streetlamp.glb'] = true;
+              propAudit.instancedCounts.streetlamp = lps.length;
+            });
+
+            // C) bench.glb -> Coastal promenade boardwalk benches
+            safeLoadGlb('./assets/models/bench.glb', (gltfScene) => {
+              const parts = extractCleanGlbParts(gltfScene, { kind: 'bench', targetSize: 1.05 });
+              const bps = window.__benchPlacementsRef || [];
+              if (!parts.length || !bps.length) return;
+              spawnInstancedBatch(parts, bps.map(b => ({ x: b.x, y: b.y - 0.22, z: b.z, yaw: b.yaw, sc: 1.0 })), true);
+              if (window.__procBenchInst) window.__procBenchInst.visible = false;
+              propAudit.loaded['./assets/models/bench.glb'] = true;
+              propAudit.instancedCounts.bench = bps.length;
+            });
+
+            // D) beach_umbrella.glb -> Golden-tan beach clusters
+            safeLoadGlb('./assets/models/beach_umbrella.glb', (gltfScene) => {
+              const parts = extractCleanGlbParts(gltfScene, { kind: 'umbrella', targetSize: 2.65 });
+              const ups = window.__umbrellaPlacementsRef || [];
+              if (!parts.length || !ups.length) return;
+              spawnInstancedBatch(parts, ups.map(u => ({ x: u.x, y: u.y, z: u.z, yaw: u.yaw, sc: 1.0 })), true);
+              if (window.__procUmbrellaMeshes) {
+                for (const m of window.__procUmbrellaMeshes) m.visible = false;
+              }
+              propAudit.loaded['./assets/models/beach_umbrella.glb'] = true;
+              propAudit.instancedCounts.beach_umbrella = ups.length;
+            });
+
+            // E) billboard.glb -> Roadside/coastal Miami glowing neon billboards
+            safeLoadGlb('./assets/models/billboard.glb', (gltfScene) => {
+              const parts = extractCleanGlbParts(gltfScene, { kind: 'billboard', targetSize: 8.4 });
+              if (!parts.length || !billboardPlacements.length) return;
+              spawnInstancedBatch(parts, billboardPlacements, true);
+              propAudit.loaded['./assets/models/billboard.glb'] = true;
+              propAudit.instancedCounts.billboard = billboardPlacements.length;
+            });
+
+            // F) yacht.glb & sailboat.glb -> Buoyant Miami Bay Fleet beside Coast Bridge
+            function attachBayFleet(url, kind, targetLen, stripThinMasts) {
+              safeLoadGlb(url, (gltfScene) => {
+                const parts = extractCleanGlbParts(gltfScene, { kind: 'boat', scaleBy: 'length', targetSize: targetLen, stripThinMasts });
+                if (!parts.length) return;
+                const matching = bayBoats.filter(b => b.kind === kind);
+                for (const b of matching) {
+                  const boatRoot = new THREE.Group();
+                  for (const part of parts) {
+                    const m = new THREE.Mesh(part.geometry, part.material);
+                    m.castShadow = true;
+                    m.receiveShadow = true;
+                    m.frustumCulled = false;
+                    boatRoot.add(m);
+                  }
+                  boatRoot.position.set(b.x, b.y - 0.18, b.z);
+                  boatRoot.rotation.set(0, b.yaw, 0);
+                  boatRoot.scale.setScalar(b.sc);
+                  scene.add(boatRoot);
+                  window.__glbBuoyantBoats.push({ ...b, root: boatRoot });
+                }
+                if (window.__buoyantYachts) {
+                  if (window.__buoyantYachts.hullInst) window.__buoyantYachts.hullInst.visible = false;
+                  if (window.__buoyantYachts.cabinInst) window.__buoyantYachts.cabinInst.visible = false;
+                  if (window.__buoyantYachts.sailInst) window.__buoyantYachts.sailInst.visible = false;
+                }
+                propAudit.loaded[url] = true;
+                propAudit.instancedCounts[kind] = matching.length;
+              });
+            }
+            attachBayFleet('./assets/models/yacht.glb', 'yacht', 14.5, false);
+            attachBayFleet('./assets/models/sailboat.glb', 'sailboat', 11.2, true);
+          })();
+
           onAssetReady();
         },
         (err) => { console.error('Failed to parse world.glb:', err); onAssetReady(); }
@@ -17439,37 +17935,60 @@
           }
           if (window.__buoyantYachts) {
             const by = window.__buoyantYachts;
-            let sbi = 0;
-            for (let i = 0; i < by.list.length; i++) {
-              const y = by.list[i];
-              const wy = sampleWaveY(y.x, y.z) * 0.85;
-              const roll = Math.sin(elapsed * 0.95 + i * 1.3) * 0.065;
-              const pitch = Math.cos(elapsed * 0.82 + i * 0.9) * 0.045;
-              bDummy.position.set(y.x, y.y + wy, y.z);
-              bDummy.rotation.set(pitch, y.yaw, roll);
-              bDummy.scale.setScalar(y.sc);
-              bDummy.updateMatrix();
-              by.hullInst.setMatrixAt(i, bDummy.matrix);
-              bDummy.position.set(y.x, y.y + wy + 1.15 * y.sc, y.z);
-              bDummy.updateMatrix();
-              by.cabinInst.setMatrixAt(i, bDummy.matrix);
-              if (y.isSailboat && by.mastInst && by.sailInst) {
-                bDummy.position.set(y.x, y.y + wy + 5.2 * y.sc, y.z);
+            if (by.hullInst && by.hullInst.visible) {
+              let sbi = 0;
+              for (let i = 0; i < by.list.length; i++) {
+                const y = by.list[i];
+                const wy = sampleWaveY(y.x, y.z) * 0.88;
+                const dhdx = (sampleWaveY(y.x + 2.2, y.z) - sampleWaveY(y.x - 2.2, y.z)) / 4.4;
+                const dhdz = (sampleWaveY(y.x, y.z + 2.2) - sampleWaveY(y.x, y.z - 2.2)) / 4.4;
+                const sinY = Math.sin(y.yaw), cosY = Math.cos(y.yaw);
+                const slopeFwd = dhdx * sinY + dhdz * cosY;
+                const slopeRight = dhdx * cosY - dhdz * sinY;
+                const pitch = Math.max(-0.11, Math.min(0.11, -slopeFwd * 0.55 + Math.cos(elapsed * 0.82 + i * 0.9) * 0.025));
+                const roll = Math.max(-0.14, Math.min(0.14, slopeRight * 0.65 + Math.sin(elapsed * 0.95 + i * 1.3) * 0.032));
+                bDummy.position.set(y.x, y.y + wy, y.z);
+                bDummy.rotation.set(pitch, y.yaw, roll);
+                bDummy.scale.setScalar(y.sc);
                 bDummy.updateMatrix();
-                by.mastInst.setMatrixAt(sbi, bDummy.matrix);
-                bDummy.position.set(y.x, y.y + wy + 5.6 * y.sc, y.z);
-                bDummy.scale.set(y.sc * 0.25, y.sc, y.sc);
+                by.hullInst.setMatrixAt(i, bDummy.matrix);
+                bDummy.position.set(y.x, y.y + wy + 1.15 * y.sc, y.z);
                 bDummy.updateMatrix();
-                by.sailInst.setMatrixAt(sbi, bDummy.matrix);
-                sbi++;
+                by.cabinInst.setMatrixAt(i, bDummy.matrix);
+                if (y.isSailboat && by.sailInst) {
+                  bDummy.position.set(y.x, y.y + wy + 5.6 * y.sc, y.z);
+                  bDummy.scale.set(y.sc * 0.25, y.sc, y.sc);
+                  bDummy.updateMatrix();
+                  by.sailInst.setMatrixAt(sbi, bDummy.matrix);
+                  sbi++;
+                }
+              }
+              by.hullInst.instanceMatrix.needsUpdate = true;
+              by.cabinInst.instanceMatrix.needsUpdate = true;
+              if (by.sailInst) by.sailInst.instanceMatrix.needsUpdate = true;
+            }
+          }
+          // Real Gerstner Wave Buoyancy + Jacobian Foam Wake Rings for .glb Luxury Yachts & Sailboats
+          if (window.__glbBuoyantBoats && window.__glbBuoyantBoats.length) {
+            const boats = window.__glbBuoyantBoats;
+            for (let bi = 0; bi < boats.length; bi++) {
+              const b = boats[bi];
+              const wy = sampleWaveY(b.x, b.z) * 0.92;
+              const dhdx = (sampleWaveY(b.x + 2.4, b.z) - sampleWaveY(b.x - 2.4, b.z)) / 4.8;
+              const dhdz = (sampleWaveY(b.x, b.z + 2.4) - sampleWaveY(b.x, b.z - 2.4)) / 4.8;
+              const sinY = Math.sin(b.yaw), cosY = Math.cos(b.yaw);
+              const slopeFwd = dhdx * sinY + dhdz * cosY;
+              const slopeRight = dhdx * cosY - dhdz * sinY;
+              const pitch = Math.max(-0.12, Math.min(0.12, -slopeFwd * 0.58 + Math.cos(elapsed * 0.85 + b.phase) * 0.022));
+              const roll = Math.max(-0.15, Math.min(0.15, slopeRight * 0.68 + Math.sin(elapsed * 0.98 + b.phase) * 0.028));
+              if (b.root) {
+                b.root.position.set(b.x, b.y + wy - 0.18, b.z);
+                b.root.rotation.set(pitch, b.yaw, roll);
               }
             }
-            by.hullInst.instanceMatrix.needsUpdate = true;
-            by.cabinInst.instanceMatrix.needsUpdate = true;
-            if (by.mastInst && by.sailInst) {
-              by.mastInst.instanceMatrix.needsUpdate = true;
-              by.sailInst.instanceMatrix.needsUpdate = true;
-            }
+          }
+          if (window.__boatFoamWakeMat && window.__boatFoamWakeMat.uniforms) {
+            window.__boatFoamWakeMat.uniforms.uTime.value = elapsed;
           }
         }
 
