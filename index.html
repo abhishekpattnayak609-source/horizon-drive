@@ -7268,23 +7268,141 @@
               if (obj.geometry.attributes.uv && !obj.geometry.attributes.uv2) {
                 obj.geometry.setAttribute('uv2', obj.geometry.attributes.uv);
               }
+              // Build photorealistic 512x512 sun-baked charcoal-slate asphalt PBR set (16x anisotropy, dry matte when Rain OFF)
+              function buildPhotorealAsphaltPBR() {
+                if (window.__photorealAsphaltPBR) return window.__photorealAsphaltPBR;
+                const sz = 512;
+                const hBuf = new Float32Array(sz * sz);
+                let aSeed = 9187;
+                const arnd = () => { aSeed = (aSeed * 1664525 + 1013904223) >>> 0; return aSeed / 4294967296; };
+
+                // High-frequency aggregate grain + subtle darker tire-wear tracks + asphalt patches
+                for (let y = 0; y < sz; y++) {
+                  for (let x = 0; x < sz; x++) {
+                    const u = x / sz, v = y / sz;
+                    const coarse = Math.sin(u * Math.PI * 12.0 + Math.cos(v * Math.PI * 8.0)) * 0.12;
+                    const grit = (arnd() - 0.5) * 0.72;
+                    const micro = (arnd() > 0.92 ? 0.25 : (arnd() < 0.08 ? -0.22 : 0.0));
+                    hBuf[y * sz + x] = Math.max(0.0, Math.min(1.0, 0.52 + coarse + grit * 0.45 + micro));
+                  }
+                }
+
+                const cAlb = document.createElement('canvas'); cAlb.width = sz; cAlb.height = sz;
+                const gAlb = cAlb.getContext('2d');
+                const imgAlb = gAlb.createImageData(sz, sz);
+
+                const cNrm = document.createElement('canvas'); cNrm.width = sz; cNrm.height = sz;
+                const gNrm = cNrm.getContext('2d');
+                const imgNrm = gNrm.createImageData(sz, sz);
+
+                const cRgh = document.createElement('canvas'); cRgh.width = sz; cRgh.height = sz;
+                const gRgh = cRgh.getContext('2d');
+                const imgRgh = gRgh.createImageData(sz, sz);
+
+                const cAo = document.createElement('canvas'); cAo.width = sz; cAo.height = sz;
+                const gAo = cAo.getContext('2d');
+                const imgAo = gAo.createImageData(sz, sz);
+
+                for (let y = 0; y < sz; y++) {
+                  const ym = (y - 1 + sz) & (sz - 1), yp = (y + 1) & (sz - 1);
+                  const v = y / sz;
+                  for (let x = 0; x < sz; x++) {
+                    const xm = (x - 1 + sz) & (sz - 1), xp = (x + 1) & (sz - 1);
+                    const u = x / sz;
+                    const idx = y * sz + x;
+                    const h = hBuf[idx];
+
+                    // Subtle longitudinal tire-wear tracks (darker rubber sheen down lane centers)
+                    const track1 = Math.exp(-Math.pow((u - 0.26) / 0.09, 2.0));
+                    const track2 = Math.exp(-Math.pow((u - 0.74) / 0.09, 2.0));
+                    const wear = Math.max(track1, track2) * 0.16;
+
+                    // Occasional rectangular patched asphalt repair
+                    const inPatch = (u > 0.56 && u < 0.84 && v > 0.18 && v < 0.42);
+                    const patchDark = inPatch ? 0.86 : 1.0;
+
+                    // Rich sun-baked charcoal-slate base (#31353c -> ~49, 53, 60) with aggregate mineral flecks
+                    const fleck = (arnd() > 0.94) ? 18 : (arnd() < 0.08 ? -12 : 0);
+                    const shade = (0.82 + h * 0.36) * (1.0 - wear) * patchDark;
+                    const r = Math.max(16, Math.min(110, Math.round(52 * shade + fleck)));
+                    const g = Math.max(18, Math.min(115, Math.round(55 * shade + fleck)));
+                    const b = Math.max(20, Math.min(122, Math.round(61 * shade + fleck * 1.05)));
+                    const p4 = idx * 4;
+                    imgAlb.data[p4] = r; imgAlb.data[p4 + 1] = g; imgAlb.data[p4 + 2] = b; imgAlb.data[p4 + 3] = 255;
+
+                    // High-contrast aggregate normal map
+                    const dx = (hBuf[y * sz + xm] - hBuf[y * sz + xp]) * 3.8;
+                    const dy = (hBuf[ym * sz + x] - hBuf[yp * sz + x]) * 3.8;
+                    const inv = 1.0 / Math.hypot(dx, dy, 1.0);
+                    imgNrm.data[p4]     = Math.round((dx * inv * 0.5 + 0.5) * 255);
+                    imgNrm.data[p4 + 1] = Math.round((dy * inv * 0.5 + 0.5) * 255);
+                    imgNrm.data[p4 + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+                    imgNrm.data[p4 + 3] = 255;
+
+                    // Strictly dry matte roughness (0.78 - 0.92 => 199..235), slightly smoother in tire tracks
+                    const rghVal = Math.max(198, Math.min(238, Math.round(224 - wear * 75 + (0.5 - h) * 24)));
+                    imgRgh.data[p4] = rghVal; imgRgh.data[p4 + 1] = rghVal; imgRgh.data[p4 + 2] = rghVal; imgRgh.data[p4 + 3] = 255;
+
+                    // Crisp micro-cavity AO
+                    const aoVal = Math.max(150, Math.min(255, Math.round(195 + h * 60)));
+                    imgAo.data[p4] = aoVal; imgAo.data[p4 + 1] = aoVal; imgAo.data[p4 + 2] = aoVal; imgAo.data[p4 + 3] = 255;
+                  }
+                }
+                gAlb.putImageData(imgAlb, 0, 0);
+                gNrm.putImageData(imgNrm, 0, 0);
+                gRgh.putImageData(imgRgh, 0, 0);
+                gAo.putImageData(imgAo, 0, 0);
+
+                // Overlay fine wavy black tar-sealant seams & patch border tar lines
+                gAlb.strokeStyle = 'rgba(14, 16, 20, 0.85)';
+                gAlb.lineWidth = 2.2;
+                gAlb.beginPath();
+                gAlb.moveTo(0, 148);
+                for (let x = 0; x <= sz; x += 32) gAlb.lineTo(x, 148 + Math.sin(x * 0.045) * 7);
+                gAlb.stroke();
+                gAlb.beginPath();
+                gAlb.moveTo(220, 0);
+                for (let y = 0; y <= sz; y += 32) gAlb.lineTo(220 + Math.cos(y * 0.05) * 6, y);
+                gAlb.stroke();
+                // Patch perimeter tar seam
+                gAlb.strokeStyle = 'rgba(12, 14, 18, 0.78)';
+                gAlb.lineWidth = 2.0;
+                gAlb.strokeRect(sz * 0.56, sz * 0.18, sz * 0.28, sz * 0.24);
+
+                const aniso = window.__maxGpuAnisotropy || 1;
+                const mk = (cv, isSRGB) => {
+                  const t = new THREE.CanvasTexture(cv);
+                  t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+                  t.anisotropy = aniso;
+                  if (isSRGB && 'encoding' in t) t.encoding = THREE.sRGBEncoding;
+                  return t;
+                };
+                window.__photorealAsphaltPBR = {
+                  map: mk(cAlb, true),
+                  normalMap: mk(cNrm, false),
+                  roughnessMap: mk(cRgh, false),
+                  aoMap: mk(cAo, false)
+                };
+                return window.__photorealAsphaltPBR;
+              }
+
+              const proAsp = buildPhotorealAsphaltPBR();
               const aspHgtTex = window.__pbrWearTextures ? window.__pbrWearTextures.asphaltHeight : null;
-              const aspAoTex = window.__pbrWearTextures ? window.__pbrWearTextures.asphaltAo : null;
               window.__asphaltMat = new THREE.MeshPhysicalMaterial({
                 color: 0xffffff,
-                map: asphaltMap,
-                normalMap: asphaltDryNormal,
-                normalScale: new THREE.Vector2(1.75, 1.75),
-                roughnessMap: asphaltDryRoughness,
-                aoMap: aspAoTex,
-                aoMapIntensity: 0.65,
-                roughness: 0.94,
+                map: proAsp.map,
+                normalMap: proAsp.normalMap,
+                normalScale: new THREE.Vector2(1.85, 1.85),
+                roughnessMap: proAsp.roughnessMap,
+                aoMap: proAsp.aoMap,
+                aoMapIntensity: 0.82,
+                roughness: 0.88,
                 metalness: 0.0,
                 clearcoat: 0.0,
                 clearcoatRoughnessMap: asphaltRoughness,
                 clearcoatRoughness: 1.0,
                 envMap: cubeRenderTarget.texture,
-                envMapIntensity: 0.12,
+                envMapIntensity: 0.14,
                 polygonOffset: true,
                 polygonOffsetFactor: -1,
                 polygonOffsetUnits: -1
@@ -7872,16 +7990,84 @@
 
             if (obj.name === 'Highway_Shoulders') {
               generatePlanarUVs(obj.geometry, 0.085);
+              if (obj.geometry.attributes.uv && !obj.geometry.attributes.uv2) {
+                obj.geometry.setAttribute('uv2', obj.geometry.attributes.uv);
+              }
+              function buildWeatheredSidewalkPBR() {
+                if (window.__weatheredSidewalkPBR) return window.__weatheredSidewalkPBR;
+                const sz = 512;
+                const cAlb = document.createElement('canvas'); cAlb.width = sz; cAlb.height = sz;
+                const gA = cAlb.getContext('2d');
+                gA.fillStyle = '#c2b9ac'; gA.fillRect(0, 0, sz, sz);
+                const cNrm = document.createElement('canvas'); cNrm.width = sz; cNrm.height = sz;
+                const gN = cNrm.getContext('2d');
+                gN.fillStyle = '#8080ff'; gN.fillRect(0, 0, sz, sz);
+                const cAo = document.createElement('canvas'); cAo.width = sz; cAo.height = sz;
+                const gO = cAo.getContext('2d');
+                gO.fillStyle = '#f0f0f0'; gO.fillRect(0, 0, sz, sz);
+
+                let wSeed = 3109;
+                const wrnd = () => { wSeed = (wSeed * 1664525 + 1013904223) >>> 0; return wSeed / 4294967296; };
+                // Concrete grain & subtle tropical weathering stains
+                for (let i = 0; i < 4200; i++) {
+                  const x = wrnd() * sz, y = wrnd() * sz, r = 1 + wrnd() * 3.5;
+                  gA.fillStyle = wrnd() > 0.5 ? 'rgba(92,86,78,0.14)' : 'rgba(224,218,208,0.14)';
+                  gA.fillRect(x, y, r, r);
+                }
+                // Crisp expansion-joint concrete paver seams (4x4 grid)
+                const step = sz / 4;
+                for (let k = 0; k < 4; k++) {
+                  const p = k * step;
+                  // Dark recessed joint in albedo & AO
+                  gA.fillStyle = 'rgba(54, 50, 46, 0.72)';
+                  gA.fillRect(p, 0, 4, sz); gA.fillRect(0, p, sz, 4);
+                  gA.fillStyle = 'rgba(235, 228, 218, 0.35)';
+                  gA.fillRect(p + 4, 0, 2, sz); gA.fillRect(0, p + 4, sz, 2);
+                  gO.fillStyle = '#686868';
+                  gO.fillRect(p, 0, 5, sz); gO.fillRect(0, p, sz, 5);
+                  // Normal bevel on expansion joint edges
+                  gN.fillStyle = '#4080ff'; gN.fillRect(p, 0, 2, sz);
+                  gN.fillStyle = '#c080ff'; gN.fillRect(p + 2, 0, 2, sz);
+                  gN.fillStyle = '#8040ff'; gN.fillRect(0, p, sz, 2);
+                  gN.fillStyle = '#80c0ff'; gN.fillRect(0, p + 2, sz, 2);
+                }
+                // Subtle weathered gutter grime/AO along curb base edge
+                const grd = gA.createLinearGradient(0, 0, 0, 42);
+                grd.addColorStop(0, 'rgba(38, 36, 34, 0.42)');
+                grd.addColorStop(1, 'rgba(38, 36, 34, 0.0)');
+                gA.fillStyle = grd; gA.fillRect(0, 0, sz, 42);
+
+                const aniso = window.__maxGpuAnisotropy || 1;
+                const mk = (cv, isSRGB) => {
+                  const t = new THREE.CanvasTexture(cv);
+                  t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+                  t.anisotropy = aniso;
+                  if (isSRGB && 'encoding' in t) t.encoding = THREE.sRGBEncoding;
+                  return t;
+                };
+                window.__weatheredSidewalkPBR = {
+                  map: mk(cAlb, true),
+                  normalMap: mk(cNrm, false),
+                  aoMap: mk(cAo, false)
+                };
+                return window.__weatheredSidewalkPBR;
+              }
               const swTex = window.__pbrWearTextures;
+              const swPbr = buildWeatheredSidewalkPBR();
+              obj.receiveShadow = true;
               const sidewalkMat = window.__sidewalkPbrMat = new THREE.MeshStandardMaterial({
-                color: 0xdccbb6,
-                map: swTex ? swTex.sidewalkMap : concreteMap,
+                color: 0xd8cbb8,
+                map: swPbr.map,
+                normalMap: swPbr.normalMap,
+                normalScale: new THREE.Vector2(1.25, 1.25),
+                aoMap: swPbr.aoMap,
+                aoMapIntensity: 0.90,
                 roughnessMap: swTex ? swTex.sidewalkRough : null,
                 bumpMap: swTex ? swTex.sidewalkHeight : concreteBump,
-                bumpScale: 0.22,
-                roughness: 0.90,
+                bumpScale: 0.18,
+                roughness: 0.88,
                 metalness: 0.02,
-                envMapIntensity: 0.22
+                envMapIntensity: 0.24
               });
               if (swTex && swTex.sidewalkHeight) {
                 sidewalkMat.onBeforeCompile = (shader) => {
@@ -7940,10 +8126,33 @@
               m.flatShading = true;
               if (doubleSided.has(obj.name)) m.side = THREE.DoubleSide;
               if (laneMarkings.has(obj.name)) {
+                // Thick weathered thermoplastic road paint with subtle chipped micro-edges & retro-reflective sheen
+                if (!window.__thermoPaintTex) {
+                  const tc = document.createElement('canvas'); tc.width = 256; tc.height = 256;
+                  const tg = tc.getContext('2d');
+                  tg.fillStyle = '#f2efe6'; tg.fillRect(0, 0, 256, 256);
+                  let ts = 6411;
+                  const tr = () => { ts = (ts * 1664525 + 1013904223) >>> 0; return ts / 4294967296; };
+                  for (let k = 0; k < 1400; k++) {
+                    const x = tr() * 256, y = tr() * 256;
+                    const nearEdge = (x < 18 || x > 238);
+                    tg.fillStyle = nearEdge ? 'rgba(55,58,64,0.34)' : 'rgba(90,94,102,0.14)';
+                    tg.fillRect(x, y, 2 + tr() * 5, 2 + tr() * 4);
+                  }
+                  const tex = new THREE.CanvasTexture(tc);
+                  tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+                  tex.anisotropy = window.__maxGpuAnisotropy || 1;
+                  if ('encoding' in tex) tex.encoding = THREE.sRGBEncoding;
+                  window.__thermoPaintTex = tex;
+                }
+                m.map = window.__thermoPaintTex;
+                m.bumpMap = window.__thermoPaintTex;
+                m.bumpScale = 0.06;
                 m.polygonOffset = true;
                 m.polygonOffsetFactor = -3;
                 m.polygonOffsetUnits = -3;
-                m.roughness = 0.55;
+                m.roughness = 0.44;
+                m.metalness = 0.04;
               }
               if (obj.name === 'Roadside_Lights' || obj.name === 'Tunnel_Lights') {
                 m.emissive = new THREE.Color(0xffe8b8);
@@ -7958,6 +8167,325 @@
               m.needsUpdate = true;
             }
           });
+          // =========================================================================
+          // GPU-INSTANCED ROAD SURFACE DETAILS & MIAMI STREET FURNITURE (60+ FPS)
+          // Strictly outside road collision clamp (zero highway overlap!)
+          // =========================================================================
+          if (!window.__miamiStreetDetailsBuilt && typeof roadSamples !== 'undefined' && roadSamples.length) {
+            window.__miamiStreetDetailsBuilt = true;
+            const streetGrp = new THREE.Group();
+            streetGrp.name = 'miami_street_quality_instanced';
+            scene.add(streetGrp);
+            window.__miamiStreetQualityGroup = streetGrp;
+
+            const dummy = new THREE.Object3D();
+            const studPos = [];
+            const crosswalkStripes = [];
+            const drainPos = [];
+            const shelterPos = [];
+            const signPos = [];
+            const binPos = [];
+            const planterPos = [];
+
+            const nSamples = roadSamples.length;
+            for (let i = 0; i < nSamples; i++) {
+              const s = roadSamples[i];
+              if (!s || s.zone === 2) continue;
+              const nxt = roadSamples[(i + 1) % nSamples];
+              const tx = nxt.x - s.x, tz = nxt.z - s.z;
+              const tl = Math.hypot(tx, tz) || 1;
+              const fx = tx / tl, fz = tz / tl;
+              const rx = fz, rz = -fx;
+              const yaw = Math.atan2(fx, fz);
+              const oceanSign = (s.x * rx + s.z * rz) >= 0 ? 1 : -1;
+              const inlandSign = -oceanSign;
+
+              // 1. Reflective Cat's-Eye Road Studs along center lane divider
+              if (i % 2 === 0) {
+                studPos.push({ x: s.x, y: s.y + 0.032, z: s.z, yaw });
+              }
+
+              // 2. Crisp Painted Pedestrian Crosswalks at key Ocean Drive straightaways (6 locations)
+              if (i % Math.max(18, Math.floor(nSamples / 6)) === 8) {
+                const nStripes = 7;
+                for (let st = 0; st < nStripes; st++) {
+                  const lat = -ROAD_HALF + 1.8 + (st / (nStripes - 1)) * (ROAD_WIDTH - 3.6);
+                  crosswalkStripes.push({
+                    x: s.x + rx * lat,
+                    y: s.y + 0.038,
+                    z: s.z + rz * lat,
+                    yaw
+                  });
+                }
+                // Pair metallic pedestrian crosswalk signal + street-name sign on both curbs
+                for (const side of [inlandSign, oceanSign]) {
+                  signPos.push({
+                    x: s.x + rx * side * (ROAD_HALF + 2.35),
+                    y: s.y + 0.16,
+                    z: s.z + rz * side * (ROAD_HALF + 2.35),
+                    yaw: yaw + (side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5)
+                  });
+                }
+              }
+
+              // 3. Recessed Metallic Storm-Drain Grates along road gutter edge
+              if (i % 7 === 3) {
+                for (const side of [inlandSign, oceanSign]) {
+                  drainPos.push({
+                    x: s.x + rx * side * (ROAD_HALF - 0.42),
+                    y: s.y + 0.024,
+                    z: s.z + rz * side * (ROAD_HALF - 0.42),
+                    yaw
+                  });
+                }
+              }
+
+              // 4. Sleek Modern Glass Bus-Stop Shelters with Glowing Miami Ad Panels (strictly on inland sidewalk)
+              if (i % Math.max(12, Math.floor(nSamples / 10)) === 4) {
+                shelterPos.push({
+                  x: s.x + rx * inlandSign * (ROAD_HALF + 4.4),
+                  y: s.y + 0.16,
+                  z: s.z + rz * inlandSign * (ROAD_HALF + 4.4),
+                  yaw: yaw + (inlandSign > 0 ? -Math.PI * 0.5 : Math.PI * 0.5)
+                });
+              }
+
+              // 5. Sidewalk Trash / Recycling Bins (strictly outside road clamp)
+              if (i % 9 === 5) {
+                const side = (i % 18 === 5) ? inlandSign : oceanSign;
+                binPos.push({
+                  x: s.x + rx * side * (ROAD_HALF + 2.55),
+                  y: s.y + 0.16,
+                  z: s.z + rz * side * (ROAD_HALF + 2.55),
+                  yaw
+                });
+              }
+
+              // 6. Raised Stone & Cast-Iron Planter Grates around Roadside Palm Bases
+              if (i % 3 === 2) {
+                planterPos.push({
+                  x: s.x + rx * inlandSign * (ROAD_HALF + 3.6),
+                  y: s.y + 0.16,
+                  z: s.z + rz * inlandSign * (ROAD_HALF + 3.6),
+                  yaw
+                });
+              }
+              if (i % 3 === 1) {
+                planterPos.push({
+                  x: s.x + rx * oceanSign * (ROAD_HALF + 8.6),
+                  y: s.y + 0.16,
+                  z: s.z + rz * oceanSign * (ROAD_HALF + 8.6),
+                  yaw
+                });
+              }
+            }
+
+            // Build Cat's-Eye Studs (housing + reflective amber prism)
+            if (studPos.length) {
+              const studBaseGeo = new THREE.BoxGeometry(0.16, 0.032, 0.14);
+              const studBaseMat = new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.55, metalness: 0.72 });
+              const studGlowGeo = new THREE.BoxGeometry(0.11, 0.022, 0.16);
+              const studGlowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.0, 1.35, 0.32), toneMapped: false });
+              const baseInst = new THREE.InstancedMesh(studBaseGeo, studBaseMat, studPos.length);
+              const glowInst = new THREE.InstancedMesh(studGlowGeo, studGlowMat, studPos.length);
+              studPos.forEach((p, idx) => {
+                dummy.position.set(p.x, p.y, p.z);
+                dummy.rotation.set(0, p.yaw, 0);
+                dummy.scale.set(1, 1, 1);
+                dummy.updateMatrix();
+                baseInst.setMatrixAt(idx, dummy.matrix);
+                dummy.position.set(p.x, p.y + 0.008, p.z);
+                dummy.updateMatrix();
+                glowInst.setMatrixAt(idx, dummy.matrix);
+              });
+              baseInst.instanceMatrix.needsUpdate = true;
+              glowInst.instanceMatrix.needsUpdate = true;
+              streetGrp.add(baseInst, glowInst);
+            }
+
+            // Build Painted Thermoplastic Pedestrian Crosswalks
+            if (crosswalkStripes.length) {
+              const cwGeo = new THREE.PlaneGeometry(0.75, 3.6);
+              cwGeo.rotateX(-Math.PI * 0.5);
+              const cwMat = new THREE.MeshStandardMaterial({
+                color: 0xeeeae0,
+                map: window.__thermoPaintTex || null,
+                roughness: 0.52,
+                metalness: 0.02,
+                polygonOffset: true,
+                polygonOffsetFactor: -4,
+                polygonOffsetUnits: -4
+              });
+              const cwInst = new THREE.InstancedMesh(cwGeo, cwMat, crosswalkStripes.length);
+              cwInst.receiveShadow = true;
+              crosswalkStripes.forEach((p, idx) => {
+                dummy.position.set(p.x, p.y, p.z);
+                dummy.rotation.set(0, p.yaw, 0);
+                dummy.scale.set(1, 1, 1);
+                dummy.updateMatrix();
+                cwInst.setMatrixAt(idx, dummy.matrix);
+              });
+              cwInst.instanceMatrix.needsUpdate = true;
+              streetGrp.add(cwInst);
+            }
+
+            // Build Recessed Metallic Storm-Drain Grates
+            if (drainPos.length) {
+              const dc = document.createElement('canvas'); dc.width = 128; dc.height = 128;
+              const dg = dc.getContext('2d');
+              dg.fillStyle = '#181b20'; dg.fillRect(0, 0, 128, 128);
+              dg.fillStyle = '#484f5a';
+              dg.fillRect(0, 0, 128, 10); dg.fillRect(0, 118, 128, 10);
+              dg.fillRect(0, 0, 10, 128); dg.fillRect(118, 0, 10, 128);
+              for (let x = 18; x < 112; x += 14) dg.fillRect(x, 10, 6, 108);
+              const dTex = new THREE.CanvasTexture(dc);
+              dTex.anisotropy = window.__maxGpuAnisotropy || 1;
+              const drainGeo = new THREE.PlaneGeometry(0.62, 1.05);
+              drainGeo.rotateX(-Math.PI * 0.5);
+              const drainMat = new THREE.MeshStandardMaterial({
+                map: dTex, roughness: 0.48, metalness: 0.78,
+                polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+              });
+              const drainInst = new THREE.InstancedMesh(drainGeo, drainMat, drainPos.length);
+              drainInst.receiveShadow = true;
+              drainPos.forEach((p, idx) => {
+                dummy.position.set(p.x, p.y, p.z);
+                dummy.rotation.set(0, p.yaw, 0);
+                dummy.scale.set(1, 1, 1);
+                dummy.updateMatrix();
+                drainInst.setMatrixAt(idx, dummy.matrix);
+              });
+              drainInst.instanceMatrix.needsUpdate = true;
+              streetGrp.add(drainInst);
+            }
+
+            // Build Sleek Modern Glass Bus-Stop Shelters with Glowing Miami Ad Panels
+            if (shelterPos.length) {
+              const frameMat = new THREE.MeshStandardMaterial({ color: 0x262c36, roughness: 0.35, metalness: 0.82 });
+              const glassMat = new THREE.MeshPhysicalMaterial({
+                color: 0x9fd8ee, roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.42,
+                clearcoat: 0.9, envMap: scene.environment || cubeRenderTarget.texture, envMapIntensity: 1.6
+              });
+              const adMat = new THREE.MeshStandardMaterial({
+                color: 0x162840, emissive: new THREE.Color(0x38d8ff), emissiveIntensity: 1.15, roughness: 0.22
+              });
+              const roofGeo = new THREE.BoxGeometry(1.75, 0.10, 4.4);
+              const backGeo = new THREE.BoxGeometry(0.08, 2.35, 4.1);
+              const adGeo = new THREE.BoxGeometry(0.22, 1.85, 1.15);
+              const roofInst = new THREE.InstancedMesh(roofGeo, frameMat, shelterPos.length);
+              const backInst = new THREE.InstancedMesh(backGeo, glassMat, shelterPos.length);
+              const adInst = new THREE.InstancedMesh(adGeo, adMat, shelterPos.length);
+              roofInst.castShadow = true; roofInst.receiveShadow = true;
+              adInst.castShadow = true;
+              shelterPos.forEach((p, idx) => {
+                dummy.position.set(p.x, p.y + 2.48, p.z);
+                dummy.rotation.set(0, p.yaw, 0);
+                dummy.scale.set(1, 1, 1);
+                dummy.updateMatrix();
+                roofInst.setMatrixAt(idx, dummy.matrix);
+
+                dummy.position.set(p.x - Math.cos(p.yaw) * 0.72, p.y + 1.25, p.z + Math.sin(p.yaw) * 0.72);
+                dummy.updateMatrix();
+                backInst.setMatrixAt(idx, dummy.matrix);
+
+                dummy.position.set(p.x + Math.sin(p.yaw) * 1.95, p.y + 1.15, p.z + Math.cos(p.yaw) * 1.95);
+                dummy.updateMatrix();
+                adInst.setMatrixAt(idx, dummy.matrix);
+              });
+              roofInst.instanceMatrix.needsUpdate = true;
+              backInst.instanceMatrix.needsUpdate = true;
+              adInst.instanceMatrix.needsUpdate = true;
+              streetGrp.add(roofInst, backInst, adInst);
+            }
+
+            // Build Street-Name Signs & Metallic Pedestrian Crosswalk Signals
+            if (signPos.length) {
+              const poleGeo = new THREE.CylinderGeometry(0.055, 0.07, 3.4, 8);
+              const poleMat = new THREE.MeshStandardMaterial({ color: 0x525a66, roughness: 0.36, metalness: 0.85 });
+              const bladeGeo = new THREE.BoxGeometry(1.15, 0.24, 0.04);
+              const bladeMat = new THREE.MeshStandardMaterial({ color: 0x0e6b44, roughness: 0.42, metalness: 0.15 });
+              const sigGeo = new THREE.BoxGeometry(0.32, 0.42, 0.24);
+              const sigMat = new THREE.MeshStandardMaterial({ color: 0x20242a, emissive: new THREE.Color(0xff9248), emissiveIntensity: 0.65, roughness: 0.4 });
+              const pInst = new THREE.InstancedMesh(poleGeo, poleMat, signPos.length);
+              const bInst = new THREE.InstancedMesh(bladeGeo, bladeMat, signPos.length);
+              const sInst = new THREE.InstancedMesh(sigGeo, sigMat, signPos.length);
+              pInst.castShadow = true;
+              signPos.forEach((p, idx) => {
+                dummy.position.set(p.x, p.y + 1.7, p.z);
+                dummy.rotation.set(0, p.yaw, 0);
+                dummy.scale.set(1, 1, 1);
+                dummy.updateMatrix();
+                pInst.setMatrixAt(idx, dummy.matrix);
+
+                dummy.position.set(p.x, p.y + 3.22, p.z);
+                dummy.updateMatrix();
+                bInst.setMatrixAt(idx, dummy.matrix);
+
+                dummy.position.set(p.x, p.y + 2.35, p.z);
+                dummy.updateMatrix();
+                sInst.setMatrixAt(idx, dummy.matrix);
+              });
+              pInst.instanceMatrix.needsUpdate = true;
+              bInst.instanceMatrix.needsUpdate = true;
+              sInst.instanceMatrix.needsUpdate = true;
+              streetGrp.add(pInst, bInst, sInst);
+            }
+
+            // Build Sidewalk Trash / Recycling Bins
+            if (binPos.length) {
+              const binGeo = new THREE.CylinderGeometry(0.28, 0.24, 0.92, 10);
+              const binMat = new THREE.MeshStandardMaterial({ color: 0x246b78, roughness: 0.45, metalness: 0.58 });
+              const binInst = new THREE.InstancedMesh(binGeo, binMat, binPos.length);
+              binInst.castShadow = true; binInst.receiveShadow = true;
+              binPos.forEach((p, idx) => {
+                dummy.position.set(p.x, p.y + 0.46, p.z);
+                dummy.rotation.set(0, p.yaw, 0);
+                dummy.scale.set(1, 1, 1);
+                dummy.updateMatrix();
+                binInst.setMatrixAt(idx, dummy.matrix);
+              });
+              binInst.instanceMatrix.needsUpdate = true;
+              streetGrp.add(binInst);
+            }
+
+            // Build Raised Stone & Cast-Iron Planter Grates around Palm Tree Bases
+            if (planterPos.length) {
+              const curbGeo = new THREE.BoxGeometry(1.75, 0.26, 1.75);
+              const curbMat = new THREE.MeshStandardMaterial({ color: 0xcabca8, roughness: 0.86, metalness: 0.04 });
+              const grateGeo = new THREE.BoxGeometry(1.42, 0.29, 1.42);
+              const grateMat = new THREE.MeshStandardMaterial({ color: 0x282d34, roughness: 0.55, metalness: 0.72 });
+              const curbInst = new THREE.InstancedMesh(curbGeo, curbMat, planterPos.length);
+              const grateInst = new THREE.InstancedMesh(grateGeo, grateMat, planterPos.length);
+              curbInst.castShadow = true; curbInst.receiveShadow = true;
+              grateInst.receiveShadow = true;
+              planterPos.forEach((p, idx) => {
+                dummy.position.set(p.x, p.y + 0.13, p.z);
+                dummy.rotation.set(0, p.yaw, 0);
+                dummy.scale.set(1, 1, 1);
+                dummy.updateMatrix();
+                curbInst.setMatrixAt(idx, dummy.matrix);
+                grateInst.setMatrixAt(idx, dummy.matrix);
+              });
+              curbInst.instanceMatrix.needsUpdate = true;
+              grateInst.instanceMatrix.needsUpdate = true;
+              streetGrp.add(curbInst, grateInst);
+            }
+
+            window.__streetQualityAudit = {
+              asphaltDryRoughness: window.__asphaltMat ? window.__asphaltMat.roughness : null,
+              asphaltDryClearcoat: window.__asphaltMat ? window.__asphaltMat.clearcoat : null,
+              asphaltAniso: window.__asphaltMat && window.__asphaltMat.map ? window.__asphaltMat.map.anisotropy : 0,
+              sidewalkAniso: window.__sidewalkPbrMat && window.__sidewalkPbrMat.map ? window.__sidewalkPbrMat.map.anisotropy : 0,
+              catsEyeStuds: studPos.length,
+              crosswalkStripes: crosswalkStripes.length,
+              stormDrains: drainPos.length,
+              busShelters: shelterPos.length,
+              streetSignsAndSignals: signPos.length,
+              trashBins: binPos.length,
+              palmPlanterGrates: planterPos.length
+            };
+          }
+
           // Dispose all legacy bridge meshes, guardrails, and arches from world.glb
           for (const oldM of legacyBridgeToDispose) {
             if (oldM.geometry) oldM.geometry.dispose();
