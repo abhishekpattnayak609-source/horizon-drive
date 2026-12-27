@@ -6059,12 +6059,16 @@
       // =========================================================================
       const carState = {
         pos: new THREE.Vector3(),
+        visualPos: new THREE.Vector3(),
+        visualInit: false,
         vel: new THREE.Vector3(),
         yaw: 0,
         visualYaw: 0,
         steerAngle: 0,
         wheelSpin: 0,
         speed: 0,
+        prevSpeed: 0,
+        smoothedAccel: 0,
         lateralSpeed: 0,
         isDrifting: false, nitro: 100, isNitro: false,
         isBraking: false,
@@ -6076,7 +6080,11 @@
       };
 
       function syncCarTransform() {
-        carRoot.position.copy(carState.pos);
+        if (!carState.visualInit) {
+          carState.visualPos.copy(carState.pos);
+          carState.visualInit = true;
+        }
+        carRoot.position.copy(carState.visualPos);
         const renderYaw = (typeof carState.visualYaw === 'number') ? carState.visualYaw : carState.yaw;
         const forward = new THREE.Vector3(Math.sin(renderYaw), 0, Math.cos(renderYaw));
         const up = carState.smoothedNormal;
@@ -6089,11 +6097,15 @@
       function placeCarAtSample(sampleIdx) {
         const s = roadSamples[sampleIdx % roadSamples.length];
         carState.pos.set(s.x, s.y + 0.14, s.z);
+        carState.visualPos.copy(carState.pos);
+        carState.visualInit = true;
         carState.vel.set(0, 0, 0);
         carState.yaw = Math.atan2(-s.tx, -s.tz);
         carState.visualYaw = carState.yaw;
         carState.rollVisual = 0;
         carState.pitchVisual = 0;
+        carState.prevSpeed = 0;
+        carState.smoothedAccel = 0;
         carState.steerAngle = 0;
         carState.speed = 0;
         carState.lateralSpeed = 0;
@@ -13254,20 +13266,23 @@
 
         fwdSpeed = Math.max(-maxReverseSpeed, Math.min(maxForwardSpeed, fwdSpeed));
 
-        const steerInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-        const targetSteer = steerInput * 0.45;
-        carState.steerAngle += (targetSteer - carState.steerAngle) * (1 - Math.exp(-12 * dt));
-
+        // Progressive, speed-sensitive supercar steering with smooth ramp-in and natural self-centering return
         const speedMag = Math.abs(fwdSpeed);
+        const steerInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+        const speedSteerCurve = 1.0 / (1.0 + speedMag * 0.016);
+        const targetSteer = steerInput * 0.48 * speedSteerCurve;
+        const steerRate = Math.abs(steerInput) > 0.01 ? 6.8 : 9.4; // Smooth weighty ramp-in, crisp natural self-centering
+        carState.steerAngle += (targetSteer - carState.steerAngle) * (1 - Math.exp(-steerRate * dt));
+
         if (speedMag > 0.25) {
           const dirSign = fwdSpeed >= 0 ? 1 : -1;
-          const turnAuthority = Math.min(1, speedMag / 7.5);
-          const highSpeedDamp = 1 / (1 + speedMag * 0.013);
-          const driftBoost = keys.handbrake ? 1.38 : 1.0;
-          carState.yaw += carState.steerAngle * 2.55 * turnAuthority * highSpeedDamp * driftBoost * dirSign * dt;
+          const turnAuthority = Math.min(1, speedMag / 8.5);
+          const highSpeedPlanted = 1 / (1 + speedMag * 0.010);
+          const driftBoost = keys.handbrake ? 1.36 : 1.0;
+          carState.yaw += carState.steerAngle * 2.48 * turnAuthority * highSpeedPlanted * driftBoost * dirSign * dt;
 
           if (keys.handbrake && Math.abs(steerInput) > 0 && speedMag > 8) {
-            latSpeed += -steerInput * 13.0 * dt;
+            latSpeed += -steerInput * 12.2 * dt;
           }
         }
 
@@ -13305,9 +13320,7 @@
               if (vOut > 1.6 && Math.abs(carState.speed) > 10 && nowB - lastBarrierAudioMs > 350) {
                 lastBarrierAudioMs = nowB;
                 if (typeof playCollisionAudio === 'function') playCollisionAudio(Math.min(1.1, vOut / 18), vOut < 4.5);
-                if (typeof window.__applyImpactShake === 'function') {
-                  window.__applyImpactShake(Math.min(0.052, 0.018 + vOut / 220), sign);
-                }
+                // Zero camera shake on curb slides — smooth glide along barrier
               }
               carState.vel.x -= nx * vOut;
               carState.vel.z -= nz * vOut;
@@ -13342,16 +13355,36 @@
         carState.isBraking = brakingVisual;
         carState.isDrifting = (keys.handbrake && speedMag > 10 && Math.abs(latSpeed) > 2.2) || Math.abs(latSpeed) > 6.5;
 
-        // Smoothly damped steering heading, body roll & suspension pitch (zero high-frequency jitter)
+        // Decoupled critically damped visual mesh transform & realistic chassis weight transfer (zero frame-to-frame micro-stutter)
+        if (!carState.visualInit || carState.visualPos.distanceToSquared(carState.pos) > 36) {
+          carState.visualPos.copy(carState.pos);
+          carState.visualInit = true;
+        } else {
+          const posAlphaXZ = 1 - Math.exp(-34 * dt);
+          const posAlphaY = 1 - Math.exp(-24 * dt);
+          carState.visualPos.x += (carState.pos.x - carState.visualPos.x) * posAlphaXZ;
+          carState.visualPos.z += (carState.pos.z - carState.visualPos.z) * posAlphaXZ;
+          carState.visualPos.y += (carState.pos.y - carState.visualPos.y) * posAlphaY;
+        }
+
         let dVisYaw = carState.yaw - carState.visualYaw;
         while (dVisYaw > Math.PI) dVisYaw -= Math.PI * 2;
         while (dVisYaw < -Math.PI) dVisYaw += Math.PI * 2;
-        carState.visualYaw += dVisYaw * (1 - Math.exp(-22 * dt));
+        carState.visualYaw += dVisYaw * (1 - Math.exp(-16 * dt));
 
-        const targetRoll = -carState.steerAngle * Math.min(speedMag / 28, 1.0) * 0.072;
-        const targetPitch = keys.up ? -0.016 : (brakingVisual ? 0.026 : 0);
-        carState.rollVisual += (targetRoll - carState.rollVisual) * (1 - Math.exp(-8.5 * dt));
-        carState.pitchVisual += (targetPitch - carState.pitchVisual) * (1 - Math.exp(-8.5 * dt));
+        // Realistic chassis weight transfer: gentle nose lift on hard accel/Nitro, subtle nose dip on braking, smooth cornering roll
+        const rawAccel = (fwdSpeed - (carState.prevSpeed || 0)) / Math.max(dt, 0.004);
+        carState.prevSpeed = fwdSpeed;
+        carState.smoothedAccel += (rawAccel - carState.smoothedAccel) * (1 - Math.exp(-6.5 * dt));
+        const accelNorm = Math.max(-1.0, Math.min(1.0, carState.smoothedAccel / 26.0));
+        const latFactor = Math.max(-1.2, Math.min(1.2, carState.steerAngle * Math.min(speedMag / 22, 1.35) + (latSpeed / 24.0) * 0.35));
+
+        const targetRoll = -latFactor * 0.088;
+        const targetPitch = brakingVisual
+          ? Math.min(0.036, 0.018 + Math.max(0, -accelNorm) * 0.018)
+          : (accelNorm > 0.05 || usingNitro ? -Math.min(0.030, Math.max(0, accelNorm) * 0.018 + (usingNitro ? 0.012 : 0)) : 0);
+        carState.rollVisual += (targetRoll - carState.rollVisual) * (1 - Math.exp(-7.2 * dt));
+        carState.pitchVisual += (targetPitch - carState.pitchVisual) * (1 - Math.exp(-7.0 * dt));
         carBodyGroup.rotation.z = carState.rollVisual;
         carBodyGroup.rotation.x = carState.pitchVisual;
 
@@ -13364,7 +13397,7 @@
         carState.wheelSpin += (fwdSpeed / 0.43) * dt;
         for (let i = 0; i < wheels.length; i++) {
           const w = wheels[i];
-          if (w.front) w.pivot.rotation.y = carState.steerAngle;
+          if (w.front) w.pivot.rotation.y = Math.max(-0.52, Math.min(0.52, carState.steerAngle * 1.18));
           w.spinMesh.rotation.x = carState.wheelSpin;
         }
 
@@ -13443,7 +13476,7 @@
 
       // Cinematic Camera FX State (Critically Damped Follow Spring, 350ms Cooldown & Hard-Capped Impact Shake)
       const CAM_IMPACT_COOLDOWN_MS = 350;
-      const CAM_IMPACT_HARD_CAP = 0.065;
+      const CAM_IMPACT_HARD_CAP = 0.036; // Tiny ultra-damped single bump strictly on hard OBB car collisions
       const cinCam = {
         nitroPunch: 0,
         nitroPunchVel: 0,
@@ -13590,29 +13623,27 @@
         const speedRatio = Math.min(Math.abs(carState.speed) / 72, 1);
         const isNitro = !!carState.isNitro;
 
-        // Rising-edge Nitro ignition camera punch + 50% softer ignition jolt
+        // Rising-edge Nitro ignition: smooth FOV expansion ONLY (zero camera shake on Nitro)
         if (isNitro && !cinCam.prevIsNitro) {
-          cinCam.nitroPunchVel += 15.0;
-          window.__triggerCamImpulse(0.056, 0);
+          cinCam.nitroPunchVel += 12.0;
         }
         cinCam.prevIsNitro = isNitro;
 
-        // Gentler spring-damped Nitro FOV punch (+7.0° expansion on Nitro, smooth non-snapping ease back on release)
-        const targetNitroPunch = isNitro ? 7.0 : 0.0;
-        const springK = isNitro ? 58.0 : 28.0;
-        const springD = isNitro ? 14.5 : 10.5;
+        // Smooth critically damped Nitro FOV punch (+5.5° expansion on Nitro, zero snapping)
+        const targetNitroPunch = isNitro ? 5.5 : 0.0;
+        const springK = isNitro ? 46.0 : 24.0;
+        const springD = isNitro ? 14.0 : 10.0;
         const safeDt = Math.min(dt, 0.04);
         const springAcc = (targetNitroPunch - cinCam.nitroPunch) * springK - cinCam.nitroPunchVel * springD;
         cinCam.nitroPunchVel += springAcc * safeDt;
-        cinCam.nitroPunch = Math.max(0, Math.min(9.0, cinCam.nitroPunch + cinCam.nitroPunchVel * safeDt));
+        cinCam.nitroPunch = Math.max(0, Math.min(7.0, cinCam.nitroPunch + cinCam.nitroPunchVel * safeDt));
 
-        // Subtle longitudinal chase-cam pullback during Nitro (+0.95m), easing back smoothly on release
-        const targetPullback = isNitro ? 0.95 : 0.0;
-        cinCam.nitroPullback += (targetPullback - cinCam.nitroPullback) * (1 - Math.exp((isNitro ? -7.5 : -4.2) * dt));
+        // Subtle longitudinal chase-cam pullback during Nitro (+0.85m), easing back smoothly on release
+        const targetPullback = isNitro ? 0.85 : 0.0;
+        cinCam.nitroPullback += (targetPullback - cinCam.nitroPullback) * (1 - Math.exp((isNitro ? -6.5 : -4.0) * dt));
 
-        // Subtle road-surface micro-shake (-70% amplitude, active only above 210 km/h, zero jitter at cruising speeds)
-        const highSpeedT = Math.max(0, Math.min(1, (speedKmh - 210) / 90));
-        cinCam.microShakeAmp = highSpeedT * (0.0051 + (isNitro ? 0.0024 : 0));
+        // COMPLETELY REMOVED continuous high-speed road micro-shake (0.0 at all speeds — rock-steady world)
+        cinCam.microShakeAmp = 0.0;
 
         // Faster exponential damping on impact impulse & roll so image stays rock-steady
         if (cinCam.impactAmp > 0.0008) {
@@ -13659,47 +13690,40 @@
           // Lowered ~0.30m closer to asphalt for wider, aggressive cinema hero framing against the Miami skyline
           const height = (carState.zone === 2 ? 1.72 : (1.92 + speedRatio * 0.12)) - cinCam.nitroPullback * 0.08;
 
-          tempDesiredPos.set(
-            carState.pos.x - camFwdX * dist + camRightX * (cinCam.lookAheadX * 0.28),
-            carState.pos.y + height,
-            carState.pos.z - camFwdZ * dist + camRightZ * (cinCam.lookAheadX * 0.28)
-          );
-          tempDesiredLook.set(
-            carState.pos.x + camFwdX * 5.4 + camRightX * cinCam.lookAheadX,
-            carState.pos.y + 0.86,
-            carState.pos.z + camFwdZ * 5.4 + camRightZ * cinCam.lookAheadX
-          );
+          // Anchor chase camera to decoupled visualPos and smooth ONLY relative offset with critically damped exponential interpolation
+          // (eliminates frame-to-frame longitudinal velocity lag jitter at 60-100+ FPS!)
+          const carAnchor = carState.visualInit ? carState.visualPos : carState.pos;
+          const desiredOffX = -camFwdX * dist + camRightX * (cinCam.lookAheadX * 0.28);
+          const desiredOffY = height;
+          const desiredOffZ = -camFwdZ * dist + camRightZ * (cinCam.lookAheadX * 0.28);
+          const desiredLookOffX = camFwdX * 5.4 + camRightX * cinCam.lookAheadX;
+          const desiredLookOffY = 0.86;
+          const desiredLookOffZ = camFwdZ * 5.4 + camRightZ * cinCam.lookAheadX;
 
-          // Critically damped chase-cam follow spring (zeta = 1.0, zero wobble at idle/cruising speeds)
-          if (!cinCam.followInit || cinCam.followPos.distanceToSquared(tempDesiredPos) > 100) {
-            cinCam.followPos.copy(tempDesiredPos);
-            cinCam.followPosVel.set(0, 0, 0);
-            cinCam.followLook.copy(tempDesiredLook);
-            cinCam.followLookVel.set(0, 0, 0);
+          if (!cinCam.followInit) {
+            cinCam.followPos.set(desiredOffX, desiredOffY, desiredOffZ);
+            cinCam.followLook.set(desiredLookOffX, desiredLookOffY, desiredLookOffZ);
             cinCam.followInit = true;
           } else {
-            const stepCritDamp = (cur, vel, target, omega) => {
-              const e = Math.exp(-omega * dt);
-              const dx = cur.x - target.x, dy = cur.y - target.y, dz = cur.z - target.z;
-              const tx = (vel.x + omega * dx) * dt;
-              const ty = (vel.y + omega * dy) * dt;
-              const tz = (vel.z + omega * dz) * dt;
-              vel.x = (vel.x - omega * tx) * e;
-              vel.y = (vel.y - omega * ty) * e;
-              vel.z = (vel.z - omega * tz) * e;
-              cur.x = target.x + (dx + tx) * e;
-              cur.y = target.y + (dy + ty) * e;
-              cur.z = target.z + (dz + tz) * e;
-              if (Math.abs(cur.x - target.x) + Math.abs(cur.y - target.y) + Math.abs(cur.z - target.z) < 0.0015) {
-                cur.copy(target);
-                vel.set(0, 0, 0);
-              }
-            };
-            stepCritDamp(cinCam.followPos, cinCam.followPosVel, tempDesiredPos, 24.0);
-            stepCritDamp(cinCam.followLook, cinCam.followLookVel, tempDesiredLook, 28.0);
+            const camAlpha = 1 - Math.exp(-14.0 * dt);
+            const lookAlpha = 1 - Math.exp(-16.0 * dt);
+            cinCam.followPos.x += (desiredOffX - cinCam.followPos.x) * camAlpha;
+            cinCam.followPos.y += (desiredOffY - cinCam.followPos.y) * camAlpha;
+            cinCam.followPos.z += (desiredOffZ - cinCam.followPos.z) * camAlpha;
+            cinCam.followLook.x += (desiredLookOffX - cinCam.followLook.x) * lookAlpha;
+            cinCam.followLook.y += (desiredLookOffY - cinCam.followLook.y) * lookAlpha;
+            cinCam.followLook.z += (desiredLookOffZ - cinCam.followLook.z) * lookAlpha;
           }
-          camPosCurrent.copy(cinCam.followPos);
-          camLookCurrent.copy(cinCam.followLook);
+          camPosCurrent.set(
+            carAnchor.x + cinCam.followPos.x,
+            carAnchor.y + cinCam.followPos.y,
+            carAnchor.z + cinCam.followPos.z
+          );
+          camLookCurrent.set(
+            carAnchor.x + cinCam.followLook.x,
+            carAnchor.y + cinCam.followLook.y,
+            carAnchor.z + cinCam.followLook.z
+          );
 
           const st = performance.now() * 0.048;
           if (cinCam.microShakeAmp > 0.0005) {
@@ -13727,8 +13751,8 @@
           camera.rotateZ(cinCam.bankRad + cinCam.impactRoll);
           lastCamDist = camera.position.distanceTo(carState.pos);
 
-          // Smooth speed FOV (58° idle -> 66° top speed) + gentler spring-damped Nitro punch (+7°)
-          const targetFov = 58 + speedRatio * 8 + cinCam.nitroPunch;
+          // Smooth speed-reactive FOV (58° idle -> 65° top speed) + smooth Nitro expansion (zero radial blur)
+          const targetFov = 58 + speedRatio * 7 + cinCam.nitroPunch;
           if (Math.abs(camera.fov - targetFov) > 0.03) {
             camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-10 * dt));
             camera.updateProjectionMatrix();
@@ -16113,7 +16137,7 @@
               if (!r.isAI) {
                 broadcastCollisionHit(r.id, -hit.nx * 0.7, -hit.nz * 0.7, -hit.nx, -hit.nz, hit.cx, carState.pos.y, hit.cz, intensity, true);
               }
-              if (typeof window.__applyImpactShake === 'function') window.__applyImpactShake(0.018, hit.nx);
+              // Zero shake on soft scrapes — keep camera gliding smoothly
               playCollisionAudio(Math.max(0.5, intensity), true);
             }
             lVx = lFx * carState.speed + lRx * carState.lateralSpeed;
@@ -16482,10 +16506,11 @@
           const isNitro = !!carState.isNitro;
           const speedRamp = inLobby ? 0.0 : Math.max(0.0, Math.min(1.0, (speedKmh - 140.0) / 145.0));
           const nitroAdd = (!inLobby && isNitro && speedKmh >= 140.0) ? 0.28 : ((!inLobby && isNitro) ? Math.max(0, (speedKmh - 110) / 120) * 0.14 : 0.0);
-          const targetBlur = inLobby ? 0.0 : Math.min(0.46, speedRamp * 0.34 + (speedKmh >= 140.0 && isNitro ? 0.14 : 0.0));
-          const targetVig = inLobby ? 0.0 : Math.min(0.48, speedRamp * 0.30 + (speedKmh >= 140.0 && isNitro ? 0.16 : 0.0));
+          // Razor-sharp motion: disable full-screen radial speed-blur smear completely (0.0 at all speeds)
+          const targetBlur = 0.0;
+          const targetVig = inLobby ? 0.0 : Math.min(0.32, speedRamp * 0.22 + (speedKmh >= 140.0 && isNitro ? 0.10 : 0.0));
           if (motionBlurPass && motionBlurPass.uniforms) {
-            motionBlurPass.uniforms.strength.value += (targetBlur - motionBlurPass.uniforms.strength.value) * (1 - Math.exp(-9 * dt));
+            motionBlurPass.uniforms.strength.value = 0.0;
             if (motionBlurPass.uniforms.uVignetteBoost) {
               motionBlurPass.uniforms.uVignetteBoost.value += (targetVig - motionBlurPass.uniforms.uVignetteBoost.value) * (1 - Math.exp(-9 * dt));
             }
