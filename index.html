@@ -1974,10 +1974,10 @@
         <button id="btn-car-prev" class="car-nav-btn" type="button" title="Previous Vehicle" aria-label="Previous Vehicle">&#9664;</button>
         <div class="car-hud-title-wrap">
           <div class="car-hud-brand-row">
-            <span id="car-hud-brand" class="car-hud-brand">LAMBORGHINI</span>
+            <span id="car-hud-brand" class="car-hud-brand">VALKYRIE</span>
             <span id="car-hud-class" class="car-hud-class">HYPERCAR</span>
           </div>
-          <div id="car-hud-name" class="car-hud-name">TERZO MILLENNIO</div>
+          <div id="car-hud-name" class="car-hud-name">APEX V12</div>
         </div>
         <button id="btn-car-next" class="car-nav-btn" type="button" title="Next Vehicle" aria-label="Next Vehicle">&#9654;</button>
       </div>
@@ -1999,10 +1999,10 @@
 
       <div class="car-hud-bottom">
         <div class="car-roster-dots" id="car-hud-dots">
-          <button class="car-roster-pill active" type="button" data-car="terzo">Terzo</button>
-          <button class="car-roster-pill" type="button" data-car="gt3rs">GT3 RS</button>
-          <button class="car-roster-pill" type="button" data-car="gtr_nismo">GT-R</button>
-          <button class="car-roster-pill" type="button" data-car="sf90">SF90</button>
+          <button class="car-roster-pill active" type="button" data-car="apex_v12">APEX</button>
+          <button class="car-roster-pill" type="button" data-car="kronos_910">910 RS</button>
+          <button class="car-roster-pill" type="button" data-car="k35_spectre">K-35</button>
+          <button class="car-roster-pill" type="button" data-car="vx90_stradale">VX-90</button>
         </div>
         <div class="car-hud-swatches" id="car-hud-swatches">
           <button class="car-hud-swatch active" type="button" data-livery="0" title="Stealth Gunmetal" style="background:radial-gradient(circle at 32% 28%, #9aa3b2, #363c48 70%);"></button>
@@ -2421,7 +2421,7 @@
       const texRand = mulberry32(99123);
 
 
-      // Procedural diagonal-twill woven carbon fiber texture for Lamborghini Terzo Millennio
+      // Procedural diagonal-twill woven carbon fiber texture for Valkyrie Apex V12
       const carbonWeaveMap = makeCanvasTex(128, (ctx, sz) => {
         ctx.fillStyle = '#121418';
         ctx.fillRect(0, 0, sz, sz);
@@ -2646,7 +2646,7 @@
         }
       }, 1, 2, false);
 
-      // Soft Radial Contact Shadow AO Texture (for Lamborghini, palms & grounded props)
+      // Soft Radial Contact Shadow AO Texture (for hero hypercar, palms & grounded props)
       const contactShadowTex = makeCanvasTex(256, (ctx, sz) => {
         ctx.clearRect(0, 0, sz, sz);
         const g = ctx.createRadialGradient(sz * 0.5, sz * 0.5, sz * 0.08, sz * 0.5, sz * 0.5, sz * 0.48);
@@ -5953,7 +5953,7 @@
         carRoot.add(aoMesh);
         window.__playerCarContactAo = aoMesh;
       })();
-      // Grounded dark AO Contact Shadow directly underneath the Lamborghini Terzo Millennio
+      // Grounded dark AO Contact Shadow directly underneath the Valkyrie Apex V12
       const carContactShadow = new THREE.Mesh(
         new THREE.PlaneGeometry(3.2, 5.6),
         new THREE.MeshBasicMaterial({
@@ -6744,7 +6744,7 @@
 
       // Distinct per-car acoustic signatures (throaty tanh-saturated dual-sawtooth + sub-cylinder + intake whine)
       const CAR_ENGINE_PROFILES = {
-        terzo: {
+        apex_v12: {
           label: 'Futuristic High-Torque Hypercar Blend',
           baseMult: 1.10,
           ratios: [0.5, 1.0, 1.006, 2.0],
@@ -6757,7 +6757,7 @@
           filterSpan: 3100,
           hasTurboBov: false
         },
-        sf90: {
+        vx90_stradale: {
           label: 'Deep V10/V12 Supercar Howl',
           baseMult: 1.16,
           ratios: [0.5, 1.0, 1.503, 2.5],
@@ -6770,7 +6770,7 @@
           filterSpan: 3280,
           hasTurboBov: true
         },
-        gt3rs: {
+        kronos_910: {
           label: 'Raspy High-Rev Flat-6 Scream',
           baseMult: 1.06,
           ratios: [0.5, 1.0, 1.336, 2.0],
@@ -6783,7 +6783,7 @@
           filterSpan: 3290,
           hasTurboBov: false
         },
-        gtr_nismo: {
+        k35_spectre: {
           label: 'Twin-Turbo V6 Rumble + Spool Whistle',
           baseMult: 0.85,
           ratios: [0.5, 1.0, 1.497, 2.0],
@@ -6810,7 +6810,7 @@
       }
 
       function applyCarEngineProfile(carId) {
-        const id = CAR_ENGINE_PROFILES[carId] ? carId : 'terzo';
+        const id = CAR_ENGINE_PROFILES[carId] ? carId : 'apex_v12';
         if (activeEngineProfileId === id) return;
         activeEngineProfileId = id;
         const prof = CAR_ENGINE_PROFILES[id];
@@ -7234,7 +7234,7 @@
         }
         tryLoadOptionalBgmMp3();
         tryLoadOptionalCrashMp3();
-        applyCarEngineProfile(typeof activeCarId !== 'undefined' ? activeCarId : 'terzo');
+        applyCarEngineProfile(typeof activeCarId !== 'undefined' ? activeCarId : 'apex_v12');
       }
 
       // Multi-pop exhaust crackle / brap on upshift, hard braking downshift, or throttle lift-off (+/-10% randomization)
@@ -7430,7 +7430,7 @@
           return;
         }
 
-        const carId = (typeof activeCarId !== 'undefined' && CAR_ENGINE_PROFILES[activeCarId]) ? activeCarId : 'terzo';
+        const carId = (typeof activeCarId !== 'undefined' && CAR_ENGINE_PROFILES[activeCarId]) ? activeCarId : 'apex_v12';
         applyCarEngineProfile(carId);
         const prof = CAR_ENGINE_PROFILES[carId];
 
@@ -7628,7 +7628,7 @@
             crashMp3Url: CRASH_MP3_URL,
             crashMp3Loaded: Boolean(window.__crashMp3Buffer),
             crash4LayerSynthReady: true,
-            activeEngineProfile: activeEngineProfileId || (typeof activeCarId !== 'undefined' ? activeCarId : 'terzo'),
+            activeEngineProfile: activeEngineProfileId || (typeof activeCarId !== 'undefined' ? activeCarId : 'apex_v12'),
             engineProfilesCount: Object.keys(CAR_ENGINE_PROFILES).length,
             hasCompressor: Boolean(masterCompressor),
             hasWaveShaper: Boolean(engineShaper),
@@ -7977,7 +7977,14 @@
       })();
       window.__togglePhotoMode = togglePhotoMode;
 
+      function isEditableInputTarget(el) {
+        if (!el) return false;
+        const tag = (el.tagName || '').toUpperCase();
+        return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(el.isContentEditable);
+      }
+
       window.addEventListener('keydown', (e) => {
+        if (isEditableInputTarget(e.target) || isEditableInputTarget(document.activeElement)) return;
         const code = e.code;
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) e.preventDefault();
 
@@ -8018,6 +8025,7 @@
       });
 
       window.addEventListener('keyup', (e) => {
+        if (isEditableInputTarget(e.target) || isEditableInputTarget(document.activeElement)) return;
         const code = e.code;
         if (code === 'KeyW' || code === 'ArrowUp') keys.up = false;
         if (code === 'KeyS' || code === 'ArrowDown') keys.down = false;
@@ -11329,10 +11337,10 @@ varying vec3 vGlbLeafLocalPos;`)
       // =========================================================================
       const CAR_ROSTER = window.__CAR_ROSTER = [
         {
-          id: 'terzo',
-          brand: 'Lamborghini',
-          name: 'Terzo Millennio',
-          shortName: 'Terzo',
+          id: 'apex_v12',
+          brand: 'VALKYRIE',
+          name: 'APEX V12',
+          shortName: 'APEX',
           carClass: 'Hypercar',
           topSpeed: 99,
           accel: 95,
@@ -11345,10 +11353,10 @@ varying vec3 vGlbLeafLocalPos;`)
           defaultLivery: 0
         },
         {
-          id: 'gt3rs',
-          brand: 'Porsche',
-          name: '911 GT3 RS',
-          shortName: 'GT3 RS',
+          id: 'kronos_910',
+          brand: 'KRONOS',
+          name: '910 TRACK RS',
+          shortName: '910 RS',
           carClass: 'Track',
           topSpeed: 91,
           accel: 93,
@@ -11361,10 +11369,10 @@ varying vec3 vGlbLeafLocalPos;`)
           defaultLivery: 3
         },
         {
-          id: 'gtr_nismo',
-          brand: 'Nissan',
-          name: 'GT-R R35 Nismo',
-          shortName: 'GT-R',
+          id: 'k35_spectre',
+          brand: 'KUROSAKI',
+          name: 'K-35 SPECTRE',
+          shortName: 'K-35',
           carClass: 'JDM',
           topSpeed: 94,
           accel: 98,
@@ -11377,10 +11385,10 @@ varying vec3 vGlbLeafLocalPos;`)
           defaultLivery: 1
         },
         {
-          id: 'sf90',
-          brand: 'Ferrari',
-          name: 'SF90 Stradale',
-          shortName: 'SF90',
+          id: 'vx90_stradale',
+          brand: 'VELOCE',
+          name: 'VX-90 STRADALE',
+          shortName: 'VX-90',
           carClass: 'Hybrid',
           topSpeed: 97,
           accel: 98,
@@ -11393,7 +11401,7 @@ varying vec3 vGlbLeafLocalPos;`)
           defaultLivery: 2
         }
       ];
-      let activeCarId = 'terzo';
+      let activeCarId = 'apex_v12';
       window.__playerCarRigs = {};
       window.__sharedCarMats = null;
 
@@ -11451,11 +11459,11 @@ varying vec3 vGlbLeafLocalPos;`)
               gl_FragColor.rgb += vec3(0.95, 0.97, 1.0) * fFres * 0.18 * specRolloff;
               #include <dithering_fragment>`);
         };
-        mat.customProgramCacheKey = () => 'terzo_multilayer_flake_v2';
+        mat.customProgramCacheKey = () => 'apex_multilayer_flake_v2';
         return mat;
       }
 
-      // High-Detail Procedural Supercar Builder (Porsche 911 GT3 RS, Nissan GT-R R35 Nismo, Ferrari SF90 Stradale)
+      // High-Detail Procedural Supercar Builder (Kronos 910 Track RS, Kurosaki K-35 Spectre, Veloce VX-90 Stradale)
       // Unified wheelbase & OBB envelope (~2.04m wide x 4.55m long) so collisions and checkpoints stay fair.
       function buildProceduralSupercar(carId, paintMat, mats, opts) {
         const isHero = !!(opts && opts.isHero);
@@ -11534,9 +11542,9 @@ varying vec3 vGlbLeafLocalPos;`)
         rimBarrelGeo.rotateZ(Math.PI * 0.5);
         const hubCapGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.328, 12);
         hubCapGeo.rotateZ(Math.PI * 0.5);
-        const spokeCount = carId === 'gt3rs' ? 7 : (carId === 'gtr_nismo' ? 6 : 5);
-        const rimMat = carId === 'gt3rs' ? mats.rimTitanium : (carId === 'sf90' ? mats.rimSilver : mats.rimBlack);
-        const caliperMat = carId === 'gt3rs' ? mats.caliperYellow : (carId === 'sf90' ? mats.caliperYellow : mats.caliperRed);
+        const spokeCount = carId === 'kronos_910' ? 7 : (carId === 'k35_spectre' ? 6 : 5);
+        const rimMat = carId === 'kronos_910' ? mats.rimTitanium : (carId === 'vx90_stradale' ? mats.rimSilver : mats.rimBlack);
+        const caliperMat = carId === 'kronos_910' ? mats.caliperYellow : (carId === 'vx90_stradale' ? mats.caliperYellow : mats.caliperRed);
 
         for (const wp of wheelPositions) {
           const pivot = new THREE.Group();
@@ -11593,9 +11601,9 @@ varying vec3 vGlbLeafLocalPos;`)
           }
         }
 
-        if (carId === 'gt3rs') {
+        if (carId === 'kronos_910') {
           // =====================================================================
-          // PORSCHE 911 GT3 RS — Curved 911 frog-eye front fenders, round LED
+          // KRONOS 910 TRACK RS — Curved frog-eye front fenders, round LED
           // headlights, wide flared rear fenders, tapered fastback cabin,
           // swan-neck rear wing, and proud full-width smoked rear LED lightbar
           // =====================================================================
@@ -11606,7 +11614,7 @@ varying vec3 vGlbLeafLocalPos;`)
           ];
           addMesh(bodyGroup, makeSculptedProfile(lowerProfile, 1.84, 0.09, 0.14), paintMat, 0, 0, 0);
 
-          // Tapered 911 Sloping Fastback Greenhouse & Roof
+          // Tapered Sloping Fastback Greenhouse & Roof
           const cabinProfile = [
             [-1.78, 0.78], [-1.25, 1.10], [-0.48, 1.24], [0.18, 1.23], [0.95, 0.78]
           ];
@@ -11616,11 +11624,11 @@ varying vec3 vGlbLeafLocalPos;`)
           ];
           addMesh(bodyGroup, makeSculptedProfile(roofSkin, 1.06, 0.04, 0.16), paintMat, 0, 0.01, 0);
 
-          // Sculpted Wide Flared Rear Fenders & Rounded Front 911 Fender Crests
+          // Sculpted Wide Flared Rear Fenders & Rounded Front Fender Crests
           for (const sx of [-1, 1]) {
-            // Iconic wide 911 rear haunch
+            // Iconic wide rear haunch
             addMesh(bodyGroup, haunchGeo, paintMat, sx * 0.82, 0.58, -1.28, 0, 0, 0, 0.62, 0.64, 1.65);
-            // Iconic raised rounded 911 front fender pods (housing the round headlights!)
+            // Iconic raised rounded front fender pods (housing the round headlights!)
             addMesh(bodyGroup, haunchGeo, paintMat, sx * 0.74, 0.60, 1.46, 0, 0, 0, 0.52, 0.54, 1.42);
             // Front fender top motorsport louver vents
             addMesh(bodyGroup, new THREE.BoxGeometry(0.24, 0.03, 0.40), mats.carbon, sx * 0.74, 0.83, 1.32, 0.16, 0, 0);
@@ -11635,7 +11643,7 @@ varying vec3 vGlbLeafLocalPos;`)
           addMesh(bodyGroup, new THREE.BoxGeometry(1.98, 0.048, 0.48), mats.carbon, 0, 0.17, 2.08);
           addMesh(bodyGroup, new THREE.BoxGeometry(1.66, 0.18, 0.12), mats.seamAo, 0, 0.28, 2.22);
 
-          // Signature Porsche Round/Oval Recessed LED Headlights (proud on front fender pods, zero clipping!)
+          // Signature Round/Oval Recessed LED Headlights (proud on front fender pods, zero clipping!)
           for (const sx of [-1, 1]) {
             const hlGrp = new THREE.Group();
             hlGrp.position.set(sx * 0.73, 0.68, 1.98);
@@ -11677,9 +11685,9 @@ varying vec3 vGlbLeafLocalPos;`)
             addMesh(bodyGroup, new THREE.BoxGeometry(0.026, 0.22, 0.36), mats.carbon, fx, 0.23, -2.18);
           }
           addExhaustHeatHaze([[-0.11, 0.26, -2.31], [0.11, 0.26, -2.31]]);
-        } else if (carId === 'gtr_nismo') {
+        } else if (carId === 'k35_spectre') {
           // =====================================================================
-          // NISSAN GT-R R35 NISMO — Muscular JDM coupe stance, V-motion grille,
+          // KUROSAKI K-35 SPECTRE — Muscular JDM coupe stance, V-motion grille,
           // red-accented front carbon splitter, quad round LED afterburner taillights
           // =====================================================================
           const lowerProfile = [
@@ -11688,7 +11696,7 @@ varying vec3 vGlbLeafLocalPos;`)
           ];
           addMesh(bodyGroup, makeSculptedProfile(lowerProfile, 1.90, 0.06, 0.08), paintMat, 0, 0, 0);
 
-          // Tapered Sharp-Creased GT-R Coupe Greenhouse & Carbon Roof
+          // Tapered Sharp-Creased JDM Coupe Greenhouse & Carbon Roof
           const cabinProfile = [
             [-1.56, 0.86], [-1.05, 1.25], [-0.25, 1.30], [0.24, 1.27], [0.95, 0.84]
           ];
@@ -11715,7 +11723,7 @@ varying vec3 vGlbLeafLocalPos;`)
           addMesh(bodyGroup, new THREE.BoxGeometry(2.04, 0.055, 0.52), mats.carbon, 0, 0.17, 2.12);
           addMesh(bodyGroup, new THREE.BoxGeometry(2.06, 0.030, 0.06), mats.nismoRed, 0, 0.168, 2.38);
 
-          // Proud Swept Angular GT-R Lightning-Bolt LED Headlights
+          // Proud Swept Angular Lightning-Bolt LED Headlights
           for (const sx of [-1, 1]) {
             const hlGrp = new THREE.Group();
             hlGrp.position.set(sx * 0.72, 0.68, 2.10);
@@ -11728,7 +11736,7 @@ varying vec3 vGlbLeafLocalPos;`)
             bodyGroup.add(hlGrp);
           }
 
-          // Proud Iconic GT-R Quad Round LED Afterburner Taillights (z = -2.29, crystal clear!)
+          // Proud Iconic Quad Round LED Afterburner Taillights (z = -2.29, crystal clear!)
           addMesh(bodyGroup, new THREE.BoxGeometry(1.80, 0.26, 0.08), mats.seamAo, 0, 0.70, -2.26);
           const quadX = [-0.72, -0.42, 0.42, 0.72];
           const quadR = [0.098, 0.078, 0.078, 0.098];
@@ -11742,7 +11750,7 @@ varying vec3 vGlbLeafLocalPos;`)
           }
           addMesh(bodyGroup, new THREE.BoxGeometry(1.82, 0.28, 0.018), mats.smokedLens, 0, 0.70, -2.322);
 
-          // GT-R Nismo Carbon Rear Wing
+          // K-35 Carbon Rear Wing
           addMesh(bodyGroup, new THREE.BoxGeometry(1.88, 0.042, 0.30), mats.carbon, 0, 1.15, -2.04, 0.08, 0, 0);
           for (const sx of [-1, 1]) {
             addMesh(bodyGroup, new THREE.BoxGeometry(0.045, 0.26, 0.18), mats.carbon, sx * 0.56, 1.00, -2.02);
@@ -11755,7 +11763,7 @@ varying vec3 vGlbLeafLocalPos;`)
           addExhaustHeatHaze([[-0.66, 0.26, -2.31], [-0.48, 0.26, -2.31], [0.48, 0.26, -2.31], [0.66, 0.26, -2.31]]);
         } else {
           // =====================================================================
-          // FERRARI SF90 STRADALE — Sculpted mid-engine wedge, cab-forward black
+          // VELOCE VX-90 STRADALE — Sculpted mid-engine wedge, cab-forward black
           // teardrop canopy, proud twin square-ring LED taillights, high twin exhausts
           // =====================================================================
           const lowerProfile = [
@@ -11764,7 +11772,7 @@ varying vec3 vGlbLeafLocalPos;`)
           ];
           addMesh(bodyGroup, makeSculptedProfile(lowerProfile, 1.88, 0.08, 0.14), paintMat, 0, 0, 0);
 
-          // Low Cab-Forward Tapered Teardrop Black Canopy (SF90 wrap-around cockpit)
+          // Low Cab-Forward Tapered Teardrop Black Canopy (VX-90 wrap-around cockpit)
           const canopyProfile = [
             [-0.95, 0.80], [-0.32, 1.16], [0.34, 1.14], [1.14, 0.72]
           ];
@@ -11806,7 +11814,7 @@ varying vec3 vGlbLeafLocalPos;`)
             bodyGroup.add(hlGrp);
           }
 
-          // Proud Signature Ferrari SF90 Twin Square-Ring LED Taillights (z = -2.30, crystal clear!)
+          // Proud Signature VX-90 Twin Square-Ring LED Taillights (z = -2.30, crystal clear!)
           addMesh(bodyGroup, new THREE.BoxGeometry(1.84, 0.24, 0.08), mats.seamAo, 0, 0.72, -2.27);
           const sqX = [-0.72, -0.42, 0.42, 0.72];
           for (const qx of sqX) {
@@ -12039,18 +12047,18 @@ varying vec3 vGlbLeafLocalPos;`)
             toneMapped: false
           });
 
-          function upgradeTerzoMat(mat, objName) {
+          function upgradeHeroCarMat(mat, objName) {
             const mn = mat && mat.name ? mat.name : '';
-            if (mn === 'Terzo_Paint' || mn === 'Hypercar_Paint' || objName.startsWith('terzo_fender') || objName.startsWith('terzo_rear_fender') || objName === 'terzo_monocoque' || objName.startsWith('terzo_roof_arch')) {
+            if (mn.endsWith('_Paint') || mn === 'Hypercar_Paint' || /_(fender|rear_fender|monocoque|roof_arch)/.test(objName)) {
               return physicalPaint;
             }
-            if (mn === 'Terzo_Carbon') return physicalCarbon;
-            if (mn === 'Terzo_Glass' || objName === 'terzo_canopy_glass') return physicalGlass;
-            if (mn === 'Terzo_RedAccent') return redIntakeMat;
-            if (mn === 'Terzo_OrangeRim') return orangeRimGlowMat;
-            if (mn === 'Terzo_RimBlack') return rimBlackMat;
-            if (mn === 'Terzo_Taillight' || objName === 'brake_lights') return brakeLightMat;
-            if (mn === 'Terzo_Headlight' || objName === 'headlights' || objName.startsWith('headlight_')) return headlightLedMat;
+            if (mn.endsWith('_Carbon')) return physicalCarbon;
+            if (mn.endsWith('_Glass') || objName.endsWith('_canopy_glass')) return physicalGlass;
+            if (mn.endsWith('_RedAccent')) return redIntakeMat;
+            if (mn.endsWith('_OrangeRim')) return orangeRimGlowMat;
+            if (mn.endsWith('_RimBlack')) return rimBlackMat;
+            if (mn.endsWith('_Taillight') || objName === 'brake_lights') return brakeLightMat;
+            if (mn.endsWith('_Headlight') || objName === 'headlights' || objName.startsWith('headlight_')) return headlightLedMat;
             if (mat && mat.envMapIntensity !== undefined) mat.envMapIntensity = 1.15;
             return mat;
           }
@@ -12064,9 +12072,9 @@ varying vec3 vGlbLeafLocalPos;`)
               obj.frustumCulled = false;
 
               if (Array.isArray(obj.material)) {
-                obj.material = obj.material.map((m) => upgradeTerzoMat(m, obj.name));
+                obj.material = obj.material.map((m) => upgradeHeroCarMat(m, obj.name));
               } else {
-                obj.material = upgradeTerzoMat(obj.material, obj.name);
+                obj.material = upgradeHeroCarMat(obj.material, obj.name);
               }
             }
             if (wheelNames.has(obj.name)) extractedWheels.push(obj);
@@ -12315,8 +12323,8 @@ varying vec3 vGlbLeafLocalPos;`)
             });
           })();
 
-                    // Clone full Terzo Millennio (including all 4 wheels) BEFORE reparenting player wheels
-          window.__terzoTemplate = carScene.clone(true);
+                    // Clone full Valkyrie Apex V12 (including all 4 wheels) BEFORE reparenting player wheels
+          window.__heroCarTemplate = carScene.clone(true);
 
           // Shared Drilled Carbon-Ceramic Brake Rotor & Anodized Caliper (zero extra allocations!)
           const rotorGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.04, 18);
@@ -12385,11 +12393,11 @@ varying vec3 vGlbLeafLocalPos;`)
             });
           }
 
-          // Hero Terzo Millennio Photorealistic Aero & Rear Sculpting:
+          // Hero Valkyrie Apex V12 Photorealistic Aero & Rear Sculpting:
           // Smooth Rear Fender Haunches, Stepped Carbon Engine Louvres, 6-Fin Diffuser + Panel-Seam AO,
           // and Recessed Y-Shaped / Hex Multi-Element LED Taillights behind Smoked Polycarbonate Lenses
           const heroAeroGrp = new THREE.Group();
-          heroAeroGrp.name = 'Terzo_Hero_Aero';
+          heroAeroGrp.name = 'Apex_Hero_Aero';
 
           const panelSeamAoMat = new THREE.MeshStandardMaterial({
             color: 0x050608, roughness: 0.96, metalness: 0.05
@@ -12501,11 +12509,11 @@ varying vec3 vGlbLeafLocalPos;`)
           const dashGlow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.028, 0.03), neonLipMat);
           dashGlow.position.set(0, 0.72, 0.48);
           heroAeroGrp.add(dashGlow);
-          const terzoContainer = new THREE.Group();
-          terzoContainer.name = 'hero_rig_terzo';
-          terzoContainer.add(heroAeroGrp);
-          terzoContainer.add(carScene);
-          carBodyGroup.add(terzoContainer);
+          const apexContainer = new THREE.Group();
+          apexContainer.name = 'hero_rig_apex_v12';
+          apexContainer.add(heroAeroGrp);
+          apexContainer.add(carScene);
+          carBodyGroup.add(apexContainer);
 
           // Shared material palette for the 3 additional procedural supercars (zero redundant shader compiles)
           const sharedProceduralMats = window.__sharedCarMats = {
@@ -12528,13 +12536,13 @@ varying vec3 vGlbLeafLocalPos;`)
             caliperGeo
           };
 
-          window.__playerCarRigs.terzo = {
-            bodyGroup: terzoContainer,
+          window.__playerCarRigs.apex_v12 = {
+            bodyGroup: apexContainer,
             wheels: wheels.slice()
           };
 
-          // Build & attach Porsche 911 GT3 RS, Nissan GT-R R35 Nismo, and Ferrari SF90 Stradale
-          for (const extraId of ['gt3rs', 'gtr_nismo', 'sf90']) {
+          // Build & attach Kronos 910 Track RS, Kurosaki K-35 Spectre, and Veloce VX-90 Stradale
+          for (const extraId of ['kronos_910', 'k35_spectre', 'vx90_stradale']) {
             const built = buildProceduralSupercar(extraId, physicalPaint, sharedProceduralMats, { isHero: true, brakeMat: brakeLightMat });
             built.bodyGroup.visible = false;
             carBodyGroup.add(built.bodyGroup);
@@ -12554,28 +12562,28 @@ varying vec3 vGlbLeafLocalPos;`)
           // GRAPHICS UPGRADE 3 OF 3: DRACO-COMPRESSED .GLB LOADER FOR ALL 4 SUPERCARS
           // =========================================================================
           const DRACO_DECODER_PATH = 'https://www.gstatic.com/draco/versioned/decoders/1.5.6/';
-          const CAR_GLB_YAW = { lambo: 0, porsche: 0, gtr: 0, ferrari: 0 };
+          const CAR_GLB_YAW = { apex_v12: 0, kronos_910: 0, k35_spectre: 0, vx90_stradale: 0 };
           const CAR_GLB_KEY_MAP = {
-            terzo: 'lambo',
-            gt3rs: 'porsche',
-            gtr_nismo: 'gtr',
-            sf90: 'ferrari'
+            apex_v12: 'apex_v12',
+            kronos_910: 'kronos_910',
+            k35_spectre: 'k35_spectre',
+            vx90_stradale: 'vx90_stradale'
           };
           const CAR_GLB_PATHS = {
-            terzo: './assets/models/hero_lambo.glb',
-            gt3rs: './assets/models/hero_porsche.glb',
-            gtr_nismo: './assets/models/hero_gtr.glb',
-            sf90: './assets/models/hero_ferrari.glb'
+            apex_v12: './assets/models/hero_lambo.glb',
+            kronos_910: './assets/models/hero_porsche.glb',
+            k35_spectre: './assets/models/hero_gtr.glb',
+            vx90_stradale: './assets/models/hero_ferrari.glb'
           };
           window.CAR_GLB_YAW = CAR_GLB_YAW;
           window.__CAR_GLB_PATHS = CAR_GLB_PATHS;
           window.__DRACO_DECODER_PATH = DRACO_DECODER_PATH;
           window.__dracoCarCache = {};
           window.__dracoCarStatus = {
-            terzo: 'fallback',
-            gt3rs: 'fallback',
-            gtr_nismo: 'fallback',
-            sf90: 'fallback'
+            apex_v12: 'fallback',
+            kronos_910: 'fallback',
+            k35_spectre: 'fallback',
+            vx90_stradale: 'fallback'
           };
 
           let dracoGltfLoader = null;
@@ -12813,7 +12821,7 @@ varying vec3 vGlbLeafLocalPos;`)
           function normalizeAndUpgradeCarGLB(sourceScene, carId, paintMat, opts) {
             const options = opts || {};
             const targetLength = options.targetLength || 4.65;
-            const yawKey = CAR_GLB_KEY_MAP[carId] || 'lambo';
+            const yawKey = CAR_GLB_KEY_MAP[carId] || 'apex_v12';
             const yawOffset = (typeof CAR_GLB_YAW[yawKey] === 'number') ? CAR_GLB_YAW[yawKey] : 0;
 
             // Use clean factory supercar paint material (map: null, crisp clearcoat) for GLB body paint
@@ -12870,6 +12878,12 @@ varying vec3 vGlbLeafLocalPos;`)
 
             const brakeMeshes = [];
             const candidateWheelNodes = [];
+            let hiddenBadgeCount = 0;
+            const _badgeBox = new THREE.Box3();
+            const _badgeSize = new THREE.Vector3();
+            const _explicitBadgeRe = /(logo|badge|emblem|crest|decal_brand)/i;
+            const _brandNameRe = /(porsche|ferrari|lambo|nissan)/i;
+            const _protectedPartRe = /(body|chassis|hood|bonnet|fender|door|roof|bumper|wheel|tire|tyre|rim|glass|window|windshield|headlight|taillight|brake|caliper|interior|seat|dash|mirror|spoiler|wing|diffuser|exhaust|grille)/i;
 
             cloned.traverse((obj) => {
               if (!obj || !obj.visible) return;
@@ -12878,6 +12892,28 @@ varying vec3 vGlbLeafLocalPos;`)
                 candidateWheelNodes.push(obj);
               }
               if (!obj.isMesh) return;
+
+              const rawMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              const matNames = rawMats.map((m) => (m && m.name ? String(m.name) : '')).join(' ');
+              const combinedBadgeStr = (obj.name || '') + ' ' + matNames;
+              const isExplicitBadge = _explicitBadgeRe.test(combinedBadgeStr);
+              const isBrandNameOnly = !isExplicitBadge && _brandNameRe.test(combinedBadgeStr);
+              if (isExplicitBadge || isBrandNameOnly) {
+                _badgeBox.setFromObject(obj);
+                _badgeBox.getSize(_badgeSize);
+                const maxDim = Math.max(_badgeSize.x, _badgeSize.y, _badgeSize.z);
+                const shouldHide = isExplicitBadge
+                  ? (maxDim < 0.65 && !/(wheel|tire|tyre|rim|glass|window|windshield|headlight|taillight)/i.test(combinedBadgeStr))
+                  : (maxDim < 0.38 && !_protectedPartRe.test(combinedBadgeStr));
+                if (shouldHide) {
+                  obj.visible = false;
+                  obj.castShadow = false;
+                  obj.receiveShadow = false;
+                  hiddenBadgeCount++;
+                  return;
+                }
+              }
+
               if (typeof window.__applyMaxAnisotropy === 'function') window.__applyMaxAnisotropy(obj);
 
               obj.castShadow = true;
@@ -13059,7 +13095,7 @@ varying vec3 vGlbLeafLocalPos;`)
 
           // Non-blocking background preload of hosted Draco-compressed .glb supercars
           // Procedural cars stay visible immediately as zero-latency fallback until each .glb resolves
-          for (const rosterId of ['terzo', 'gt3rs', 'gtr_nismo', 'sf90']) {
+          for (const rosterId of ['apex_v12', 'kronos_910', 'k35_spectre', 'vx90_stradale']) {
             loadHostedCarGLB(rosterId);
           }
 
@@ -14232,7 +14268,7 @@ varying vec3 vGlbLeafLocalPos;`)
               pm.bollardCap.emissiveIntensity = isNight ? 2.2 : (isSunset ? 1.2 : 0.05);
             }
           }
-          // Sync camera-linked rear rim/fill light for sculpted Lambo rear bodywork
+          // Sync camera-linked rear rim/fill light for sculpted hypercar rear bodywork
           if (window.__carRearFillLight) {
             window.__carRearFillLight.color.setHex(isNight ? 0x74d8ff : (isSunset ? 0xffcfa0 : 0xdceeff));
             window.__carRearFillLight.intensity = isNight ? 1.05 : (isSunset ? 1.65 : 1.15);
@@ -14989,7 +15025,7 @@ varying vec3 vGlbLeafLocalPos;`)
         }
         window.__rebuildMovieCityBuildingProps = rebuildMovieCityBuildingProps;
 
-        // 3. Subtle Camera-Linked Rear Rim/Fill Light (zero shadow cost, keeps Lambo rear sculpted in Sunset)
+        // 3. Subtle Camera-Linked Rear Rim/Fill Light (zero shadow cost, keeps hypercar rear sculpted in Sunset)
         const carRearFillLight = new THREE.PointLight(0xffcfa0, 1.65, 16, 1.8);
         carRearFillLight.castShadow = false;
         scene.add(carRearFillLight);
@@ -16490,11 +16526,29 @@ varying vec3 vGlbLeafLocalPos;`)
         drawCompass();
       }
 
+      function safeStorageGet(key, fallback) {
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            const v = window.localStorage.getItem(key);
+            return v !== null ? v : fallback;
+          }
+        } catch (_) {}
+        return fallback;
+      }
+      function safeStorageSet(key, value) {
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem(key, String(value));
+            return true;
+          }
+        } catch (_) {}
+        return false;
+      }
+      window.__safeStorage = { get: safeStorageGet, set: safeStorageSet };
+
       let graphicsQuality = 'ULTRA';
-      try {
-        const savedGfx = localStorage.getItem('hd_miami_graphics_quality');
-        if (savedGfx === 'HIGH' || savedGfx === 'ULTRA') graphicsQuality = savedGfx;
-      } catch (e) {}
+      const savedGfx = safeStorageGet('hd_miami_graphics_quality', 'ULTRA');
+      if (savedGfx === 'HIGH' || savedGfx === 'ULTRA') graphicsQuality = savedGfx;
       window.__graphicsQuality = graphicsQuality;
 
       function applyGraphicsQuality(tier, persist) {
@@ -16502,7 +16556,7 @@ varying vec3 vGlbLeafLocalPos;`)
         graphicsQuality = nextTier;
         window.__graphicsQuality = nextTier;
         if (persist !== false) {
-          try { localStorage.setItem('hd_miami_graphics_quality', nextTier); } catch (e) {}
+          safeStorageSet('hd_miami_graphics_quality', nextTier);
         }
 
         const isUltra = (nextTier === 'ULTRA');
@@ -16603,7 +16657,7 @@ varying vec3 vGlbLeafLocalPos;`)
       ];
       const TOTAL_LAPS = 3;
 
-      // Shared GPU assets across all rival Lamborghini Terzo Millennio instances (low VRAM, zero redundant allocations)
+      // Shared GPU assets across all rival Valkyrie Apex V12 instances (low VRAM, zero redundant allocations)
       const SHARED_SLOT_PAINTS = PAINT_SLOTS.map((sl) => new THREE.MeshPhysicalMaterial({
         color: sl.color,
         metalness: 0.90,
@@ -16718,8 +16772,8 @@ varying vec3 vGlbLeafLocalPos;`)
           nitroMeshes.push(nm);
         }
 
-        // STRICT SOLO AI LOCK: AI rivals always use Lamborghini Terzo Millennio regardless of player's car
-        const effectiveCarId = player.isAI ? 'terzo' : (player.carId || 'terzo');
+        // STRICT SOLO AI LOCK: AI rivals always use Valkyrie Apex V12 regardless of player's car
+        const effectiveCarId = player.isAI ? 'apex_v12' : (player.carId || 'apex_v12');
         const hasCustomPaint = !player.isAI && typeof player.paintColor === 'number';
         const rivalPaint = hasCustomPaint
           ? createCarClearcoatFlakeMaterial(player.paintColor, 0.78, 0.19)
@@ -16728,7 +16782,7 @@ varying vec3 vGlbLeafLocalPos;`)
         const brakeMeshes = [];
 
         if (window.__dracoCarCache && window.__dracoCarCache[effectiveCarId] && typeof window.__normalizeAndUpgradeCarGLB === 'function') {
-          // Clone cached Draco-compressed .glb for Solo AI Lambos or remote WebRTC peers
+          // Clone cached Draco-compressed .glb for Solo AI rivals or remote WebRTC peers
           const builtDracoRival = window.__normalizeAndUpgradeCarGLB(
             window.__dracoCarCache[effectiveCarId],
             effectiveCarId,
@@ -16741,8 +16795,8 @@ varying vec3 vGlbLeafLocalPos;`)
             rivalWheels.push(rw);
           }
           for (const bm of builtDracoRival.brakeMeshes) brakeMeshes.push(bm);
-        } else if (!player.isAI && effectiveCarId !== 'terzo' && window.__sharedCarMats) {
-          // Remote WebRTC human player chose Porsche 911 GT3 RS, Nissan GT-R R35 Nismo, or Ferrari SF90 Stradale
+        } else if (!player.isAI && effectiveCarId !== 'apex_v12' && window.__sharedCarMats) {
+          // Remote WebRTC human player chose Kronos 910 Track RS, Kurosaki K-35 Spectre, or Veloce VX-90 Stradale
           const builtRemote = buildProceduralSupercar(effectiveCarId, rivalPaint, window.__sharedCarMats, { isHero: false, brakeMat: SHARED_BRAKE_OFF });
           bodyGrp.add(builtRemote.bodyGroup);
           for (const rw of builtRemote.wheels) {
@@ -16750,9 +16804,9 @@ varying vec3 vGlbLeafLocalPos;`)
             rivalWheels.push(rw);
           }
           for (const bm of builtRemote.brakeMeshes) brakeMeshes.push(bm);
-        } else if (window.__terzoTemplate) {
+        } else if (window.__heroCarTemplate) {
           // Clone shares all 41 BufferGeometries & non-paint PBR materials on GPU
-          const clone = window.__terzoTemplate.clone(true);
+          const clone = window.__heroCarTemplate.clone(true);
           const wheelNames = new Set(['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR']);
           const foundW = [];
           clone.traverse((obj) => {
@@ -16760,7 +16814,7 @@ varying vec3 vGlbLeafLocalPos;`)
               obj.castShadow = true;
               obj.receiveShadow = true;
               obj.frustumCulled = false;
-              const isPaintMesh = obj.name.startsWith('terzo_fender') || obj.name.startsWith('terzo_rear_fender') || obj.name === 'terzo_main_body';
+              const isPaintMesh = /_(fender|rear_fender|main_body)/.test(obj.name);
               if (isPaintMesh) obj.material = rivalPaint;
               else if (obj.name === 'brake_lights') {
                 obj.material = SHARED_BRAKE_OFF;
@@ -16783,13 +16837,13 @@ varying vec3 vGlbLeafLocalPos;`)
           }
           bodyGrp.add(clone);
 
-          // Distinct Silhouette Aero Kits per Rival Slot (GT3 Wing / Longtail Fin / Roof Scoop + Colored Accent Trim)
+          // Distinct Silhouette Aero Kits per Rival Slot (Track Wing / Longtail Fin / Roof Scoop + Colored Accent Trim)
           const rAccentMat = new THREE.MeshStandardMaterial({
             color: slotInfo.color, emissive: slotInfo.color, emissiveIntensity: 1.4, roughness: 0.25, toneMapped: false
           });
           const rCarbonMat = new THREE.MeshStandardMaterial({ color: 0x161920, metalness: 0.35, roughness: 0.32 });
           if (slotIdx === 1) {
-            // GT3 Twin-Pylon Rear Wing + Front Canards
+            // Track Twin-Pylon Rear Wing + Front Canards
             const wBlade = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.05, 0.34), rCarbonMat);
             wBlade.position.set(0, 1.12, -2.08);
             wBlade.rotation.x = 0.14;
@@ -17542,8 +17596,8 @@ varying vec3 vGlbLeafLocalPos;`)
       }
 
       function getCarShortName(carId) {
-        const map = { terzo: 'Terzo', gt3rs: 'GT3 RS', gtr_nismo: 'GT-R', sf90: 'SF90' };
-        return map[carId] || 'Terzo';
+        const map = { apex_v12: 'APEX', kronos_910: '910 RS', k35_spectre: 'K-35', vx90_stradale: 'VX-90' };
+        return map[carId] || 'APEX';
       }
 
       function updateRematchVoteUI() {
@@ -17748,7 +17802,7 @@ varying vec3 vGlbLeafLocalPos;`)
                 const cleanName = (data.name || 'RACER').slice(0, 14);
                 raceState.players.push({
                   id: conn.peer, name: cleanName, slot: freeSlot, isHost: false, ready: false,
-                  carId: data.carId || 'terzo',
+                  carId: data.carId || 'apex_v12',
                   paintColor: typeof data.paintColor === 'number' ? data.paintColor : PAINT_SLOTS[freeSlot].color
                 });
                 conn.send({ t: 'welcome', id: conn.peer, slot: freeSlot, equalPerformance: !!raceState.equalPerformance });
@@ -17989,7 +18043,7 @@ varying vec3 vGlbLeafLocalPos;`)
               name: 'AI · ' + PAINT_SLOTS[s].name.split(' ')[0].toUpperCase(),
               slot: s,
               isAI: true,
-              carId: 'terzo',
+              carId: 'apex_v12',
               ready: true
             });
           }
@@ -18052,7 +18106,7 @@ varying vec3 vGlbLeafLocalPos;`)
           let freeSlot = 1;
           while (used.has(freeSlot) && freeSlot < 4) freeSlot++;
           const id = 'sim-guest-' + freeSlot;
-          raceState.players.push({ id, name: guestName || ('RACER ' + (freeSlot + 1)), slot: freeSlot, isHost: false, isAI: false, ready: Boolean(initialReady), carId: 'sf90' });
+          raceState.players.push({ id, name: guestName || ('RACER ' + (freeSlot + 1)), slot: freeSlot, isHost: false, isAI: false, ready: Boolean(initialReady), carId: 'vx90_stradale' });
           refreshLobbyUI();
           return id;
         },
@@ -19940,7 +19994,7 @@ varying vec3 vGlbLeafLocalPos;`)
               buildingPlinthGrounded: Boolean(window.__buildingPlinthMat),
               stuccoRoughnessCurrent: window.__heroStuccoMat ? window.__heroStuccoMat.roughness : null,
               parallaxNightGlowCurrent: window.__parallaxInteriorUniforms ? window.__parallaxInteriorUniforms.uNightGlow.value : null,
-              carMultiLayerFlakeShader: Boolean(window.__playerPaintMat && window.__playerPaintMat.customProgramCacheKey && window.__playerPaintMat.customProgramCacheKey() === 'terzo_multilayer_flake_v1'),
+              carMultiLayerFlakeShader: Boolean(window.__playerPaintMat && window.__playerPaintMat.customProgramCacheKey && window.__playerPaintMat.customProgramCacheKey() === 'apex_multilayer_flake_v2'),
               carSmokedPolyTaillights: Boolean(window.__smokedTailLensMat),
               carWheelMotionBlurReady: Boolean(window.__wheelMotionBlurMats && window.__wheelMotionBlurMats.length === 4),
               palmBarkPomShader: Boolean(window.__ringedBarkPomMat && window.__ringedBarkPomMat.customProgramCacheKey && window.__ringedBarkPomMat.customProgramCacheKey() === 'palm_bark_pom_ao_v1'),
@@ -20216,7 +20270,7 @@ varying vec3 vGlbLeafLocalPos;`)
             timePreset: TIME_PRESETS[timeIndex].name,
             rain: Boolean(weatherState && weatherState.rainEnabled),
             rivals: rivalsList,
-            allSoloAiLockedToTerzo: rivalsList.filter((r) => r.isAI).every((r) => r.carId === 'terzo')
+            allSoloAiLockedToApex: rivalsList.filter((r) => r.isAI).every((r) => r.carId === 'apex_v12')
           };
         }
       };
