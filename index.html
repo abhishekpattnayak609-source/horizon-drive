@@ -953,6 +953,55 @@
       border-color: rgba(0, 245, 255, 0.65);
       color: #67e8f9;
     }
+    .showroom-gfx-btn {
+      padding: 5px 11px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: 0.08em;
+      text-transform: uppercase; cursor: pointer; border: 1px solid rgba(34, 232, 255, 0.42);
+      background: rgba(34, 232, 255, 0.14); color: #a5f3fc; transition: all 0.18s ease;
+    }
+    .showroom-gfx-btn.high-mode {
+      border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.14); color: #fde68a;
+    }
+    #hud-ping-pill {
+      display: none; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+      font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; font-variant-numeric: tabular-nums;
+      background: rgba(8, 12, 22, 0.68); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(52, 211, 153, 0.42); color: #6ee7b7;
+    }
+    #hud-ping-pill.active { display: inline-flex; }
+    #hud-ping-pill.warn { border-color: rgba(251, 191, 36, 0.5); color: #fde68a; }
+    #hud-ping-pill.bad { border-color: rgba(248, 113, 113, 0.55); color: #fca5a5; }
+    .ready-toggle-btn {
+      width: 100%; padding: 9px 12px; border-radius: 10px; font-size: 11px; font-weight: 800;
+      letter-spacing: 0.10em; text-transform: uppercase; cursor: pointer;
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(52, 211, 153, 0.48); background: rgba(16, 185, 129, 0.18); color: #6ee7b7;
+      transition: all 0.18s ease; margin-bottom: 7px;
+    }
+    .ready-toggle-btn:hover:not(:disabled) { background: rgba(16, 185, 129, 0.30); border-color: rgba(52, 211, 153, 0.78); }
+    .ready-toggle-btn.is-ready {
+      border-color: rgba(251, 191, 36, 0.52); background: rgba(245, 158, 11, 0.18); color: #fde68a;
+    }
+    .ready-toggle-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .cta-btn.all-ready-glow {
+      background: linear-gradient(135deg, #10b981, #06b6d4) !important;
+      box-shadow: 0 0 22px rgba(16, 185, 129, 0.45) !important;
+      color: #031512 !important; font-weight: 900 !important;
+    }
+    .slot-badge.ready { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.48); }
+    .slot-badge.wait { background: rgba(245, 158, 11, 0.18); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.42); }
+    .slot-car-tag { font-size: 9px; color: rgba(148, 163, 184, 0.85); margin-left: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .rematch-vote-pill {
+      display: none; margin: 10px auto 2px; padding: 5px 12px; border-radius: 999px; width: fit-content;
+      font-size: 10.5px; font-weight: 800; letter-spacing: 0.10em; text-transform: uppercase;
+      background: rgba(34, 232, 255, 0.14); border: 1px solid rgba(34, 232, 255, 0.42); color: #a5f3fc;
+    }
+    .rematch-vote-pill.active { display: inline-block; }
+    .equal-perf-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 8px; margin: 6px 0; border-radius: 8px;
+      background: rgba(15, 23, 42, 0.48); border: 1px solid rgba(148, 163, 184, 0.18);
+      font-size: 10px; color: #e2e8f0;
+    }
     /* Glassmorphic 4-Car Showroom Vehicle Selector Overlay */
     .showroom-car-hud {
       pointer-events: auto;
@@ -1712,11 +1761,13 @@
           <span class="cam-badge">CAM <span id="cam-name">CHASE</span></span>
           <span class="pill-divider"></span>
           <span class="fps-badge"><span id="fps-value">60</span> FPS</span>
+          <span id="hud-ping-pill">PING: -- ms</span>
         </div>
         <div class="quick-actions">
           <button id="btn-cam" class="hud-btn" type="button">Camera <kbd>C</kbd></button>
           <button id="btn-time" class="hud-btn" type="button">Time: <span id="time-state">SUNSET</span> <kbd>T</kbd></button>
           <button id="btn-rain" class="hud-btn" type="button">Rain: <span id="rain-state">OFF</span> <kbd>V</kbd></button>
+          <button id="btn-graphics" class="hud-btn" type="button">Graphics: <span id="graphics-state">ULTRA</span></button>
           <button id="btn-reset" class="hud-btn" type="button">Reset <kbd>R</kbd></button>
           <button id="btn-help" class="hud-btn" type="button">Controls <kbd>H</kbd></button>
           <button id="btn-audio" class="hud-btn" type="button">Sound: <span id="audio-state">OFF</span> <kbd>M</kbd></button>
@@ -1874,8 +1925,13 @@
             </div>
             <button id="btn-copy-code" class="small-btn" type="button">Copy</button>
           </div>
+          <div class="equal-perf-row" title="Normalizes top speed, torque curve, and Nitro across all players in 1v1">
+            <span>Equal Performance (Fair 1v1)</span>
+            <input id="chk-equal-perf" type="checkbox" checked style="accent-color:#22e8ff;cursor:pointer;" />
+          </div>
           <div id="host-status" class="mp-status" style="margin:6px 0;">Opening WebRTC room...</div>
           <div class="slot-list" id="host-slots" style="margin-bottom:8px;"></div>
+          <button id="btn-host-ready" class="ready-toggle-btn" type="button">READY</button>
           <button id="btn-start-race" class="cta-btn" type="button" disabled style="padding:9px;font-size:11px;">Waiting for Players (1 / 2+)</button>
         </div>
 
@@ -1884,9 +1940,10 @@
             <input id="join-code-input" class="mp-input" type="text" maxlength="4" placeholder="CODE (M8K4)" style="text-transform:uppercase;letter-spacing:0.16em;padding:7px 9px;font-size:12px;" />
             <button id="btn-join-connect" class="small-btn" type="button" style="padding:7px 10px;">Join</button>
           </div>
+          <div id="join-equal-perf-badge" class="equal-perf-row" style="justify-content:center;color:#a5f3fc;font-weight:700;">Equal Performance (Fair 1v1): ON</div>
           <div id="join-status" class="mp-status" style="margin-bottom:6px;">Enter a 4-char Room Code.</div>
           <div class="slot-list" id="join-slots" style="margin-bottom:8px;"></div>
-          <button id="btn-guest-ready" class="cta-btn secondary" type="button" disabled style="padding:9px;font-size:11px;">Toggle Ready</button>
+          <button id="btn-guest-ready" class="ready-toggle-btn" type="button" disabled>READY</button>
         </div>
       </div>
 
@@ -1909,6 +1966,7 @@
         <button type="button" data-time="0" style="padding:5px 11px;">Day</button>
       </div>
       <button id="showroom-rain-btn" class="showroom-rain-btn" type="button" style="border-radius:999px;padding:5px 11px;">Rain: OFF</button>
+      <button id="showroom-gfx-btn" class="showroom-gfx-btn" type="button">GRAPHICS: ULTRA</button>
     </div>
 
     <div id="showroom-car-hud" class="showroom-car-hud" aria-label="Vehicle Selection">
@@ -1965,9 +2023,10 @@
         <thead><tr><th>Pos</th><th>Driver</th><th>Car Accent</th><th>Time</th></tr></thead>
         <tbody id="podium-body"></tbody>
       </table>
+      <div id="rematch-vote-status" class="rematch-vote-pill">0/2 READY FOR REMATCH</div>
       <div class="podium-actions">
         <button id="btn-rematch" class="cta-btn" type="button">Rematch</button>
-        <button id="btn-back-lobby" class="cta-btn secondary" type="button">Back to Lobby</button>
+        <button id="btn-back-lobby" class="cta-btn secondary" type="button">Back to Showroom</button>
       </div>
     </div>
   </div>
@@ -6663,70 +6722,78 @@
       // =========================================================================
       let audioCtx = null, audioEnabled = false, audioUnlockedOnce = false, userMutedExplicitly = false;
       let bgmEnabled = true, bgmMp3Active = false, bgmMp3Tried = false;
-      let masterGain = null, masterCompressor = null;
+      let masterGain = null, masterCompressor = null, masterLimiterShaper = null;
+      let engineBus = null, engineDuckGain = null, engineShiftDipGain = null, shiftsBus = null, tiresBus = null, nitroBus = null;
       let engineOsc = null, engineOsc2 = null, engineOsc3 = null, engineOsc4 = null, engineWhineOsc = null;
       let engineNoiseGain = null, engineNoiseFilter = null, engineShaper = null, engineFilter = null, engineGain = null;
       let engineWhineGain = null;
       let nitroGain = null, nitroFilter = null, nitroWhistle = null, nitroWhistleGain = null;
-      let screechGain = null, screechFilter = null, brakeSquealOsc = null, brakeSquealFilter = null, brakeSquealGain = null;
+      let screechGain = null, screechFilter = null, screechBiteFilter = null, screechBiteGain = null;
+      let tarmacScrubFilter = null, tarmacScrubGain = null, wetSprayFilter = null, wetSprayGain = null;
+      let brakeSquealOsc = null, brakeSquealFilter = null, brakeSquealGain = null;
       let rainGain = null, rainFilter = null;
       let rivalOsc = null, rivalFilter = null, rivalGain = null;
       let bgmMasterGain = null, bgmDuckGain = null, bgmStepTimer = null, bgmStep = 0, bgmMp3Source = null;
       let lastGearIdx = 0, prevThrottleOn = false, prevNitroOn = false, lastBurbleMs = 0, lastBovMs = 0, lastBarrierAudioMs = 0;
-      let gearShiftDropUntilMs = 0, activeEngineProfileId = '';
+      let gearShiftDropUntilMs = 0, downshiftBlipUntilMs = 0, activeEngineProfileId = '';
+      let lastAudioStats = { upshifts: 0, downshifts: 0, bovHisses: 0, nitroIgnitions: 0, nitroPurges: 0, engineFreqHz: 0, engineCutoffHz: 0, screechGainVal: 0, wetSprayGainVal: 0, nitroGainVal: 0 };
       const audioStateEl = document.getElementById('audio-state');
       const bgmStateEl = document.getElementById('bgm-state');
       const GEAR_BANDS_KMH = [0, 56, 106, 156, 206, 248, 300];
       const BGM_MP3_URL = './assets/audio/bgm.mp3';
 
-      // Distinct procedural character per roster supercar
+      // Distinct per-car acoustic signatures (throaty tanh-saturated dual-sawtooth + sub-cylinder + intake whine)
       const CAR_ENGINE_PROFILES = {
         terzo: {
-          label: 'V10/V12 Hybrid Whine',
-          baseMult: 1.12,
-          ratios: [0.5, 1.0, 1.5, 2.0],
-          waves: ['triangle', 'sawtooth', 'sawtooth', 'square'],
-          whineMult: 7.4,
-          whineLevel: 0.13,
-          drive: 26,
-          filterBase: 320,
-          filterSpan: 1950,
+          label: 'Futuristic High-Torque Hypercar Blend',
+          baseMult: 1.10,
+          ratios: [0.5, 1.0, 1.006, 2.0],
+          detuneCents: [0, -7, 8, 4],
+          waves: ['sine', 'sawtooth', 'sawtooth', 'triangle'],
+          whineMult: 7.8,
+          whineLevel: 0.14,
+          drive: 24,
+          filterBase: 300,
+          filterSpan: 3100,
           hasTurboBov: false
         },
         sf90: {
-          label: 'High-Revving V12/Flat-Plane Howl',
-          baseMult: 1.18,
-          ratios: [0.5, 1.0, 1.5, 2.5],
+          label: 'Deep V10/V12 Supercar Howl',
+          baseMult: 1.16,
+          ratios: [0.5, 1.0, 1.503, 2.5],
+          detuneCents: [0, -8, 9, -5],
           waves: ['triangle', 'sawtooth', 'sawtooth', 'sawtooth'],
-          whineMult: 6.4,
-          whineLevel: 0.09,
-          drive: 32,
-          filterBase: 350,
-          filterSpan: 2150,
-          hasTurboBov: false
+          whineMult: 6.2,
+          whineLevel: 0.095,
+          drive: 30,
+          filterBase: 320,
+          filterSpan: 3280,
+          hasTurboBov: true
         },
         gt3rs: {
-          label: '9000 RPM Flat-6 Metallic Rasp',
-          baseMult: 1.04,
-          ratios: [0.5, 1.0, 1.333, 2.0],
-          waves: ['sawtooth', 'sawtooth', 'square', 'sawtooth'],
-          whineMult: 5.2,
-          whineLevel: 0.05,
-          drive: 42,
-          filterBase: 300,
-          filterSpan: 1850,
+          label: 'Raspy High-Rev Flat-6 Scream',
+          baseMult: 1.06,
+          ratios: [0.5, 1.0, 1.336, 2.0],
+          detuneCents: [0, -10, 11, 5],
+          waves: ['triangle', 'sawtooth', 'sawtooth', 'square'],
+          whineMult: 5.6,
+          whineLevel: 0.075,
+          drive: 38,
+          filterBase: 310,
+          filterSpan: 3290,
           hasTurboBov: false
         },
         gtr_nismo: {
-          label: 'Twin-Turbo V6 + Spool & BOV Chirp',
-          baseMult: 0.84,
-          ratios: [0.5, 1.0, 1.5, 2.0],
-          waves: ['triangle', 'sawtooth', 'triangle', 'sawtooth'],
-          whineMult: 14.5,
-          whineLevel: 0.16,
-          drive: 36,
-          filterBase: 240,
-          filterSpan: 1550,
+          label: 'Twin-Turbo V6 Rumble + Spool Whistle',
+          baseMult: 0.85,
+          ratios: [0.5, 1.0, 1.497, 2.0],
+          detuneCents: [0, -9, 9, -4],
+          waves: ['sine', 'sawtooth', 'sawtooth', 'triangle'],
+          whineMult: 14.2,
+          whineLevel: 0.17,
+          drive: 34,
+          filterBase: 280,
+          filterSpan: 2780,
           hasTurboBov: true
         }
       };
@@ -6752,6 +6819,12 @@
           engineOsc.type = prof.waves[1];
           engineOsc3.type = prof.waves[2];
           engineOsc4.type = prof.waves[3];
+          if (prof.detuneCents) {
+            engineOsc2.detune.value = prof.detuneCents[0] || 0;
+            engineOsc.detune.value = prof.detuneCents[1] || 0;
+            engineOsc3.detune.value = prof.detuneCents[2] || 0;
+            engineOsc4.detune.value = prof.detuneCents[3] || 0;
+          }
         }
         if (engineShaper) {
           engineShaper.curve = makeSoftClipCurve(prof.drive);
@@ -6781,15 +6854,27 @@
       }
 
       function duckBgmForCrash(intensity) {
-        if (!audioCtx || !bgmDuckGain) return;
+        if (!audioCtx) return;
         const now = audioCtx.currentTime;
+        const clamped = Math.min(1.5, intensity || 1.0);
         // Briefly duck BGM by ~50% for 350ms on heavy impacts
-        const dip = Math.max(0.45, Math.min(0.55, 0.52 - Math.min(1.5, intensity || 1.0) * 0.04));
-        try {
-          bgmDuckGain.gain.cancelScheduledValues(now);
-          bgmDuckGain.gain.setTargetAtTime(dip, now, 0.02);
-          bgmDuckGain.gain.setTargetAtTime(1.0, now + 0.35, 0.14);
-        } catch (e) {}
+        if (bgmDuckGain) {
+          const dip = Math.max(0.45, Math.min(0.55, 0.52 - clamped * 0.04));
+          try {
+            bgmDuckGain.gain.cancelScheduledValues(now);
+            bgmDuckGain.gain.setTargetAtTime(dip, now, 0.02);
+            bgmDuckGain.gain.setTargetAtTime(1.0, now + 0.35, 0.14);
+          } catch (e) {}
+        }
+        // Briefly duck Engine sub-bus by 2-3 dB (0.72-0.78x) so heavy crashes punch cleanly
+        if (engineDuckGain) {
+          const engDip = Math.max(0.71, Math.min(0.79, 0.78 - clamped * 0.045));
+          try {
+            engineDuckGain.gain.cancelScheduledValues(now);
+            engineDuckGain.gain.setTargetAtTime(engDip, now, 0.015);
+            engineDuckGain.gain.setTargetAtTime(1.0, now + 0.24, 0.11);
+          } catch (e) {}
+        }
       }
       window.__duckBgmForCrash = duckBgmForCrash;
 
@@ -6923,18 +7008,40 @@
         if (!AudioContextClass) return;
         audioCtx = new AudioContextClass();
 
-        // Master Bus with DynamicsCompressorNode to guarantee zero clipping across crashes + engine + BGM
+        // Master Bus: Dedicated Sub-Buses -> DynamicsCompressorNode -> Soft-Clipper Limiter -> Master Gain
         masterCompressor = audioCtx.createDynamicsCompressor();
-        masterCompressor.threshold.value = -14;
-        masterCompressor.knee.value = 18;
+        masterCompressor.threshold.value = -13;
+        masterCompressor.knee.value = 16;
         masterCompressor.ratio.value = 8;
-        masterCompressor.attack.value = 0.004;
-        masterCompressor.release.value = 0.16;
+        masterCompressor.attack.value = 0.003;
+        masterCompressor.release.value = 0.15;
+
+        masterLimiterShaper = audioCtx.createWaveShaper();
+        masterLimiterShaper.curve = makeSoftClipCurve(6); // Gentle transparent tanh master limiter (zero digital clipping)
+        masterLimiterShaper.oversample = '2x';
 
         masterGain = audioCtx.createGain();
-        masterGain.gain.value = 0.86;
-        masterCompressor.connect(masterGain);
+        masterGain.gain.value = 0.88;
+        masterCompressor.connect(masterLimiterShaper);
+        masterLimiterShaper.connect(masterGain);
         masterGain.connect(audioCtx.destination);
+
+        // Dedicated mixing sub-buses
+        engineBus = audioCtx.createGain(); engineBus.gain.value = 1.0;
+        engineDuckGain = audioCtx.createGain(); engineDuckGain.gain.value = 1.0;
+        engineShiftDipGain = audioCtx.createGain(); engineShiftDipGain.gain.value = 1.0;
+        engineBus.connect(engineShiftDipGain);
+        engineShiftDipGain.connect(engineDuckGain);
+        engineDuckGain.connect(masterCompressor);
+
+        shiftsBus = audioCtx.createGain(); shiftsBus.gain.value = 1.0;
+        shiftsBus.connect(masterCompressor);
+
+        tiresBus = audioCtx.createGain(); tiresBus.gain.value = 1.0;
+        tiresBus.connect(masterCompressor);
+
+        nitroBus = audioCtx.createGain(); nitroBus.gain.value = 1.0;
+        nitroBus.connect(masterCompressor);
 
         // Shared Noise Buffer (for exhaust roar, tire screech, nitro whoosh, rain, pops & BGM percussion)
         const bufSize = Math.floor(audioCtx.sampleRate * 2.0);
@@ -6996,60 +7103,92 @@
         engineWhineOsc.connect(engineWhineGain); engineWhineGain.connect(engineFilter);
         engineShaper.connect(engineFilter);
         engineFilter.connect(engineGain);
-        engineGain.connect(masterCompressor);
+        engineGain.connect(engineBus);
         engineOsc.start(); engineOsc2.start(); engineOsc3.start(); engineOsc4.start(); engineWhineOsc.start();
 
-        // 2. Reactive Tire Screech (Bandpass Noise) + Subtle Resonant Brake/Tire Harmonic Squeal
+        // 2. Slip-Angle & Weather-Reactive Tire Synth:
+        //    (a) 900-1350Hz Rubber Howl + (b) 2400-3400Hz Harmonic Bite + (c) 220-450Hz Tarmac Scrub + (d) Wet Spray Hiss
         const screechSrc = audioCtx.createBufferSource();
         screechSrc.buffer = noiseBuf;
         screechSrc.loop = true;
+
         screechFilter = audioCtx.createBiquadFilter();
         screechFilter.type = 'bandpass';
-        screechFilter.frequency.value = 1520;
-        screechFilter.Q.value = 6.2;
+        screechFilter.frequency.value = 1120;
+        screechFilter.Q.value = 6.5;
         screechGain = audioCtx.createGain();
         screechGain.gain.value = 0;
         screechSrc.connect(screechFilter);
         screechFilter.connect(screechGain);
-        screechGain.connect(masterCompressor);
+        screechGain.connect(tiresBus);
+
+        screechBiteFilter = audioCtx.createBiquadFilter();
+        screechBiteFilter.type = 'bandpass';
+        screechBiteFilter.frequency.value = 2850;
+        screechBiteFilter.Q.value = 7.4;
+        screechBiteGain = audioCtx.createGain();
+        screechBiteGain.gain.value = 0;
+        screechSrc.connect(screechBiteFilter);
+        screechBiteFilter.connect(screechBiteGain);
+        screechBiteGain.connect(tiresBus);
+
+        tarmacScrubFilter = audioCtx.createBiquadFilter();
+        tarmacScrubFilter.type = 'bandpass';
+        tarmacScrubFilter.frequency.value = 320;
+        tarmacScrubFilter.Q.value = 1.8;
+        tarmacScrubGain = audioCtx.createGain();
+        tarmacScrubGain.gain.value = 0;
+        screechSrc.connect(tarmacScrubFilter);
+        tarmacScrubFilter.connect(tarmacScrubGain);
+        tarmacScrubGain.connect(tiresBus);
+
+        wetSprayFilter = audioCtx.createBiquadFilter();
+        wetSprayFilter.type = 'highpass';
+        wetSprayFilter.frequency.value = 2600;
+        wetSprayGain = audioCtx.createGain();
+        wetSprayGain.gain.value = 0;
+        screechSrc.connect(wetSprayFilter);
+        wetSprayFilter.connect(wetSprayGain);
+        wetSprayGain.connect(tiresBus);
+
         screechSrc.start();
 
         brakeSquealOsc = audioCtx.createOscillator();
         brakeSquealOsc.type = 'triangle';
-        brakeSquealOsc.frequency.value = 2150;
+        brakeSquealOsc.frequency.value = 2450;
         brakeSquealFilter = audioCtx.createBiquadFilter();
         brakeSquealFilter.type = 'bandpass';
-        brakeSquealFilter.frequency.value = 2250;
-        brakeSquealFilter.Q.value = 9.0;
+        brakeSquealFilter.frequency.value = 2550;
+        brakeSquealFilter.Q.value = 8.5;
         brakeSquealGain = audioCtx.createGain();
         brakeSquealGain.gain.value = 0;
         brakeSquealOsc.connect(brakeSquealFilter);
         brakeSquealFilter.connect(brakeSquealGain);
-        brakeSquealGain.connect(masterCompressor);
+        brakeSquealGain.connect(tiresBus);
         brakeSquealOsc.start();
 
-        // 3. Turbo / Nitro Whoosh + Spool Whistle (SHIFT)
+        // 3. Cinematic 3-Stage Nitro Afterburner (Sweeping Jet Roar + Rising Turbine Harmonic + Ignition/Purge one-shots)
         const nitroSrc = audioCtx.createBufferSource();
         nitroSrc.buffer = noiseBuf;
         nitroSrc.loop = true;
         nitroFilter = audioCtx.createBiquadFilter();
         nitroFilter.type = 'bandpass';
         nitroFilter.frequency.value = 980;
-        nitroFilter.Q.value = 1.4;
+        nitroFilter.Q.value = 1.6;
         nitroGain = audioCtx.createGain();
         nitroGain.gain.value = 0;
         nitroSrc.connect(nitroFilter);
         nitroFilter.connect(nitroGain);
-        nitroGain.connect(masterCompressor);
+        nitroGain.connect(nitroBus);
         nitroSrc.start();
 
         nitroWhistle = audioCtx.createOscillator();
         nitroWhistle.type = 'sine';
-        nitroWhistle.frequency.value = 1800;
+        nitroWhistle.frequency.value = 1650;
         nitroWhistleGain = audioCtx.createGain();
         nitroWhistleGain.gain.value = 0;
         nitroWhistle.connect(nitroWhistleGain);
-        nitroWhistleGain.connect(masterCompressor);
+        nitroWhistleGain.connect(nitroBus);
         nitroWhistle.start();
 
         // 4. Rain & Water-Spray Ambience
@@ -7098,70 +7237,135 @@
         applyCarEngineProfile(typeof activeCarId !== 'undefined' ? activeCarId : 'terzo');
       }
 
-      // Multi-pop exhaust crackle / backfire on high-RPM lift-off, upshift, or Nitro tap
-      function playExhaustBurble(intensity, isNitroPop) {
-        if (!audioEnabled || !audioCtx || !masterCompressor || !window.__sharedNoiseBuf) return;
+      // Multi-pop exhaust crackle / brap on upshift, hard braking downshift, or throttle lift-off (+/-10% randomization)
+      function playExhaustBurble(intensity, isUpshiftBrap) {
+        if (!audioEnabled || !audioCtx || !window.__sharedNoiseBuf) return;
+        const outBus = shiftsBus || masterCompressor;
+        if (!outBus) return;
         const nowMs = performance.now();
-        if (nowMs - lastBurbleMs < 115) return;
+        if (nowMs - lastBurbleMs < 95) return;
         lastBurbleMs = nowMs;
         try {
           const baseT = audioCtx.currentTime;
-          const popCount = isNitroPop ? 2 : (intensity > 0.85 ? 3 : 2);
+          const rand10 = () => 0.90 + Math.random() * 0.20;
+          const popCount = isUpshiftBrap ? 1 : (intensity > 0.85 ? 3 : 2);
           for (let p = 0; p < popCount; p++) {
-            const t0 = baseT + p * (0.042 + Math.random() * 0.036);
-            const popGain = (0.075 * intensity) * (1 - p * 0.22);
+            const t0 = baseT + p * (0.040 + Math.random() * 0.038);
+            const popGain = Math.min(0.16, (0.095 * intensity) * (1 - p * 0.20));
 
             const srcNode = audioCtx.createBufferSource();
             srcNode.buffer = window.__sharedNoiseBuf;
             const filt = audioCtx.createBiquadFilter();
             filt.type = 'bandpass';
-            filt.frequency.setValueAtTime((isNitroPop ? 520 : 380) + Math.random() * 260, t0);
-            filt.Q.setValueAtTime(1.8, t0);
+            filt.frequency.setValueAtTime((isUpshiftBrap ? 540 : 410) * rand10(), t0);
+            filt.Q.setValueAtTime(isUpshiftBrap ? 2.1 : 1.7, t0);
             const g = audioCtx.createGain();
             g.gain.setValueAtTime(popGain, t0);
-            g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.075);
-            srcNode.connect(filt); filt.connect(g); g.connect(masterCompressor);
-            srcNode.start(t0, Math.random() * 1.2, 0.085);
+            g.gain.exponentialRampToValueAtTime(0.001, t0 + (isUpshiftBrap ? 0.088 : 0.072));
+            srcNode.connect(filt); filt.connect(g); g.connect(outBus);
+            srcNode.start(t0, Math.random() * 1.2, 0.095);
 
-            // Low exhaust thump on first pop
+            // Low-end exhaust thump on first pop / upshift brap
             if (p === 0) {
               const thump = audioCtx.createOscillator();
               const tg = audioCtx.createGain();
               thump.type = 'triangle';
-              thump.frequency.setValueAtTime(isNitroPop ? 140 : 105, t0);
-              thump.frequency.exponentialRampToValueAtTime(42, t0 + 0.065);
-              tg.gain.setValueAtTime(popGain * 0.85, t0);
-              tg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.07);
-              thump.connect(tg); tg.connect(masterCompressor);
-              thump.start(t0); thump.stop(t0 + 0.075);
+              thump.frequency.setValueAtTime((isUpshiftBrap ? 132 : 102) * rand10(), t0);
+              thump.frequency.exponentialRampToValueAtTime(38 * rand10(), t0 + 0.072);
+              tg.gain.setValueAtTime(popGain * 0.95, t0);
+              tg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.078);
+              thump.connect(tg); tg.connect(outBus);
+              thump.start(t0); thump.stop(t0 + 0.085);
             }
           }
         } catch (e) {}
       }
 
-      // Nissan GT-R twin-turbo blow-off valve flutter / chirp on throttle lift-off
+      // Quick Turbo Blow-Off Valve Hiss (highpass 3.5-7.5 kHz envelope) on high-RPM upshifts or sudden throttle lift
       function playTurboBovChirp(intensity) {
-        if (!audioEnabled || !audioCtx || !masterCompressor || !window.__sharedNoiseBuf) return;
+        if (!audioEnabled || !audioCtx || !window.__sharedNoiseBuf) return;
+        const outBus = shiftsBus || masterCompressor;
+        if (!outBus) return;
         const nowMs = performance.now();
-        if (nowMs - lastBovMs < 280) return;
+        if (nowMs - lastBovMs < 240) return;
         lastBovMs = nowMs;
+        lastAudioStats.bovHisses++;
         try {
           const baseT = audioCtx.currentTime;
-          for (let i = 0; i < 3; i++) {
-            const t0 = baseT + i * 0.052;
-            const src = audioCtx.createBufferSource();
-            src.buffer = window.__sharedNoiseBuf;
-            const bp = audioCtx.createBiquadFilter();
-            bp.type = 'bandpass';
-            bp.frequency.setValueAtTime(3400 - i * 520, t0);
-            bp.frequency.exponentialRampToValueAtTime(1700 - i * 240, t0 + 0.048);
-            bp.Q.setValueAtTime(7.5, t0);
-            const g = audioCtx.createGain();
-            g.gain.setValueAtTime(0.055 * intensity * (1 - i * 0.26), t0);
-            g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.05);
-            src.connect(bp); bp.connect(g); g.connect(masterCompressor);
-            src.start(t0, Math.random() * 0.9, 0.055);
-          }
+          const r10 = 0.90 + Math.random() * 0.20;
+          // Crisp pressurized high-pass BOV hiss (3.5-7.5 kHz)
+          const hissSrc = audioCtx.createBufferSource();
+          hissSrc.buffer = window.__sharedNoiseBuf;
+          const hp = audioCtx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.setValueAtTime(3800 * r10, baseT);
+          hp.frequency.exponentialRampToValueAtTime(6800 * r10, baseT + 0.14);
+          const hg = audioCtx.createGain();
+          hg.gain.setValueAtTime(0.001, baseT);
+          hg.gain.linearRampToValueAtTime(0.068 * intensity, baseT + 0.014);
+          hg.gain.exponentialRampToValueAtTime(0.001, baseT + 0.16);
+          hissSrc.connect(hp); hp.connect(hg); hg.connect(outBus);
+          hissSrc.start(baseT, Math.random() * 0.8, 0.17);
+        } catch (e) {}
+      }
+
+      // 3-Stage Nitro Stage 1: Ignition Slam (95 Hz -> 38 Hz sweep + sub-whoosh)
+      function playNitroIgnitionSlam() {
+        if (!audioEnabled || !audioCtx || !window.__sharedNoiseBuf) return;
+        const outBus = nitroBus || masterCompressor;
+        if (!outBus) return;
+        lastAudioStats.nitroIgnitions++;
+        try {
+          const t0 = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const shaper = audioCtx.createWaveShaper();
+          shaper.curve = makeSoftClipCurve(18);
+          const g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(95, t0);
+          osc.frequency.exponentialRampToValueAtTime(38, t0 + 0.21);
+          g.gain.setValueAtTime(0.22, t0);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.23);
+          osc.connect(shaper); shaper.connect(g); g.connect(outBus);
+          osc.start(t0); osc.stop(t0 + 0.25);
+
+          // Pressurized ignition whoosh burst
+          const wSrc = audioCtx.createBufferSource();
+          wSrc.buffer = window.__sharedNoiseBuf;
+          const bp = audioCtx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(380, t0);
+          bp.frequency.exponentialRampToValueAtTime(1950, t0 + 0.18);
+          bp.Q.setValueAtTime(1.5, t0);
+          const wg = audioCtx.createGain();
+          wg.gain.setValueAtTime(0.001, t0);
+          wg.gain.linearRampToValueAtTime(0.14, t0 + 0.025);
+          wg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.21);
+          wSrc.connect(bp); bp.connect(wg); wg.connect(outBus);
+          wSrc.start(t0, Math.random() * 0.7, 0.22);
+        } catch (e) {}
+      }
+
+      // 3-Stage Nitro Stage 3: Release Purge Valve Hiss ("psshh") when Nitro cuts off or runs empty
+      function playNitroReleasePurge() {
+        if (!audioEnabled || !audioCtx || !window.__sharedNoiseBuf) return;
+        const outBus = nitroBus || masterCompressor;
+        if (!outBus) return;
+        lastAudioStats.nitroPurges++;
+        try {
+          const t0 = audioCtx.currentTime;
+          const pSrc = audioCtx.createBufferSource();
+          pSrc.buffer = window.__sharedNoiseBuf;
+          const hp = audioCtx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.setValueAtTime(4200, t0);
+          hp.frequency.exponentialRampToValueAtTime(7200, t0 + 0.18);
+          const pg = audioCtx.createGain();
+          pg.gain.setValueAtTime(0.001, t0);
+          pg.gain.linearRampToValueAtTime(0.088, t0 + 0.012);
+          pg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.19);
+          pSrc.connect(hp); hp.connect(pg); pg.connect(outBus);
+          pSrc.start(t0, Math.random() * 0.9, 0.21);
         } catch (e) {}
       }
 
@@ -7210,15 +7414,19 @@
       function updateAudio() {
         if (!audioCtx || !engineOsc || !engineGain || !screechGain) return;
         const now = audioCtx.currentTime;
-        if (!audioEnabled) {
-          engineGain.gain.setTargetAtTime(0, now, 0.06);
-          screechGain.gain.setTargetAtTime(0, now, 0.06);
-          if (brakeSquealGain) brakeSquealGain.gain.setTargetAtTime(0, now, 0.06);
+        const inPhotoMode = Boolean(typeof photoModeState !== 'undefined' && photoModeState.active);
+        if (!audioEnabled || inPhotoMode) {
+          engineGain.gain.setTargetAtTime(0, now, 0.07);
+          screechGain.gain.setTargetAtTime(0, now, 0.05);
+          if (screechBiteGain) screechBiteGain.gain.setTargetAtTime(0, now, 0.05);
+          if (tarmacScrubGain) tarmacScrubGain.gain.setTargetAtTime(0, now, 0.05);
+          if (wetSprayGain) wetSprayGain.gain.setTargetAtTime(0, now, 0.05);
+          if (brakeSquealGain) brakeSquealGain.gain.setTargetAtTime(0, now, 0.05);
           if (nitroGain) nitroGain.gain.setTargetAtTime(0, now, 0.06);
           if (nitroWhistleGain) nitroWhistleGain.gain.setTargetAtTime(0, now, 0.06);
           if (rainGain) rainGain.gain.setTargetAtTime(0, now, 0.08);
           if (rivalGain) rivalGain.gain.setTargetAtTime(0, now, 0.08);
-          if (bgmMasterGain) bgmMasterGain.gain.setTargetAtTime(0, now, 0.08);
+          if (bgmMasterGain) bgmMasterGain.gain.setTargetAtTime(audioEnabled && bgmEnabled && inPhotoMode ? 0.10 : 0, now, 0.10);
           return;
         }
 
@@ -7226,102 +7434,164 @@
         applyCarEngineProfile(carId);
         const prof = CAR_ENGINE_PROFILES[carId];
 
-        const absKmh = Math.abs(carState.speed) * 3.6;
+        // Driven by true 60 Hz fixed-timestep physical world speed
+        const worldSpd = Math.hypot(carState.vel.x, carState.vel.z);
+        const absKmh = worldSpd * 3.6;
         const inLobby = (typeof raceState !== 'undefined' && raceState.phase === 'lobby');
         const throttleOn = Boolean(keys.up || keys.nitro);
-        const nitroNow = Boolean(keys.nitro && !inLobby && carState.speed > 4);
-        const brakingHard = Boolean(!inLobby && keys.down && carState.speed > 6);
+        const nitroNow = Boolean(!inLobby && carState.isNitro && carState.nitro > 2);
+        const brakingHard = Boolean(!inLobby && keys.down && worldSpd > 6);
 
-        // Physics-synced 6-gear RPM curve + crisp gear-shift torque/RPM dip
         let gIdx = (typeof carState.gearIdx === 'number') ? carState.gearIdx : 0;
         let rpmNorm = (typeof carState.rpmNorm === 'number') ? carState.rpmNorm : 0;
         if (inLobby) {
           gIdx = 0;
-          rpmNorm = 0.08;
+          rpmNorm = 0.07;
         }
 
         const nowMs = performance.now();
-        if (gIdx > lastGearIdx && throttleOn && absKmh > 40) {
-          gearShiftDropUntilMs = nowMs + 95;
-          playExhaustBurble(0.82, false);
+
+        // 1. Crisp Upshift: 65-95ms ignition-cut gain dip + punchy exhaust brap + BOV hiss
+        if (!inLobby && gIdx > lastGearIdx && throttleOn && absKmh > 36) {
+          gearShiftDropUntilMs = nowMs + 80;
+          lastAudioStats.upshifts++;
+          if (engineShiftDipGain) {
+            try {
+              engineShiftDipGain.gain.cancelScheduledValues(now);
+              engineShiftDipGain.gain.setTargetAtTime(0.28, now, 0.012);
+              engineShiftDipGain.gain.setTargetAtTime(1.0, now + 0.078, 0.028);
+            } catch (e) {}
+          }
+          playExhaustBurble(0.95, true);
+          if (prof.hasTurboBov || rpmNorm > 0.72) playTurboBovChirp(Math.min(1.0, 0.55 + absKmh / 200));
         }
-        if (prevThrottleOn && !throttleOn && absKmh > 46 && rpmNorm > 0.35) {
-          playExhaustBurble(1.0, false);
-          if (prof.hasTurboBov) playTurboBovChirp(Math.min(1.0, absKmh / 140));
+
+        // 2. Downshift: Automatic rev-match blip + randomized +/-10% crackle/burble pops when braking into corners
+        if (!inLobby && gIdx < lastGearIdx && absKmh > 24) {
+          downshiftBlipUntilMs = nowMs + 115;
+          lastAudioStats.downshifts++;
+          playExhaustBurble(brakingHard ? 1.05 : 0.72, false);
         }
+
+        // Sudden high-RPM throttle lift-off crackle + BOV hiss
+        if (!inLobby && prevThrottleOn && !throttleOn && absKmh > 46 && rpmNorm > 0.35) {
+          playExhaustBurble(0.92, false);
+          if (prof.hasTurboBov || absKmh > 110) playTurboBovChirp(Math.min(1.0, absKmh / 150));
+        }
+
+        // 3. 3-Stage Nitro Transitions: Ignition Slam on activate, Release Purge ("psshh") on cut-off/empty
         if (nitroNow && !prevNitroOn) {
-          playExhaustBurble(1.15, true);
+          playNitroIgnitionSlam();
+        } else if (!nitroNow && prevNitroOn && !inLobby) {
+          playNitroReleasePurge();
         }
+
         lastGearIdx = gIdx;
         prevThrottleOn = throttleOn;
         prevNitroOn = nitroNow;
 
         const physShiftDip = (typeof carState.shiftDip === 'number') ? carState.shiftDip : 1.0;
-        const shiftDip = Math.min(physShiftDip, (nowMs < gearShiftDropUntilMs) ? 0.84 : 1.0);
+        const shiftDip = Math.min(physShiftDip, (nowMs < gearShiftDropUntilMs) ? 0.82 : 1.0);
+        const revBlipMul = (nowMs < downshiftBlipUntilMs) ? 1.18 : 1.0;
 
-        // Per-car harmonic frequencies, whine/turbo spool & RPM-tracked lowpass cutoff
+        // Subtle idle lope rumble at rest + lift-off deceleration tone
+        const idleLope = (absKmh < 3.0) ? (1.0 + Math.sin(now * 26.0) * 0.025) : 1.0;
         const rawBase = inLobby
-          ? (42 * prof.baseMult)
-          : ((50 + rpmNorm * 136 + gIdx * 11 + (nitroNow ? 26 : 0) + (throttleOn ? 14 : 0)) * prof.baseMult * shiftDip);
+          ? (40 * prof.baseMult * idleLope)
+          : ((48 + rpmNorm * 144 + gIdx * 12 + (nitroNow ? 28 : 0) + (throttleOn ? 14 : -4)) * prof.baseMult * shiftDip * revBlipMul * idleLope);
 
-        engineOsc2.frequency.setTargetAtTime(rawBase * prof.ratios[0], now, 0.048);
-        engineOsc.frequency.setTargetAtTime(rawBase * prof.ratios[1], now, 0.048);
-        engineOsc3.frequency.setTargetAtTime(rawBase * prof.ratios[2], now, 0.048);
-        engineOsc4.frequency.setTargetAtTime(rawBase * prof.ratios[3], now, 0.048);
+        engineOsc2.frequency.setTargetAtTime(Math.max(22, rawBase * prof.ratios[0]), now, 0.042);
+        engineOsc.frequency.setTargetAtTime(Math.max(40, rawBase * prof.ratios[1]), now, 0.042);
+        engineOsc3.frequency.setTargetAtTime(Math.max(40, rawBase * prof.ratios[2]), now, 0.042);
+        engineOsc4.frequency.setTargetAtTime(Math.max(60, rawBase * prof.ratios[3]), now, 0.042);
 
+        // Intake / mechanical whine opens up under full throttle near redline
         if (engineWhineOsc && engineWhineGain) {
-          const whineHz = Math.min(4400, rawBase * prof.whineMult + (nitroNow ? 650 : 0));
-          engineWhineOsc.frequency.setTargetAtTime(whineHz, now, 0.06);
-          const whineTarget = inLobby ? 0.004 : (prof.whineLevel * (0.28 + rpmNorm * 0.72) * (throttleOn ? 1.15 : 0.45));
-          engineWhineGain.gain.setTargetAtTime(whineTarget, now, 0.07);
+          const whineHz = Math.min(4600, rawBase * prof.whineMult + (nitroNow ? 680 : 0));
+          engineWhineOsc.frequency.setTargetAtTime(whineHz, now, 0.055);
+          const redlineBoost = Math.pow(Math.max(0, rpmNorm), 1.6);
+          const whineTarget = inLobby ? 0.002 : (prof.whineLevel * (0.18 + redlineBoost * 0.82) * (throttleOn ? 1.25 : 0.35));
+          engineWhineGain.gain.setTargetAtTime(whineTarget, now, 0.065);
         }
 
         if (engineNoiseFilter && engineNoiseGain) {
-          engineNoiseFilter.frequency.setTargetAtTime(220 + rpmNorm * 950 + (throttleOn ? 240 : 0), now, 0.06);
-          engineNoiseGain.gain.setTargetAtTime(inLobby ? 0.015 : (0.06 + rpmNorm * 0.08 + (throttleOn ? 0.04 : 0)), now, 0.06);
+          engineNoiseFilter.frequency.setTargetAtTime(240 + rpmNorm * 1050 + (throttleOn ? 280 : 0), now, 0.055);
+          engineNoiseGain.gain.setTargetAtTime(inLobby ? 0.010 : (0.055 + rpmNorm * 0.085 + (throttleOn ? 0.045 : 0)), now, 0.055);
         }
 
-        const cutoff = inLobby ? 195 : (prof.filterBase + rpmNorm * prof.filterSpan + (throttleOn ? 520 : 0) + (nitroNow ? 480 : 0));
-        engineFilter.frequency.setTargetAtTime(cutoff, now, 0.06);
-        engineFilter.Q.setTargetAtTime(throttleOn ? 2.6 : 1.6, now, 0.08);
+        // Throttle-reactive resonant lowpass (280 Hz -> 3.6 kHz)
+        const cutoff = inLobby
+          ? 210
+          : Math.max(280, Math.min(3600, prof.filterBase + rpmNorm * prof.filterSpan * (throttleOn ? 1.0 : 0.48) + (throttleOn ? 380 : -60) + (nitroNow ? 420 : 0) + (revBlipMul > 1.05 ? 450 : 0)));
+        engineFilter.frequency.setTargetAtTime(cutoff, now, 0.052);
+        engineFilter.Q.setTargetAtTime(throttleOn ? 2.7 : 1.45, now, 0.07);
 
-        const engVol = inLobby ? 0.018 : (0.044 + rpmNorm * 0.058 + (throttleOn ? 0.026 : 0));
-        engineGain.gain.setTargetAtTime(engVol, now, 0.06);
+        // Smoothly softer in Showroom; full dynamic presence when driving
+        const engVol = inLobby ? 0.012 : (0.048 + rpmNorm * 0.066 + (throttleOn ? 0.028 : -0.006));
+        engineGain.gain.setTargetAtTime(Math.max(0.01, engVol), now, 0.052);
 
-        // Nitro Whoosh + Spool Whistle (SHIFT)
-        nitroGain.gain.setTargetAtTime(nitroNow ? 0.082 : 0, now, 0.06);
-        nitroFilter.frequency.setTargetAtTime(nitroNow ? (1150 + Math.min(absKmh, 280) * 4.5) : 700, now, 0.08);
-        nitroWhistleGain.gain.setTargetAtTime(nitroNow ? 0.022 : 0, now, 0.07);
-        nitroWhistle.frequency.setTargetAtTime(nitroNow ? (1900 + rpmNorm * 1150) : 1400, now, 0.08);
+        // Stage 2 Nitro: Sustained Afterburner (Sweeping resonant bandpass jet roar + rising turbine pitch-up)
+        const nitroVol = nitroNow ? 0.115 : 0.0;
+        nitroGain.gain.setTargetAtTime(nitroVol, now, 0.055);
+        nitroFilter.frequency.setTargetAtTime(nitroNow ? (720 + Math.min(absKmh, 300) * 6.2) : 650, now, 0.075);
+        nitroWhistleGain.gain.setTargetAtTime(nitroNow ? 0.028 : 0.0, now, 0.065);
+        nitroWhistle.frequency.setTargetAtTime(nitroNow ? (1550 + rpmNorm * 1650 + Math.min(absKmh, 280) * 1.4) : 1350, now, 0.075);
 
-        // Rain state (used for both ambience and softening wet tire screech)
+        // Rain state for weather-reactive tire crossfade
         const rainOn = Boolean((typeof weatherState !== 'undefined' && weatherState.rainEnabled) || timeIndex === 2);
 
-        // Velocity- & Slip-Angle-Reactive Tire Screech + Subtle Resonant Brake Squeal
-        const slipRatio = Math.min(1, Math.abs(carState.lateralSpeed) / 11.2);
-        const speedScale = Math.min(1, absKmh / 95);
-        const wetSoften = rainOn ? 0.56 : 1.0;
-        const driftingNow = Boolean(!inLobby && (carState.isDrifting || (keys.handbrake && absKmh > 22) || slipRatio > 0.24));
+        // 3. Slip-Angle & Weather-Reactive Tire Synth (completely silent while cruising straight!)
+        const absSlipAng = Math.abs(carState.slipAngle || 0);
+        const latRatio = Math.min(1, Math.abs(carState.lateralSpeed || 0) / 10.5);
+        const steerRate = Math.min(1, Math.abs(carState.lastYawRate || 0) / 2.2);
+        const speedScale = Math.min(1, absKmh / 85);
+        const slipMetric = Math.max(latRatio, Math.min(1, absSlipAng / 0.34));
+        const cornerBite = (!inLobby && absKmh > 28 && slipMetric > 0.16 && steerRate > 0.22) ? (slipMetric * steerRate) : 0;
+        const driftingNow = Boolean(!inLobby && (carState.isDrifting || (keys.handbrake && absKmh > 20) || slipMetric > 0.22));
         const screechIntensity = driftingNow
-          ? Math.max(0.22, slipRatio) * speedScale
-          : (brakingHard ? 0.42 * speedScale : 0);
+          ? Math.min(1, Math.max(0.24, slipMetric) * speedScale)
+          : (brakingHard ? 0.45 * speedScale : cornerBite * speedScale * 0.72);
 
-        const driftVol = screechIntensity * 0.095 * wetSoften;
-        screechGain.gain.setTargetAtTime(driftVol, now, 0.045);
-        screechFilter.frequency.setTargetAtTime((rainOn ? 1040 : 1320) + slipRatio * 680 + (brakingHard ? 240 : 0), now, 0.055);
+        // Crossfade dry rubber screech -> wet asphalt tire spray / hydroplane hiss when Rain is ON
+        const dryMix = rainOn ? 0.24 : 1.0;
+        const howlVol = screechIntensity * 0.095 * dryMix;
+        const biteVol = screechIntensity * 0.055 * dryMix * Math.min(1, 0.45 + slipMetric);
+        const scrubVol = screechIntensity * 0.068 * (rainOn ? 0.45 : 1.0);
+
+        screechGain.gain.setTargetAtTime(howlVol, now, 0.042);
+        screechFilter.frequency.setTargetAtTime(920 + slipMetric * 420, now, 0.05); // 900-1350Hz rubber howl
+        if (screechBiteGain && screechBiteFilter) {
+          screechBiteGain.gain.setTargetAtTime(biteVol, now, 0.042);
+          screechBiteFilter.frequency.setTargetAtTime(2420 + slipMetric * 960, now, 0.05); // 2400-3400Hz sharp harmonic bite
+        }
+        if (tarmacScrubGain && tarmacScrubFilter) {
+          tarmacScrubGain.gain.setTargetAtTime(scrubVol, now, 0.048);
+          tarmacScrubFilter.frequency.setTargetAtTime(230 + speedScale * 210, now, 0.06); // 220-450Hz tarmac scrub bed
+        }
+        if (wetSprayGain && wetSprayFilter) {
+          const wetVol = (!inLobby && rainOn) ? (Math.min(1, absKmh / 140) * 0.072 + screechIntensity * 0.058) : 0.0;
+          wetSprayGain.gain.setTargetAtTime(wetVol, now, 0.06);
+          wetSprayFilter.frequency.setTargetAtTime(2200 + Math.min(absKmh, 260) * 9.5, now, 0.07);
+          lastAudioStats.wetSprayGainVal = +wetVol.toFixed(4);
+        }
 
         if (brakeSquealOsc && brakeSquealFilter && brakeSquealGain) {
-          const squealVol = (brakingHard || driftingNow) ? (screechIntensity * 0.022 * wetSoften) : 0;
+          const squealVol = (brakingHard || driftingNow) ? (screechIntensity * 0.018 * dryMix) : 0;
           brakeSquealGain.gain.setTargetAtTime(squealVol, now, 0.05);
-          const squealHz = (brakingHard ? 2480 : 1840) + slipRatio * 420 - (rainOn ? 220 : 0);
+          const squealHz = (brakingHard ? 2550 : 2100) + slipMetric * 450;
           brakeSquealOsc.frequency.setTargetAtTime(squealHz, now, 0.06);
           brakeSquealFilter.frequency.setTargetAtTime(squealHz, now, 0.06);
         }
 
-        // Rain & Water-Spray Ambience
+        // Rain ambience
         const duckFactor = throttleOn ? 0.58 : 1.0;
-        const speedSpray = Math.min(1, absKmh / 180) * 0.032;
-        rainGain.gain.setTargetAtTime(rainOn ? ((0.036 + speedSpray) * duckFactor) : 0, now, 0.14);
+        const speedSpray = Math.min(1, absKmh / 180) * 0.026;
+        rainGain.gain.setTargetAtTime(rainOn ? ((0.032 + speedSpray) * duckFactor) : 0, now, 0.14);
+
+        lastAudioStats.engineFreqHz = Math.round(rawBase);
+        lastAudioStats.engineCutoffHz = Math.round(cutoff);
+        lastAudioStats.screechGainVal = +howlVol.toFixed(4);
+        lastAudioStats.nitroGainVal = +nitroVol.toFixed(4);
 
         // BGM Master Mix (~20% volume so engine stays hero; slightly softer in lobby at ~16%)
         if (bgmMasterGain) {
@@ -7368,7 +7638,79 @@
             hasNitro: Boolean(nitroGain && nitroWhistleGain),
             hasScreech: Boolean(screechGain),
             hasRain: Boolean(rainGain),
-            hasRivalDoppler: Boolean(rivalOsc && rivalGain)
+            hasRivalDoppler: Boolean(rivalOsc && rivalGain),
+            hasSubBuses: Boolean(engineBus && engineDuckGain && engineShiftDipGain && shiftsBus && tiresBus && nitroBus),
+            hasMasterLimiter: Boolean(masterLimiterShaper),
+            hasTire4Layer: Boolean(screechFilter && screechBiteFilter && tarmacScrubFilter && wetSprayFilter),
+            stats: { ...lastAudioStats }
+          };
+        },
+        simulateDrivingStates() {
+          initAudio();
+          audioEnabled = true;
+          const savedPhase = raceState.phase;
+          const savedVel = carState.vel.clone();
+          const savedGear = carState.gearIdx;
+          const savedRpm = carState.rpmNorm;
+          const savedLat = carState.lateralSpeed;
+          const savedSlip = carState.slipAngle;
+          const savedNitro = carState.isNitro;
+          const savedNitroAmt = carState.nitro;
+          const savedRain = weatherState.rainEnabled;
+          const savedUp = keys.up;
+
+          raceState.phase = 'racing';
+          keys.up = true;
+          // 1. Accelerate in Gear 1 -> Upshift to Gear 2
+          carState.vel.set(0, 0, 22); carState.gearIdx = 0; carState.rpmNorm = 0.85;
+          updateAudio();
+          const gear1Freq = lastAudioStats.engineFreqHz;
+          carState.vel.set(0, 0, 34); carState.gearIdx = 1; carState.rpmNorm = 0.45;
+          updateAudio();
+          // 2. Hard braking downshift Gear 2 -> Gear 1
+          keys.up = false; keys.down = true;
+          carState.vel.set(0, 0, 14); carState.gearIdx = 0; carState.rpmNorm = 0.72;
+          updateAudio();
+          keys.down = false;
+          // 3. Dry drift tire screech -> Wet rain spray crossfade
+          carState.vel.set(0, 0, 32); carState.lateralSpeed = 8.5; carState.slipAngle = 0.28; carState.isDrifting = true;
+          weatherState.rainEnabled = false;
+          updateAudio();
+          const dryScreech = lastAudioStats.screechGainVal;
+          const drySpray = lastAudioStats.wetSprayGainVal;
+          weatherState.rainEnabled = true;
+          updateAudio();
+          const wetScreech = lastAudioStats.screechGainVal;
+          const wetSpray = lastAudioStats.wetSprayGainVal;
+          // 4. 3-Stage Nitro: Ignition -> Sustained -> Release Purge
+          carState.isNitro = true; carState.nitro = 80; keys.up = true;
+          updateAudio();
+          const nitroActiveGain = lastAudioStats.nitroGainVal;
+          carState.isNitro = false;
+          updateAudio();
+
+          // Restore state cleanly
+          raceState.phase = savedPhase;
+          carState.vel.copy(savedVel);
+          carState.gearIdx = savedGear;
+          carState.rpmNorm = savedRpm;
+          carState.lateralSpeed = savedLat;
+          carState.slipAngle = savedSlip;
+          carState.isNitro = savedNitro;
+          carState.nitro = savedNitroAmt;
+          weatherState.rainEnabled = savedRain;
+          keys.up = savedUp;
+          carState.isDrifting = false;
+          updateAudio();
+
+          return {
+            gear1Freq,
+            dryScreech,
+            drySpray,
+            wetScreech,
+            wetSpray,
+            nitroActiveGain,
+            stats: { ...lastAudioStats }
           };
         },
         triggerTestCollision(intensity, isScrape) {
@@ -15352,7 +15694,15 @@ varying vec3 vGlbLeafLocalPos;`)
         const nitroFillEl = document.getElementById('nitro-fill');
         if (nitroFillEl) nitroFillEl.style.width = carState.nitro.toFixed(0) + '%';
 
-        const curCarSpec = getCarSpec(activeCarId);
+        const rawCarSpec = getCarSpec(activeCarId);
+        const isFair1v1 = Boolean(
+          typeof raceState !== 'undefined' &&
+          (raceState.mode === 'host' || raceState.mode === 'join') &&
+          raceState.equalPerformance
+        );
+        const curCarSpec = isFair1v1
+          ? { topSpeedMul: 1.0, accelMul: 1.0, gripMul: 1.0, launchMul: 1.0, nitroMul: 1.0 }
+          : rawCarSpec;
         const launchMul = curCarSpec.launchMul || 1.0;
         const nitroMul = curCarSpec.nitroMul || 1.0;
         const isWetRoad = Boolean((typeof weatherState !== 'undefined' && weatherState.rainEnabled) || (typeof timeIndex !== 'undefined' && timeIndex === 2));
@@ -15445,7 +15795,7 @@ varying vec3 vGlbLeafLocalPos;`)
 
         if (keys.handbrake) {
           brakingVisual = true;
-          fwdSpeed *= Math.max(0, 1.0 - (0.72 * wetBrakeMul) * dt);
+          fwdSpeed *= Math.exp(-0.72 * wetBrakeMul * dt);
         }
 
         fwdSpeed = Math.max(-maxReverseSpeed, Math.min(maxForwardSpeed, fwdSpeed));
@@ -15523,7 +15873,7 @@ varying vec3 vGlbLeafLocalPos;`)
         // Subtle longitudinal tire scrub proportional to slip angle during hard drifts
         if (absSlip > 0.14 && speedMag > 12.0) {
           const scrub = Math.min(0.32, Math.sin(absSlip) * Math.sin(absSlip) * 0.95);
-          fwdSpeed *= Math.max(0.88, 1.0 - scrub * dt);
+          fwdSpeed *= Math.exp(-scrub * dt);
         }
 
         const newFwdX = Math.sin(carState.yaw), newFwdZ = Math.cos(carState.yaw);
@@ -15553,13 +15903,13 @@ varying vec3 vGlbLeafLocalPos;`)
               const nowB = performance.now();
               if (vOut > 1.6 && Math.abs(carState.speed) > 10 && nowB - lastBarrierAudioMs > 350) {
                 lastBarrierAudioMs = nowB;
-                if (typeof playCollisionAudio === 'function') playCollisionAudio(Math.min(1.1, vOut / 18), vOut < 4.5);
+                if (typeof playCollisionAudio === 'function') playCollisionAudio(Math.min(1.1, vOut / 18), vOut < 4.5, 'guardrail');
                 // Zero camera shake on curb glides
               }
               carState.vel.x -= nx * vOut;
               carState.vel.z -= nz * vOut;
               // Forgiving speed scrub while gliding along guardrail (no dead stop, no bounce oscillation)
-              const slideDrag = Math.max(0.96, 1.0 - 0.55 * dt);
+              const slideDrag = Math.exp(-0.55 * dt);
               carState.vel.multiplyScalar(slideDrag);
               fwdSpeed = carState.vel.dot(tempForward.set(newFwdX, 0, newFwdZ));
               latSpeed = carState.vel.dot(tempRight.set(newRightX, 0, newRightZ));
@@ -16093,7 +16443,7 @@ varying vec3 vGlbLeafLocalPos;`)
       window.__getTelemetry = () => {
         const q = queryNearestRoad(carState.pos.x, carState.pos.z);
         return {
-          speedKmh: Math.round(Math.abs(carState.speed) * 3.6),
+          speedKmh: Math.round(Math.hypot(carState.vel.x, carState.vel.z) * 3.6),
           latOff: Number(q.latOff.toFixed(2)),
           carY: Number(carState.pos.y.toFixed(2)),
           roadY: q.sample ? Number((q.sample.y + 0.14).toFixed(2)) : 0,
@@ -16140,20 +16490,102 @@ varying vec3 vGlbLeafLocalPos;`)
         drawCompass();
       }
 
-      window.addEventListener('resize', () => {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let graphicsQuality = 'ULTRA';
+      try {
+        const savedGfx = localStorage.getItem('hd_miami_graphics_quality');
+        if (savedGfx === 'HIGH' || savedGfx === 'ULTRA') graphicsQuality = savedGfx;
+      } catch (e) {}
+      window.__graphicsQuality = graphicsQuality;
+
+      function applyGraphicsQuality(tier, persist) {
+        const nextTier = (tier === 'HIGH') ? 'HIGH' : 'ULTRA';
+        graphicsQuality = nextTier;
+        window.__graphicsQuality = nextTier;
+        if (persist !== false) {
+          try { localStorage.setItem('hd_miami_graphics_quality', nextTier); } catch (e) {}
+        }
+
+        const isUltra = (nextTier === 'ULTRA');
+        const maxDpr = isUltra ? 2.0 : 1.25;
+        const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
         renderer.setPixelRatio(dpr);
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
+
+        const rtW = Math.max(1, Math.floor(window.innerWidth * dpr));
+        const rtH = Math.max(1, Math.floor(window.innerHeight * dpr));
+
         if (composer) {
+          if (composer.renderTarget1 && typeof composer.renderTarget1.samples === 'number') {
+            composer.renderTarget1.samples = isUltra ? 4 : 2;
+          }
+          if (composer.renderTarget2 && typeof composer.renderTarget2.samples === 'number') {
+            composer.renderTarget2.samples = isUltra ? 4 : 2;
+          }
           if (typeof composer.setPixelRatio === 'function') composer.setPixelRatio(dpr);
           composer.setSize(window.innerWidth, window.innerHeight);
-          const rtW = Math.max(1, Math.floor(window.innerWidth * dpr));
-          const rtH = Math.max(1, Math.floor(window.innerHeight * dpr));
-          if (bloomPass) bloomPass.setSize(Math.max(1, Math.floor(rtW * 0.5)), Math.max(1, Math.floor(rtH * 0.5)));
+          if (bloomPass) {
+            const bScale = isUltra ? 0.5 : 0.35;
+            bloomPass.setSize(Math.max(1, Math.floor(rtW * bScale)), Math.max(1, Math.floor(rtH * bScale)));
+          }
           if (window.__fxaaPass) window.__fxaaPass.uniforms.uResolution.value.set(1 / rtW, 1 / rtH);
         }
+
+        // Rebuild directional shadow map sizes cleanly without disconnecting WebRTC or reloading
+        const shSize = isUltra ? 2048 : 1024;
+        for (const dl of [dirLightNear, dirLightFar]) {
+          if (dl && dl.shadow && dl.shadow.mapSize.width !== shSize) {
+            dl.shadow.mapSize.width = shSize;
+            dl.shadow.mapSize.height = shSize;
+            if (dl.shadow.map) {
+              dl.shadow.map.dispose();
+              dl.shadow.map = null;
+            }
+          }
+        }
+
+        // Lighter volumetric god rays in HIGH mode while keeping dry matte asphalt, PBR, grading & 4500m view distance intact
+        if (typeof godRayUniforms !== 'undefined' && godRayUniforms.uOpacity) {
+          const baseOp = (typeof timeIndex !== 'undefined' && timeIndex === 2) ? 0.04 : 0.14;
+          godRayUniforms.uOpacity.value = isUltra ? baseOp : baseOp * 0.55;
+        }
+
+        if (window.__aaAudit) {
+          window.__aaAudit.dpr = dpr;
+          window.__aaAudit.msaaSamples = isUltra ? 4 : 2;
+          window.__aaAudit.graphicsQuality = nextTier;
+          window.__aaAudit.shadowMapSize = shSize;
+        }
+
+        const hudGfxSpan = document.getElementById('graphics-state');
+        if (hudGfxSpan) hudGfxSpan.textContent = nextTier;
+        const srGfxBtn = document.getElementById('showroom-gfx-btn');
+        if (srGfxBtn) {
+          srGfxBtn.textContent = 'GRAPHICS: ' + nextTier;
+          srGfxBtn.classList.toggle('high-mode', !isUltra);
+        }
+        return { quality: nextTier, dpr, msaaSamples: isUltra ? 4 : 2, shadowMapSize: shSize, cameraFar: camera.far };
+      }
+      window.__applyGraphicsQuality = applyGraphicsQuality;
+
+      const btnGfxHud = document.getElementById('btn-graphics');
+      if (btnGfxHud) {
+        btnGfxHud.addEventListener('click', () => {
+          applyGraphicsQuality(graphicsQuality === 'ULTRA' ? 'HIGH' : 'ULTRA', true);
+        });
+      }
+      const btnGfxShowroom = document.getElementById('showroom-gfx-btn');
+      if (btnGfxShowroom) {
+        btnGfxShowroom.addEventListener('click', () => {
+          applyGraphicsQuality(graphicsQuality === 'ULTRA' ? 'HIGH' : 'ULTRA', true);
+        });
+      }
+      // Apply persisted tier on load
+      applyGraphicsQuality(graphicsQuality, false);
+
+      window.addEventListener('resize', () => {
+        applyGraphicsQuality(graphicsQuality, false);
       });
 
       let lastTime = performance.now();
@@ -16586,6 +17018,9 @@ varying vec3 vGlbLeafLocalPos;`)
         raceState.finished = false;
         raceState.finishTime = 0;
         raceState.bestLap = 0;
+        if (raceState.rematchVotes) raceState.rematchVotes.clear();
+        const rvEl = document.getElementById('rematch-vote-status');
+        if (rvEl) rvEl.classList.remove('active');
 
         document.getElementById('lobby-overlay').classList.add('hidden');
         document.getElementById('podium-overlay').classList.add('hidden');
@@ -16617,6 +17052,11 @@ varying vec3 vGlbLeafLocalPos;`)
             rig.vel.set(0, 0, 0);
             rig.yaw = pose.yaw;
             rig.targetYaw = pose.yaw;
+            rig.quat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), pose.yaw);
+            rig.targetQuat = rig.quat.clone();
+            rig.snapBuf = [];
+            rig.lastSeq = 0;
+            rig.droppedStaleCount = 0;
             rig.aiT = pose.sampleIdx / roadSamples.length;
             rig.completedLaps = 0;
             rig.nextCheckpoint = 1;
@@ -16786,25 +17226,69 @@ varying vec3 vGlbLeafLocalPos;`)
             }
           }
 
-          // Timestamped dead-reckoning extrapolation (capped at 120ms) + smooth exponential interpolation
-          let goalX = r.targetPos.x, goalY = r.targetPos.y, goalZ = r.targetPos.z;
-          if (!r.isAI && raceState.phase === 'racing') {
-            const ageSec = Math.min(0.12, Math.max(0, (now - r.lastPacketMs) * 0.001));
-            goalX += r.vel.x * ageSec;
-            goalZ += r.vel.z * ageSec;
-          }
-          const lerpAlpha = 1 - Math.exp(-16 * dt);
-          r.pos.x += (goalX - r.pos.x) * lerpAlpha;
-          r.pos.y += (goalY - r.pos.y) * lerpAlpha;
-          r.pos.z += (goalZ - r.pos.z) * lerpAlpha;
+          // Buffered ~100ms Snapshot Interpolation (Vector3.lerp + Quaternion.slerp) + 180ms Velocity Dead Reckoning + 15m Hard-Teleport
+          const _goalPos = window.__netGoalPos || (window.__netGoalPos = new THREE.Vector3());
+          const _goalQuat = window.__netGoalQuat || (window.__netGoalQuat = new THREE.Quaternion());
+          const _upAxis = window.__netUpAxis || (window.__netUpAxis = new THREE.Vector3(0, 1, 0));
 
-          let dy = r.targetYaw - r.yaw;
-          while (dy > Math.PI) dy -= Math.PI * 2;
-          while (dy < -Math.PI) dy += Math.PI * 2;
-          r.yaw += dy * lerpAlpha;
+          if (!r.quat) r.quat = new THREE.Quaternion().setFromAxisAngle(_upAxis, r.yaw || 0);
+          if (!r.targetQuat) r.targetQuat = new THREE.Quaternion().setFromAxisAngle(_upAxis, r.targetYaw || 0);
+
+          if (!r.isAI && r.snapBuf && r.snapBuf.length > 0) {
+            const renderTime = now - 100; // 100ms smooth interpolation buffer behind live arrival
+            // Prune snapshots older than needed (keep at least 1 older than renderTime)
+            while (r.snapBuf.length > 2 && r.snapBuf[1].recvMs <= renderTime) {
+              r.snapBuf.shift();
+            }
+            const first = r.snapBuf[0];
+            const last = r.snapBuf[r.snapBuf.length - 1];
+            if (r.snapBuf.length >= 2 && renderTime >= first.recvMs && renderTime <= last.recvMs) {
+              // Find bracketing snapshots [s0, s1]
+              let s0 = first, s1 = r.snapBuf[1];
+              for (let bi = 0; bi < r.snapBuf.length - 1; bi++) {
+                if (r.snapBuf[bi].recvMs <= renderTime && r.snapBuf[bi + 1].recvMs >= renderTime) {
+                  s0 = r.snapBuf[bi];
+                  s1 = r.snapBuf[bi + 1];
+                  break;
+                }
+              }
+              const span = Math.max(1, s1.recvMs - s0.recvMs);
+              const t = Math.max(0, Math.min(1, (renderTime - s0.recvMs) / span));
+              _goalPos.lerpVectors(s0.pos, s1.pos, t);
+              _goalQuat.copy(s0.quat).slerp(s1.quat, t);
+            } else if (renderTime > last.recvMs) {
+              // Brief network jitter: smooth velocity dead reckoning up to 180ms
+              const extrapSec = Math.min(0.18, Math.max(0, (renderTime - last.recvMs) * 0.001));
+              _goalPos.copy(last.pos).addScaledVector(last.vel, extrapSec);
+              _goalQuat.copy(last.quat);
+            } else {
+              _goalPos.copy(first.pos);
+              _goalQuat.copy(first.quat);
+            }
+          } else {
+            _goalPos.copy(r.targetPos);
+            _goalQuat.setFromAxisAngle(_upAxis, r.targetYaw || 0);
+          }
+
+          const desyncDist = r.pos.distanceTo(_goalPos);
+          if (desyncDist > 15.0) {
+            // Hard-teleport only if desync exceeds 15m
+            r.pos.copy(_goalPos);
+            r.quat.copy(_goalQuat);
+          } else {
+            // Exponential error damping (1 - Math.exp(-12 * dt))
+            const dampAlpha = 1 - Math.exp(-12 * dt);
+            r.pos.lerp(_goalPos, dampAlpha);
+            r.quat.slerp(_goalQuat, dampAlpha);
+          }
+
+          // Extract yaw for OBB & trail/smoke orientation
+          const _fwd = window.__netFwd || (window.__netFwd = new THREE.Vector3());
+          _fwd.set(0, 0, 1).applyQuaternion(r.quat);
+          r.yaw = Math.atan2(_fwd.x, _fwd.z);
 
           r.root.position.copy(r.pos);
-          r.root.rotation.y = r.yaw;
+          r.root.quaternion.copy(r.quat);
 
           // Shared brake material swap (zero per-frame material allocation)
           const bMat = r.brake ? SHARED_BRAKE_ON : SHARED_BRAKE_OFF;
@@ -16846,23 +17330,32 @@ varying vec3 vGlbLeafLocalPos;`)
           }
         }
 
-        // 3. Network Sync at 25 Hz (40ms) — strictly human state packets only
+        // 3. High-Frequency Unreliable Network Sync (~28 Hz / 36ms) with seq + quaternion + Ping/Pong every 1.5s
         if (raceState.mode === 'host' || raceState.mode === 'join') {
           syncTimer += dt;
-          if (syncTimer >= 0.04) {
+          if (syncTimer >= 0.036) {
             syncTimer = 0;
-            const fx = Math.sin(carState.yaw), fz = Math.cos(carState.yaw);
+            raceState.localStateSeq = (raceState.localStateSeq || 0) + 1;
+            const _sendQuat = window.__sendQuat || (window.__sendQuat = new THREE.Quaternion());
+            const _sendUp = window.__sendUp || (window.__sendUp = new THREE.Vector3(0, 1, 0));
+            _sendQuat.setFromAxisAngle(_sendUp, carState.yaw);
             const myPacket = {
               t: 'state',
+              seq: raceState.localStateSeq,
               id: raceState.localId,
               ts: now,
               x: +carState.pos.x.toFixed(2),
               y: +carState.pos.y.toFixed(2),
               z: +carState.pos.z.toFixed(2),
-              vx: +(fx * carState.speed).toFixed(2),
-              vz: +(fz * carState.speed).toFixed(2),
+              vx: +carState.vel.x.toFixed(2),
+              vy: +carState.vel.y.toFixed(2),
+              vz: +carState.vel.z.toFixed(2),
+              qx: +_sendQuat.x.toFixed(4),
+              qy: +_sendQuat.y.toFixed(4),
+              qz: +_sendQuat.z.toFixed(4),
+              qw: +_sendQuat.w.toFixed(4),
               yaw: +carState.yaw.toFixed(3),
-              spd: +carState.speed.toFixed(1),
+              spd: +Math.hypot(carState.vel.x, carState.vel.z).toFixed(2),
               st: +carState.steerAngle.toFixed(3),
               ws: +carState.wheelSpin.toFixed(2),
               br: carState.isBraking ? 1 : 0,
@@ -16878,11 +17371,28 @@ varying vec3 vGlbLeafLocalPos;`)
               cid: activeCarId,
               pc: SHOWROOM_LIVERIES[activeLiveryIdx].color
             };
+            if (raceState.mode === 'join') {
+              const tx = (hostStateConn && hostStateConn.open) ? hostStateConn : hostConn;
+              if (tx && tx.open) tx.send(myPacket);
+            } else if (raceState.mode === 'host') {
+              const batchMsg = { t: 'batch', states: [myPacket] };
+              for (const [gid, relConn] of guestConns.entries()) {
+                const unC = guestStateConns.get(gid);
+                const tx = (unC && unC.open) ? unC : relConn;
+                if (tx && tx.open) tx.send(batchMsg);
+              }
+            }
+          }
+          // Lightweight ping/pong every 1.5s
+          pingTimer += dt;
+          if (pingTimer >= 1.5) {
+            pingTimer = 0;
+            const pingMsg = { t: 'ping', ts: performance.now() };
             if (raceState.mode === 'join' && hostConn && hostConn.open) {
-              hostConn.send(myPacket);
+              hostConn.send(pingMsg);
             } else if (raceState.mode === 'host') {
               for (const c of guestConns.values()) {
-                if (c.open) c.send({ t: 'batch', states: [myPacket] });
+                if (c.open) { c.send(pingMsg); break; }
               }
             }
           }
@@ -16895,10 +17405,30 @@ varying vec3 vGlbLeafLocalPos;`)
       function applyRemoteState(s) {
         const r = raceState.rivals.get(s.id);
         if (!r || r.isAI) return;
-        r.targetPos.set(s.x, s.y, s.z);
-        r.vel.set(s.vx || 0, 0, s.vz || 0);
-        r.lastPacketMs = performance.now();
+        // Silently discard stale out-of-order packets
+        if (typeof s.seq === 'number') {
+          if (typeof r.lastSeq === 'number' && s.seq <= r.lastSeq) {
+            r.droppedStaleCount = (r.droppedStaleCount || 0) + 1;
+            return;
+          }
+          r.lastSeq = s.seq;
+        }
+        const recvMs = performance.now();
+        const snapPos = new THREE.Vector3(s.x, s.y, s.z);
+        const snapVel = new THREE.Vector3(s.vx || 0, s.vy || 0, s.vz || 0);
+        const snapQuat = (typeof s.qw === 'number')
+          ? new THREE.Quaternion(s.qx || 0, s.qy || 0, s.qz || 0, s.qw).normalize()
+          : new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw || 0);
+
+        if (!r.snapBuf) r.snapBuf = [];
+        r.snapBuf.push({ recvMs, pos: snapPos, vel: snapVel, quat: snapQuat, yaw: s.yaw || 0 });
+        if (r.snapBuf.length > 16) r.snapBuf.shift();
+
+        r.targetPos.copy(snapPos);
+        r.vel.copy(snapVel);
+        r.lastPacketMs = recvMs;
         r.targetYaw = s.yaw;
+        r.targetQuat = snapQuat;
         r.speed = s.spd || 0;
         r.steer = s.st || 0;
         r.wheelSpin = s.ws || 0;
@@ -16950,8 +17480,9 @@ varying vec3 vGlbLeafLocalPos;`)
         }).join('');
         const rematchBtn = document.getElementById('btn-rematch');
         if (rematchBtn) {
-          rematchBtn.textContent = (raceState.mode === 'join') ? 'Request Rematch' : 'Rematch';
+          rematchBtn.textContent = 'Rematch';
         }
+        if (typeof updateRematchVoteUI === 'function') updateRematchVoteUI();
         document.getElementById('podium-overlay').classList.remove('hidden');
       }
 
@@ -16977,10 +17508,59 @@ varying vec3 vGlbLeafLocalPos;`)
       // =========================================================================
       const mpNameEl = document.getElementById('mp-name');
       const chkSoloAI = document.getElementById('chk-solo-ai');
+      const chkEqualPerf = document.getElementById('chk-equal-perf');
       const btnStartRace = document.getElementById('btn-start-race');
+      const btnHostReady = document.getElementById('btn-host-ready');
       const hostStatusEl = document.getElementById('host-status');
       const joinStatusEl = document.getElementById('join-status');
       const btnGuestReady = document.getElementById('btn-guest-ready');
+      const hudPingPill = document.getElementById('hud-ping-pill');
+
+      let hostStateConn = null;
+      const guestStateConns = new Map();
+      let pingTimer = 0;
+      raceState.equalPerformance = chkEqualPerf ? !!chkEqualPerf.checked : true;
+      raceState.rematchVotes = new Set();
+      raceState.pingMs = null;
+      raceState.localStateSeq = 0;
+
+      function updatePingPill(ms) {
+        raceState.pingMs = ms;
+        if (!hudPingPill) return;
+        const isMp = (raceState.mode === 'host' || raceState.mode === 'join');
+        hudPingPill.classList.toggle('active', isMp);
+        if (!isMp) return;
+        if (typeof ms === 'number' && isFinite(ms)) {
+          const r = Math.max(1, Math.round(ms));
+          hudPingPill.textContent = 'PING: ' + r + ' ms';
+          hudPingPill.classList.toggle('warn', r >= 90 && r < 180);
+          hudPingPill.classList.toggle('bad', r >= 180);
+        } else {
+          hudPingPill.textContent = 'PING: -- ms';
+          hudPingPill.classList.remove('warn', 'bad');
+        }
+      }
+
+      function getCarShortName(carId) {
+        const map = { terzo: 'Terzo', gt3rs: 'GT3 RS', gtr_nismo: 'GT-R', sf90: 'SF90' };
+        return map[carId] || 'Terzo';
+      }
+
+      function updateRematchVoteUI() {
+        const pill = document.getElementById('rematch-vote-status');
+        const btn = document.getElementById('btn-rematch');
+        const isMp = (raceState.mode === 'host' || raceState.mode === 'join');
+        const totalHumans = isMp ? Math.max(2, raceState.players.filter((p) => !p.isAI).length) : 1;
+        const votes = raceState.rematchVotes ? raceState.rematchVotes.size : 0;
+        const iVoted = raceState.rematchVotes ? raceState.rematchVotes.has(raceState.localId) : false;
+        if (pill) {
+          pill.classList.toggle('active', isMp);
+          pill.textContent = votes + '/' + totalHumans + ' READY FOR REMATCH';
+        }
+        if (btn && isMp) {
+          btn.textContent = iVoted ? ('Rematch Ready (' + votes + '/' + totalHumans + ')') : 'Rematch';
+        }
+      }
 
       function renderSlots(containerId, list, fillAI) {
         const el = document.getElementById(containerId);
@@ -16990,16 +17570,16 @@ varying vec3 vGlbLeafLocalPos;`)
           const p = list.find((x) => x.slot === i);
           const sl = PAINT_SLOTS[i];
           if (p) {
-            const badge = p.isHost
-              ? '<span class="slot-badge ready">HOST</span>'
-              : (p.ready
-                  ? '<span class="slot-badge ready">READY</span>'
-                  : '<span class="slot-badge wait">CONNECTED</span>');
-            html += '<div class="slot-row"><div class="slot-left"><span class="paint-dot" style="background:' + sl.hex + '"></span><strong>' + p.name + '</strong></div>' + badge + '</div>';
+            const carLabel = '<span class="slot-car-tag">· ' + getCarShortName(p.carId) + '</span>';
+            const hostTag = p.isHost ? ' <span style="opacity:0.65;font-size:9px;">(HOST)</span>' : '';
+            const badge = p.ready
+              ? '<span class="slot-badge ready">READY</span>'
+              : '<span class="slot-badge wait">WAITING</span>';
+            html += '<div class="slot-row"><div class="slot-left"><span class="paint-dot" style="background:' + sl.hex + '"></span><strong>' + p.name + '</strong>' + hostTag + carLabel + '</div>' + badge + '</div>';
           } else if (fillAI) {
             html += '<div class="slot-row"><div class="slot-left"><span class="paint-dot" style="background:' + sl.hex + '"></span><span>AI · ' + sl.name + '</span></div><span class="slot-badge ai">AI RACER</span></div>';
           } else {
-            html += '<div class="slot-row"><div class="slot-left"><span class="paint-dot" style="background:' + sl.hex + ';opacity:0.35"></span><span style="color:#64748b">Open Slot</span></div><span class="slot-badge wait">WAITING</span></div>';
+            html += '<div class="slot-row"><div class="slot-left"><span class="paint-dot" style="background:' + sl.hex + ';opacity:0.35"></span><span style="color:#64748b">Open Slot</span></div><span class="slot-badge wait">OPEN</span></div>';
           }
         }
         el.innerHTML = html;
@@ -17007,26 +17587,52 @@ varying vec3 vGlbLeafLocalPos;`)
 
       function refreshLobbyUI() {
         const myName = mpNameEl.value.trim() || 'DRIVER 1';
+        updatePingPill(raceState.pingMs);
         if (raceState.mode === 'solo') {
-          const soloList = [{ id: raceState.localId, name: myName, slot: 0, isHost: true, ready: true }];
+          const soloList = [{ id: raceState.localId, name: myName, slot: 0, isHost: true, ready: true, carId: activeCarId }];
           renderSlots('solo-slots', soloList, chkSoloAI.checked);
         } else if (raceState.mode === 'host') {
-          if (raceState.players[0]) raceState.players[0].name = myName;
+          if (raceState.players[0]) {
+            raceState.players[0].name = myName;
+            raceState.players[0].carId = activeCarId;
+          }
           // STRICT ZERO AI IN HOST LOBBY
           renderSlots('host-slots', raceState.players, false);
           const cnt = raceState.players.length;
-          btnStartRace.disabled = cnt < 2;
-          btnStartRace.textContent = cnt >= 2
-            ? ('Start Race (' + cnt + ' Players)')
-            : ('Waiting for Players (' + cnt + ' / 2+)');
+          const allReady = cnt >= 2 && raceState.players.every((p) => !!p.ready);
+          const hostSelf = raceState.players[0];
+          if (btnHostReady && hostSelf) {
+            btnHostReady.textContent = hostSelf.ready ? 'CANCEL READY' : 'READY';
+            btnHostReady.classList.toggle('is-ready', !!hostSelf.ready);
+          }
+          btnStartRace.disabled = !allReady;
+          btnStartRace.classList.toggle('all-ready-glow', allReady);
+          if (cnt < 2) {
+            btnStartRace.textContent = 'Waiting for Players (' + cnt + ' / 2+)';
+          } else if (!allReady) {
+            const readyCnt = raceState.players.filter((p) => p.ready).length;
+            btnStartRace.textContent = 'Waiting for Ready (' + readyCnt + ' / ' + cnt + ')';
+          } else {
+            btnStartRace.textContent = 'START RACE (' + cnt + ' READY)';
+          }
         } else if (raceState.mode === 'join') {
           // STRICT ZERO AI IN JOIN LOBBY
           renderSlots('join-slots', raceState.players, false);
+          const me = raceState.players.find((p) => p.id === raceState.localId);
+          if (btnGuestReady && me) {
+            guestReadyState = !!me.ready;
+            btnGuestReady.textContent = me.ready ? 'CANCEL READY' : 'READY';
+            btnGuestReady.classList.toggle('is-ready', !!me.ready);
+          }
+          const eqBadge = document.getElementById('join-equal-perf-badge');
+          if (eqBadge) {
+            eqBadge.textContent = 'Equal Performance (Fair 1v1): ' + (raceState.equalPerformance ? 'ON' : 'OFF');
+          }
         }
       }
 
       function broadcastLobby() {
-        const msg = { t: 'lobby_state', players: raceState.players };
+        const msg = { t: 'lobby_state', players: raceState.players, equalPerformance: !!raceState.equalPerformance };
         for (const c of guestConns.values()) {
           if (c.open) c.send(msg);
         }
@@ -17035,11 +17641,23 @@ varying vec3 vGlbLeafLocalPos;`)
         syncShowroomWeatherButtons();
       }
 
+      function resetAllReadyStates() {
+        for (const p of raceState.players) p.ready = false;
+        guestReadyState = false;
+      }
+
       function cleanupPeer() {
         try { if (hostConn) hostConn.close(); } catch (e) {}
+        try { if (hostStateConn) hostStateConn.close(); } catch (e) {}
         for (const c of guestConns.values()) { try { c.close(); } catch (e) {} }
+        for (const c of guestStateConns.values()) { try { c.close(); } catch (e) {} }
         guestConns.clear();
+        guestStateConns.clear();
         hostConn = null;
+        hostStateConn = null;
+        raceState.pingMs = null;
+        if (raceState.rematchVotes) raceState.rematchVotes.clear();
+        updatePingPill(null);
         try { if (peer) peer.destroy(); } catch (e) {}
         peer = null;
       }
@@ -17074,7 +17692,7 @@ varying vec3 vGlbLeafLocalPos;`)
         document.getElementById('host-code-val').textContent = code;
         const myName = mpNameEl.value.trim() || 'DRIVER 1';
         raceState.players = [{
-          id: raceState.localId, name: myName, slot: 0, isHost: true, ready: true,
+          id: raceState.localId, name: myName, slot: 0, isHost: true, ready: false,
           carId: activeCarId, paintColor: SHOWROOM_LIVERIES[activeLiveryIdx].color
         }];
         hostStatusEl.textContent = 'Connecting to PeerJS signaling server...';
@@ -17090,6 +17708,24 @@ varying vec3 vGlbLeafLocalPos;`)
             hostStatusEl.textContent = 'Room ' + code + ' Live — share code with friends (1 / 4 connected)';
           });
           peer.on('connection', (conn) => {
+            // Unreliable high-frequency gameplay state channel (never head-of-line blocks!)
+            if (conn.label === 'state-unreliable') {
+              conn.on('open', () => { guestStateConns.set(conn.peer, conn); });
+              conn.on('data', (data) => {
+                if (!data || data.t !== 'state') return;
+                applyRemoteState(data);
+                const relay = { t: 'batch', states: [data] };
+                for (const [gid, relC] of guestConns.entries()) {
+                  if (gid === conn.peer) continue;
+                  const uC = guestStateConns.get(gid);
+                  const tx = (uC && uC.open) ? uC : relC;
+                  if (tx && tx.open) tx.send(relay);
+                }
+              });
+              conn.on('close', () => guestStateConns.delete(conn.peer));
+              return;
+            }
+
             conn.on('open', () => {
               if (raceState.players.length >= 4 || raceState.phase !== 'lobby') {
                 conn.send({ t: 'full' });
@@ -17100,18 +17736,22 @@ varying vec3 vGlbLeafLocalPos;`)
             });
             conn.on('data', (data) => {
               if (!data || !data.t) return;
-              if (data.t === 'join_req') {
+              if (data.t === 'ping') {
+                if (conn.open) conn.send({ t: 'pong', ts: data.ts });
+              } else if (data.t === 'pong') {
+                if (typeof data.ts === 'number') updatePingPill(performance.now() - data.ts);
+              } else if (data.t === 'join_req') {
                 const used = new Set(raceState.players.map((p) => p.slot));
                 let freeSlot = 1;
                 while (used.has(freeSlot) && freeSlot < 4) freeSlot++;
                 if (freeSlot >= 4) { conn.send({ t: 'full' }); return; }
                 const cleanName = (data.name || 'RACER').slice(0, 14);
                 raceState.players.push({
-                  id: conn.peer, name: cleanName, slot: freeSlot, isHost: false, ready: true,
+                  id: conn.peer, name: cleanName, slot: freeSlot, isHost: false, ready: false,
                   carId: data.carId || 'terzo',
                   paintColor: typeof data.paintColor === 'number' ? data.paintColor : PAINT_SLOTS[freeSlot].color
                 });
-                conn.send({ t: 'welcome', id: conn.peer, slot: freeSlot });
+                conn.send({ t: 'welcome', id: conn.peer, slot: freeSlot, equalPerformance: !!raceState.equalPerformance });
                 hostStatusEl.textContent = 'Room ' + code + ' Live (' + raceState.players.length + ' / 4 connected)';
                 broadcastLobby();
               } else if (data.t === 'ready') {
@@ -17122,13 +17762,15 @@ varying vec3 vGlbLeafLocalPos;`)
                 if (p) {
                   if (data.carId) p.carId = data.carId;
                   if (typeof data.paintColor === 'number') p.paintColor = data.paintColor;
+                  // Reset ready states when a player changes car/settings
+                  resetAllReadyStates();
                   broadcastLobby();
                 }
               } else if (data.t === 'state') {
                 applyRemoteState(data);
-                // Relay guest state packet to all other guests
+                const relay = { t: 'batch', states: [data] };
                 for (const [gid, c] of guestConns.entries()) {
-                  if (gid !== conn.peer && c.open) c.send({ t: 'batch', states: [data] });
+                  if (gid !== conn.peer && c.open) c.send(relay);
                 }
               } else if (data.t === 'hit') {
                 if (typeof window.__applyRemoteCollisionHit === 'function') window.__applyRemoteCollisionHit(data);
@@ -17145,13 +17787,12 @@ varying vec3 vGlbLeafLocalPos;`)
                 for (const [gid, c] of guestConns.entries()) {
                   if (gid !== conn.peer && c.open) c.send(data);
                 }
-              } else if (data.t === 'rematch_req') {
-                const requester = raceState.players.find((x) => x.id === conn.peer);
-                showToast((requester ? requester.name : 'A player') + ' wants a Rematch!');
+              } else if (data.t === 'rematch_vote' || data.t === 'rematch_req') {
+                handleRematchVoteOnHost(conn.peer);
               }
             });
-            conn.on('close', () => handlePeerDisconnectOnHost(conn.peer));
-            conn.on('error', () => handlePeerDisconnectOnHost(conn.peer));
+            conn.on('close', () => { guestStateConns.delete(conn.peer); handlePeerDisconnectOnHost(conn.peer); });
+            conn.on('error', () => { guestStateConns.delete(conn.peer); handlePeerDisconnectOnHost(conn.peer); });
           });
           peer.on('error', () => {
             hostStatusEl.textContent = 'WebRTC signaling standby (Room ' + code + ').';
@@ -17176,6 +17817,16 @@ varying vec3 vGlbLeafLocalPos;`)
           peer.on('open', (myPeerId) => {
             raceState.localId = myPeerId;
             hostConn = peer.connect('horizon-miami-' + code, { reliable: true });
+            // Second unreliable channel for 28Hz gameplay state ticks (zero head-of-line blocking)
+            hostStateConn = peer.connect('horizon-miami-' + code, { reliable: false, serialization: 'json', label: 'state-unreliable' });
+            hostStateConn.on('data', (data) => {
+              if (data && data.t === 'batch' && Array.isArray(data.states)) {
+                for (const st of data.states) {
+                  if (st.id !== raceState.localId) applyRemoteState(st);
+                }
+              }
+            });
+
             hostConn.on('open', () => {
               joinStatusEl.textContent = 'Connected to room ' + code + '! Syncing grid...';
               hostConn.send({
@@ -17187,15 +17838,26 @@ varying vec3 vGlbLeafLocalPos;`)
             });
             hostConn.on('data', (data) => {
               if (!data || !data.t) return;
-              if (data.t === 'welcome') {
+              if (data.t === 'ping') {
+                if (hostConn.open) hostConn.send({ t: 'pong', ts: data.ts });
+              } else if (data.t === 'pong') {
+                if (typeof data.ts === 'number') updatePingPill(performance.now() - data.ts);
+              } else if (data.t === 'welcome') {
                 raceState.localSlot = data.slot;
+                if (typeof data.equalPerformance === 'boolean') raceState.equalPerformance = data.equalPerformance;
                 btnGuestReady.disabled = false;
-                joinStatusEl.textContent = 'Joined Room ' + code + ' (Grid Slot ' + (data.slot + 1) + ') — Ready!';
+                guestReadyState = false;
+                joinStatusEl.textContent = 'Joined Room ' + code + ' (Slot ' + (data.slot + 1) + ') — Click READY!';
               } else if (data.t === 'lobby_state') {
                 raceState.players = (data.players || []).filter((p) => !p.isAI);
+                if (typeof data.equalPerformance === 'boolean') raceState.equalPerformance = data.equalPerformance;
                 refreshLobbyUI();
               } else if (data.t === 'race_start' || data.t === 'rematch') {
+                if (typeof data.equalPerformance === 'boolean') raceState.equalPerformance = data.equalPerformance;
                 startRaceGrid(data.roster || []);
+              } else if (data.t === 'rematch_state') {
+                raceState.rematchVotes = new Set(data.votes || []);
+                updateRematchVoteUI();
               } else if (data.t === 'batch' && Array.isArray(data.states)) {
                 for (const st of data.states) {
                   if (st.id !== raceState.localId) applyRemoteState(st);
@@ -17268,12 +17930,52 @@ varying vec3 vGlbLeafLocalPos;`)
         connectToHost(document.getElementById('join-code-input').value);
       });
 
-      let guestReadyState = true;
+      let guestReadyState = false;
+      if (btnHostReady) {
+        btnHostReady.addEventListener('click', () => {
+          if (raceState.mode !== 'host' || !raceState.players[0]) return;
+          raceState.players[0].ready = !raceState.players[0].ready;
+          broadcastLobby();
+        });
+      }
+      if (chkEqualPerf) {
+        chkEqualPerf.addEventListener('change', () => {
+          raceState.equalPerformance = !!chkEqualPerf.checked;
+          if (raceState.mode === 'host') {
+            resetAllReadyStates();
+            broadcastLobby();
+          }
+        });
+      }
       btnGuestReady.addEventListener('click', () => {
         guestReadyState = !guestReadyState;
-        btnGuestReady.textContent = guestReadyState ? 'Ready ✓ (Click to Unready)' : 'Mark Ready';
+        btnGuestReady.textContent = guestReadyState ? 'CANCEL READY' : 'READY';
+        btnGuestReady.classList.toggle('is-ready', guestReadyState);
+        const me = raceState.players.find((p) => p.id === raceState.localId);
+        if (me) me.ready = guestReadyState;
+        refreshLobbyUI();
         if (hostConn && hostConn.open) hostConn.send({ t: 'ready', ready: guestReadyState });
       });
+
+      function handleRematchVoteOnHost(voterId) {
+        if (raceState.mode !== 'host') return;
+        raceState.rematchVotes.add(voterId);
+        const humanRoster = raceState.players.filter((p) => !p.isAI).map((p) => ({ ...p, isAI: false }));
+        const voteArr = Array.from(raceState.rematchVotes);
+        const voteMsg = { t: 'rematch_state', votes: voteArr, total: humanRoster.length };
+        for (const c of guestConns.values()) {
+          if (c.open) c.send(voteMsg);
+        }
+        updateRematchVoteUI();
+        // When all connected human players vote REMATCH, keep WebRTC open & trigger synced 3-2-1-GO!
+        if (humanRoster.length >= 2 && humanRoster.every((p) => raceState.rematchVotes.has(p.id))) {
+          raceState.rematchVotes.clear();
+          for (const c of guestConns.values()) {
+            if (c.open) c.send({ t: 'rematch', roster: humanRoster, equalPerformance: !!raceState.equalPerformance });
+          }
+          startRaceGrid(humanRoster);
+        }
+      }
 
       function buildSoloGridRoster(myName, fillAI) {
         const roster = [{
@@ -17304,10 +18006,11 @@ varying vec3 vGlbLeafLocalPos;`)
 
       btnStartRace.addEventListener('click', () => {
         if (raceState.mode !== 'host' || raceState.players.length < 2) return;
+        if (!raceState.players.every((p) => !!p.ready)) return;
         // STRICTLY HUMAN PLAYERS ONLY — ZERO AI IN MULTIPLAYER
         const humanRoster = raceState.players.filter((p) => !p.isAI).map((p) => ({ ...p, isAI: false }));
         for (const c of guestConns.values()) {
-          if (c.open) c.send({ t: 'race_start', roster: humanRoster });
+          if (c.open) c.send({ t: 'race_start', roster: humanRoster, equalPerformance: !!raceState.equalPerformance });
         }
         startRaceGrid(humanRoster);
       });
@@ -17316,15 +18019,13 @@ varying vec3 vGlbLeafLocalPos;`)
         if (raceState.mode === 'solo') {
           document.getElementById('btn-solo-start').click();
         } else if (raceState.mode === 'host') {
-          const humanRoster = raceState.players.filter((p) => !p.isAI).map((p) => ({ ...p, isAI: false }));
-          for (const c of guestConns.values()) {
-            if (c.open) c.send({ t: 'rematch', roster: humanRoster });
-          }
-          startRaceGrid(humanRoster);
+          handleRematchVoteOnHost(raceState.localId);
         } else if (raceState.mode === 'join') {
+          raceState.rematchVotes.add(raceState.localId);
+          updateRematchVoteUI();
           if (hostConn && hostConn.open) {
-            hostConn.send({ t: 'rematch_req' });
-            showToast('Rematch requested — waiting for Host');
+            hostConn.send({ t: 'rematch_vote', id: raceState.localId });
+            showToast('Rematch vote sent — waiting for all players');
           }
         }
       });
@@ -17345,15 +18046,33 @@ varying vec3 vGlbLeafLocalPos;`)
 
       // Verification hooks for Playwright testing of 2/3/4 player Host/Join (Zero AI) & Solo flows
       window.__mpTest = {
-        simulateGuestJoin(guestName) {
+        simulateGuestJoin(guestName, initialReady) {
           if (raceState.mode !== 'host' || raceState.players.length >= 4) return null;
           const used = new Set(raceState.players.map((p) => p.slot));
           let freeSlot = 1;
           while (used.has(freeSlot) && freeSlot < 4) freeSlot++;
           const id = 'sim-guest-' + freeSlot;
-          raceState.players.push({ id, name: guestName || ('RACER ' + (freeSlot + 1)), slot: freeSlot, isHost: false, isAI: false, ready: true });
+          raceState.players.push({ id, name: guestName || ('RACER ' + (freeSlot + 1)), slot: freeSlot, isHost: false, isAI: false, ready: Boolean(initialReady), carId: 'sf90' });
           refreshLobbyUI();
           return id;
+        },
+        simulateGuestReady(peerId, ready) {
+          const p = raceState.players.find((x) => x.id === peerId);
+          if (p) { p.ready = !!ready; refreshLobbyUI(); return true; }
+          return false;
+        },
+        simulateGuestRematchVote(peerId) {
+          handleRematchVoteOnHost(peerId);
+          return { votes: raceState.rematchVotes.size, phase: raceState.phase };
+        },
+        simulatePing(ms) {
+          updatePingPill(ms);
+          return hudPingPill ? hudPingPill.textContent : '';
+        },
+        simulateRemoteSeqPacket(peerId, seq, x, y, z, vx, vz, yaw) {
+          applyRemoteState({ id: peerId, seq, ts: performance.now(), x, y, z, vx, vy: 0, vz, yaw, spd: Math.hypot(vx, vz), st: 0.08, ws: 2.0, br: 0, dr: 0, ni: 0, lap: 1, prog: 0.05 });
+          const r = raceState.rivals.get(peerId);
+          return r ? { lastSeq: r.lastSeq, droppedStale: r.droppedStaleCount, bufLen: r.snapBuf ? r.snapBuf.length : 0, pos: [r.pos.x, r.pos.z] } : null;
         },
         simulateGuestDisconnect(peerId) {
           handlePeerDisconnectOnHost(peerId);
@@ -18008,25 +18727,51 @@ varying vec3 vGlbLeafLocalPos;`)
         totalBounces: 0, avgStreakLen: 0, lightFlickerSamples: 0
       };
 
-      function playCollisionAudio(intensity, isScrape) {
-        if (!audioEnabled || !audioCtx) return;
-        const nowMs = performance.now();
-        if (isScrape) {
-          if (nowMs - lastScrapeAudioMs < 105) return;
-          lastScrapeAudioMs = nowMs;
-        } else {
-          // 140ms per-collision cooldown so rapid wall bounces never clip or distort
-          if (nowMs - lastHardAudioMs < 140) return;
-          lastHardAudioMs = nowMs;
+      const _crashCooldownByCollider = new Map();
+      const _optionalCrashAudio = { light: null, heavy: null, scrape: null, attempted: false };
+      window.__crashAudioAudit = { triggers: 0, lastLayerCount: 0, lastMode: 'none', lastCooldownBlocked: 0, hasLimiter: false };
+
+      function preloadOptionalCrashAudioFiles() {
+        if (_optionalCrashAudio.attempted || !audioCtx) return;
+        _optionalCrashAudio.attempted = true;
+        const files = [
+          ['light', './assets/audio/crash_light.mp3'],
+          ['heavy', './assets/audio/crash_heavy.mp3'],
+          ['scrape', './assets/audio/crash_scrape.mp3']
+        ];
+        for (const [key, url] of files) {
+          fetch(url).then((res) => (res.ok ? res.arrayBuffer() : null)).then((ab) => {
+            if (!ab || !audioCtx) return;
+            return audioCtx.decodeAudioData(ab).then((decoded) => {
+              if (decoded) _optionalCrashAudio[key] = decoded;
+            });
+          }).catch(() => { /* Silent fallback if optional audio override is absent */ });
         }
+      }
+
+      function playCollisionAudio(intensity, isScrape, colliderId) {
+        if (!audioEnabled || !audioCtx) return;
+        preloadOptionalCrashAudioFiles();
+        const nowMs = performance.now();
+        const cKey = colliderId || (isScrape ? 'scrape_default' : 'hit_default');
+        const cooldownMs = isScrape ? 185 : 210; // 180-240ms per-collider cooldown to prevent audio spam
+        const prevMs = _crashCooldownByCollider.get(cKey) || 0;
+        if (nowMs - prevMs < cooldownMs) {
+          window.__crashAudioAudit.lastCooldownBlocked++;
+          return;
+        }
+        _crashCooldownByCollider.set(cKey, nowMs);
+
         try {
           if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
           const t0 = audioCtx.currentTime;
           const clamped = Math.max(0.25, Math.min(2.0, intensity || 0.9));
-          const vol = Math.max(0.08, Math.min(0.50, clamped * 0.30));
+          const vol = Math.max(0.10, Math.min(0.55, clamped * 0.32));
+          const randPitch = () => 0.88 + Math.random() * 0.24; // +/-12% pitch/filter randomization
           const outNode = masterCompressor || audioCtx.destination;
+          window.__crashAudioAudit.hasLimiter = Boolean(masterCompressor);
 
-          // Shared helper for crisp white/pink transient noise buffers
+          // Shared helper for crisp transient noise buffers
           const makeNoiseBuffer = (durSec, pinkMix, decayPow) => {
             const len = Math.max(64, Math.floor(audioCtx.sampleRate * durSec));
             const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
@@ -18041,183 +18786,176 @@ varying vec3 vGlbLeafLocalPos;`)
             return buf;
           };
 
-          // LIGHT GLANCING GUARDRAIL RUB / SCRAPE (short gritty metallic scrape, no full smash)
+          // Optional MP3 override playback (crash_scrape / crash_heavy / crash_light)
+          const optBuf = isScrape
+            ? _optionalCrashAudio.scrape
+            : (clamped >= 0.95 ? (_optionalCrashAudio.heavy || window.__crashMp3Buffer) : (_optionalCrashAudio.light || window.__crashMp3Buffer));
+          if (optBuf) {
+            const mp3Src = audioCtx.createBufferSource();
+            mp3Src.buffer = optBuf;
+            mp3Src.playbackRate.setValueAtTime(randPitch(), t0);
+            const mp3Gain = audioCtx.createGain();
+            mp3Gain.gain.setValueAtTime(Math.min(0.68, vol * 1.35), t0);
+            mp3Src.connect(mp3Gain);
+            mp3Gain.connect(outNode);
+            mp3Src.start(t0);
+            window.__crashAudioAudit.triggers++;
+            window.__crashAudioAudit.lastMode = isScrape ? 'mp3_scrape' : 'mp3_smash';
+            window.__crashAudioAudit.lastLayerCount = 1;
+            return;
+          }
+
+          // LAYER 4 — Separate Gritty Metallic Side-Scrape Envelope (Glancing barrier/car rubs)
           if (isScrape) {
-            const sDur = 0.125;
+            const pMul = randPitch();
+            const sDur = 0.14 + Math.random() * 0.05;
             const sSrc = audioCtx.createBufferSource();
-            sSrc.buffer = makeNoiseBuffer(sDur, 0.35, 1.4);
+            sSrc.buffer = makeNoiseBuffer(sDur, 0.35, 1.35);
             const sHp = audioCtx.createBiquadFilter();
             sHp.type = 'highpass';
-            sHp.frequency.setValueAtTime(1750, t0);
+            sHp.frequency.setValueAtTime(1600 * pMul, t0);
             const sBp = audioCtx.createBiquadFilter();
             sBp.type = 'bandpass';
-            sBp.frequency.setValueAtTime(2800 + Math.random() * 1400, t0);
-            sBp.frequency.exponentialRampToValueAtTime(1650, t0 + sDur);
-            sBp.Q.setValueAtTime(3.6, t0);
+            sBp.frequency.setValueAtTime(2900 * pMul, t0);
+            sBp.frequency.exponentialRampToValueAtTime(1500 * pMul, t0 + sDur);
+            sBp.Q.setValueAtTime(3.8, t0);
             const sGain = audioCtx.createGain();
-            sGain.gain.setValueAtTime(vol * 0.56, t0);
+            sGain.gain.setValueAtTime(0.001, t0);
+            sGain.gain.linearRampToValueAtTime(vol * 0.62, t0 + 0.015);
             sGain.gain.exponentialRampToValueAtTime(0.001, t0 + sDur);
             sSrc.connect(sHp); sHp.connect(sBp); sBp.connect(sGain); sGain.connect(outNode);
             sSrc.start(t0);
 
-            // Subtle gritty metallic rub resonance
+            // Gritty metallic rail rub resonance
             const rOsc = audioCtx.createOscillator();
             const rMod = audioCtx.createOscillator();
             const rModG = audioCtx.createGain();
             const rG = audioCtx.createGain();
             rOsc.type = 'triangle';
             rMod.type = 'square';
-            const rStart = 580 + Math.random() * 220;
+            const rStart = (540 + Math.random() * 200) * pMul;
             rOsc.frequency.setValueAtTime(rStart, t0);
-            rOsc.frequency.exponentialRampToValueAtTime(260, t0 + 0.10);
+            rOsc.frequency.exponentialRampToValueAtTime(240 * pMul, t0 + sDur);
             rMod.frequency.setValueAtTime(rStart * 0.53, t0);
             rModG.gain.setValueAtTime(rStart * 0.65, t0);
-            rG.gain.setValueAtTime(vol * 0.18, t0);
-            rG.gain.exponentialRampToValueAtTime(0.001, t0 + 0.11);
+            rG.gain.setValueAtTime(vol * 0.20, t0);
+            rG.gain.exponentialRampToValueAtTime(0.001, t0 + sDur);
             rMod.connect(rModG); rModG.connect(rOsc.frequency);
             rOsc.connect(rG); rG.connect(outNode);
             rOsc.start(t0); rMod.start(t0);
-            rOsc.stop(t0 + 0.12); rMod.stop(t0 + 0.12);
+            rOsc.stop(t0 + sDur + 0.01); rMod.stop(t0 + sDur + 0.01);
+
+            window.__crashAudioAudit.triggers++;
+            window.__crashAudioAudit.lastMode = 'scrape';
+            window.__crashAudioAudit.lastLayerCount = 1;
             return;
           }
 
-          // HEAVY HEAD-ON OR CAR-TO-CAR SMASH: Duck BGM by ~50% for 350ms
+          // HEAVY / MEDIUM IMPACT: Duck BGM briefly
           if (typeof window.__duckBgmForCrash === 'function') {
             window.__duckBgmForCrash(clamped);
           }
 
-          // LAYER 2 — Heavy Chassis Thump (0-140ms): 120Hz -> 32Hz exponential drop through warm saturation
-          const subOsc = audioCtx.createOscillator();
-          const subShaper = audioCtx.createWaveShaper();
-          subShaper.curve = makeSoftClipCurve(22);
-          const subGain = audioCtx.createGain();
-          subOsc.type = 'sine';
-          subOsc.frequency.setValueAtTime(120, t0);
-          subOsc.frequency.exponentialRampToValueAtTime(32, t0 + 0.14);
-          subGain.gain.setValueAtTime(vol * 1.15, t0);
-          subGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.145);
-          subOsc.connect(subShaper); subShaper.connect(subGain); subGain.connect(outNode);
-          subOsc.start(t0); subOsc.stop(t0 + 0.155);
+          let activeLayers = 0;
 
-          // Optional ./assets/audio/crash.mp3 hook: play with 0.92-1.08 random playbackRate layered with sub-thump
-          if (window.__crashMp3Buffer) {
-            const mp3Src = audioCtx.createBufferSource();
-            mp3Src.buffer = window.__crashMp3Buffer;
-            mp3Src.playbackRate.setValueAtTime(0.92 + Math.random() * 0.16, t0);
-            const mp3Gain = audioCtx.createGain();
-            mp3Gain.gain.setValueAtTime(Math.min(0.68, vol * 1.35), t0);
-            mp3Src.connect(mp3Gain);
-            mp3Gain.connect(outNode);
-            mp3Src.start(t0);
-            return;
+          // LAYER 1 — Sub-Bass Chassis Thump (130 Hz -> 30 Hz over 140-220 ms with soft saturation)
+          {
+            const thumpDur = 0.14 + Math.min(0.08, clamped * 0.045);
+            const pMul = randPitch();
+            const subOsc = audioCtx.createOscillator();
+            const subShaper = audioCtx.createWaveShaper();
+            subShaper.curve = makeSoftClipCurve(26);
+            const subGain = audioCtx.createGain();
+            subOsc.type = 'sine';
+            subOsc.frequency.setValueAtTime(130 * pMul, t0);
+            subOsc.frequency.exponentialRampToValueAtTime(30 * pMul, t0 + thumpDur);
+            subGain.gain.setValueAtTime(vol * 1.25, t0);
+            subGain.gain.exponentialRampToValueAtTime(0.001, t0 + thumpDur);
+            subOsc.connect(subShaper); subShaper.connect(subGain); subGain.connect(outNode);
+            subOsc.start(t0); subOsc.stop(t0 + thumpDur + 0.015);
+            activeLayers++;
           }
 
-          // LAYER 1 — Initial Impact Crack (0-25ms): Ultra-sharp high-passed noise (2.5kHz-6kHz) + WaveShaper soft-clipper
-          const crackSrc = audioCtx.createBufferSource();
-          crackSrc.buffer = makeNoiseBuffer(0.028, 0.08, 2.2);
-          const crackHp = audioCtx.createBiquadFilter();
-          crackHp.type = 'highpass';
-          crackHp.frequency.setValueAtTime(2500, t0);
-          const crackLp = audioCtx.createBiquadFilter();
-          crackLp.type = 'lowpass';
-          crackLp.frequency.setValueAtTime(6000, t0);
-          const crackShaper = audioCtx.createWaveShaper();
-          crackShaper.curve = makeSoftClipCurve(55);
-          const crackGain = audioCtx.createGain();
-          crackGain.gain.setValueAtTime(vol * 1.10, t0);
-          crackGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.025);
-          crackSrc.connect(crackHp); crackHp.connect(crackLp); crackLp.connect(crackShaper);
-          crackShaper.connect(crackGain); crackGain.connect(outNode);
-          crackSrc.start(t0);
-
-          // LAYER 3 — Staggered Sheet-Metal Crumple (15-360ms): 3-4 micro-crunches (25-65ms apart)
-          // Bandpass pink/brown noise (400Hz-1.8kHz) + inharmonic metallic FM resonances (370, 625, 1080Hz)
-          const crunchCount = clamped > 1.05 ? 4 : 3;
-          const metalModes = [370, 625, 1080];
-          let crunchOffset = 0.015;
-          for (let c = 0; c < crunchCount; c++) {
-            const ct = t0 + crunchOffset;
-            const cDur = 0.075 + Math.random() * 0.045;
-            const cScale = (1 - c * 0.18) * vol;
-
-            // Bandpass brown/pink crumple burst
+          // LAYER 2 — Crumpling Sheet-Metal Crunch (Dual resonant bandpass 450Hz & 1.4kHz + detuned metallic clangs 260-880Hz)
+          {
+            const crunchDur = 0.16 + Math.min(0.14, clamped * 0.07);
             const cNoise = audioCtx.createBufferSource();
-            cNoise.buffer = makeNoiseBuffer(cDur, 0.82, 1.5);
-            const cBp = audioCtx.createBiquadFilter();
-            cBp.type = 'bandpass';
-            const cFreq = 420 + Math.random() * 1350;
-            cBp.frequency.setValueAtTime(cFreq, ct);
-            cBp.frequency.exponentialRampToValueAtTime(Math.max(260, cFreq * 0.48), ct + cDur);
-            cBp.Q.setValueAtTime(2.1 + Math.random() * 1.4, ct);
+            cNoise.buffer = makeNoiseBuffer(crunchDur, 0.65, 1.45);
+            const bpLow = audioCtx.createBiquadFilter();
+            bpLow.type = 'bandpass';
+            bpLow.frequency.setValueAtTime(450 * randPitch(), t0);
+            bpLow.Q.setValueAtTime(2.6, t0);
+            const bpHi = audioCtx.createBiquadFilter();
+            bpHi.type = 'bandpass';
+            bpHi.frequency.setValueAtTime(1400 * randPitch(), t0);
+            bpHi.Q.setValueAtTime(2.8, t0);
+            const cShaper = audioCtx.createWaveShaper();
+            cShaper.curve = makeSoftClipCurve(38);
             const cGain = audioCtx.createGain();
-            cGain.gain.setValueAtTime(cScale * 0.82, ct);
-            cGain.gain.exponentialRampToValueAtTime(0.001, ct + cDur);
-            cNoise.connect(cBp); cBp.connect(cGain); cGain.connect(outNode);
-            cNoise.start(ct);
+            cGain.gain.setValueAtTime(vol * 0.92, t0);
+            cGain.gain.exponentialRampToValueAtTime(0.001, t0 + crunchDur);
+            cNoise.connect(bpLow); bpLow.connect(cShaper);
+            cNoise.connect(bpHi); bpHi.connect(cShaper);
+            cShaper.connect(cGain); cGain.connect(outNode);
+            cNoise.start(t0);
 
-            // Inharmonic metallic FM buckle partial
-            const modeHz = metalModes[c % metalModes.length] * (0.94 + Math.random() * 0.14);
-            const mCar = audioCtx.createOscillator();
-            const mMod = audioCtx.createOscillator();
-            const mModG = audioCtx.createGain();
-            const mG = audioCtx.createGain();
-            mCar.type = 'triangle';
-            mMod.type = 'sawtooth';
-            mCar.frequency.setValueAtTime(modeHz, ct);
-            mCar.frequency.exponentialRampToValueAtTime(modeHz * 0.36, ct + cDur);
-            mMod.frequency.setValueAtTime(modeHz * 1.414, ct);
-            mModG.gain.setValueAtTime(modeHz * 1.15, ct);
-            mModG.gain.exponentialRampToValueAtTime(12, ct + cDur);
-            mG.gain.setValueAtTime(cScale * 0.34, ct);
-            mG.gain.exponentialRampToValueAtTime(0.001, ct + cDur);
-            mMod.connect(mModG); mModG.connect(mCar.frequency);
-            mCar.connect(mG); mG.connect(outNode);
-            mCar.start(ct); mMod.start(ct);
-            mCar.stop(ct + cDur + 0.01); mMod.stop(ct + cDur + 0.01);
-
-            crunchOffset += 0.028 + Math.random() * 0.036;
-          }
-
-          // LAYER 4 — Shattered Glass & Asphalt Debris Scatter (70-550ms): 6-10 randomized micro-clicks/pings (2.8kHz-7.5kHz)
-          if (clamped >= 0.60) {
-            const debrisCount = Math.min(10, Math.max(6, Math.round(5 + clamped * 3.2)));
-            for (let d = 0; d < debrisCount; d++) {
-              const frac = d / Math.max(1, debrisCount - 1);
-              const dtOff = 0.070 + frac * 0.42 + Math.random() * 0.055;
-              const dtTime = t0 + Math.min(0.525, dtOff);
-              const pDur = 0.010 + Math.random() * 0.015;
-              const pVol = vol * (0.20 + Math.random() * 0.10) * (1 - frac * 0.72);
-              const pFreq = 2800 + Math.random() * 4700;
-
-              if (d % 2 === 0) {
-                // Crystalline headlight glass ping
-                const gOsc = audioCtx.createOscillator();
-                const gGain = audioCtx.createGain();
-                gOsc.type = 'sine';
-                gOsc.frequency.setValueAtTime(pFreq, dtTime);
-                gOsc.frequency.exponentialRampToValueAtTime(pFreq * 0.68, dtTime + pDur);
-                gGain.gain.setValueAtTime(pVol, dtTime);
-                gGain.gain.exponentialRampToValueAtTime(0.001, dtTime + pDur);
-                gOsc.connect(gGain); gGain.connect(outNode);
-                gOsc.start(dtTime); gOsc.stop(dtTime + pDur + 0.004);
-              } else {
-                // Crisp asphalt debris micro-click
-                const dSrc = audioCtx.createBufferSource();
-                dSrc.buffer = makeNoiseBuffer(pDur, 0.1, 2.4);
-                const dBp = audioCtx.createBiquadFilter();
-                dBp.type = 'bandpass';
-                dBp.frequency.setValueAtTime(pFreq, dtTime);
-                dBp.Q.setValueAtTime(4.8, dtTime);
-                const dGain = audioCtx.createGain();
-                dGain.gain.setValueAtTime(pVol * 1.15, dtTime);
-                dGain.gain.exponentialRampToValueAtTime(0.001, dtTime + pDur);
-                dSrc.connect(dBp); dBp.connect(dGain); dGain.connect(outNode);
-                dSrc.start(dtTime);
-              }
+            // Detuned metallic clangs (260-880Hz)
+            const clangFreqs = [295, 510, 790];
+            for (let ci = 0; ci < clangFreqs.length; ci++) {
+              const ct = t0 + ci * 0.022;
+              const f0 = Math.max(260, Math.min(880, clangFreqs[ci] * randPitch()));
+              const mOsc = audioCtx.createOscillator();
+              const mMod = audioCtx.createOscillator();
+              const mModG = audioCtx.createGain();
+              const mG = audioCtx.createGain();
+              mOsc.type = 'triangle';
+              mMod.type = 'sawtooth';
+              mOsc.frequency.setValueAtTime(f0, ct);
+              mOsc.frequency.exponentialRampToValueAtTime(f0 * 0.42, ct + 0.11);
+              mMod.frequency.setValueAtTime(f0 * 1.414, ct);
+              mModG.gain.setValueAtTime(f0 * 1.1, ct);
+              mModG.gain.exponentialRampToValueAtTime(10, ct + 0.11);
+              mG.gain.setValueAtTime(vol * (0.30 - ci * 0.06), ct);
+              mG.gain.exponentialRampToValueAtTime(0.001, ct + 0.12);
+              mMod.connect(mModG); mModG.connect(mOsc.frequency);
+              mOsc.connect(mG); mG.connect(outNode);
+              mOsc.start(ct); mMod.start(ct);
+              mOsc.stop(ct + 0.13); mMod.stop(ct + 0.13);
             }
+            activeLayers++;
           }
+
+          // LAYER 3 — Shattering Glass & Debris Scatter (High-pass 3.0-9.5kHz micro-bursts staggered 35-340ms, medium/hard hits only)
+          if (clamped >= 0.55) {
+            const burstCount = Math.min(9, Math.max(5, Math.round(4 + clamped * 3.0)));
+            for (let d = 0; d < burstCount; d++) {
+              const frac = d / Math.max(1, burstCount - 1);
+              const dtOff = 0.035 + frac * 0.275 + Math.random() * 0.030; // 35-340ms
+              const dtTime = t0 + Math.min(0.34, dtOff);
+              const pDur = 0.012 + Math.random() * 0.016;
+              const pVol = vol * (0.24 + Math.random() * 0.10) * (1 - frac * 0.65);
+              const pFreq = Math.max(3000, Math.min(9500, (3400 + Math.random() * 5400) * randPitch()));
+
+              const dSrc = audioCtx.createBufferSource();
+              dSrc.buffer = makeNoiseBuffer(pDur, 0.05, 2.2);
+              const dHp = audioCtx.createBiquadFilter();
+              dHp.type = 'highpass';
+              dHp.frequency.setValueAtTime(pFreq, dtTime);
+              const dGain = audioCtx.createGain();
+              dGain.gain.setValueAtTime(pVol, dtTime);
+              dGain.gain.exponentialRampToValueAtTime(0.001, dtTime + pDur);
+              dSrc.connect(dHp); dHp.connect(dGain); dGain.connect(outNode);
+              dSrc.start(dtTime);
+            }
+            activeLayers++;
+          }
+
+          window.__crashAudioAudit.triggers++;
+          window.__crashAudioAudit.lastMode = clamped >= 0.55 ? 'smash_heavy' : 'smash_light';
+          window.__crashAudioAudit.lastLayerCount = activeLayers;
         } catch (e) {}
       }
+      window.__playCollisionAudio = playCollisionAudio;
 
       function spawnMicroBounceSpark(x, y, z, vx, vy, vz, groundY) {
         const sp = sparkPool[sparkCursor];
@@ -18519,12 +19257,13 @@ varying vec3 vGlbLeafLocalPos;`)
                 const rFwdImp = -(impX * rFx + impZ * rFz);
                 r.speed = Math.max(8, Math.min(76, r.speed + rFwdImp * 0.52));
               } else {
-                broadcastCollisionHit(r.id, -impX * 0.48, -impZ * 0.48, -hit.nx, -hit.nz, hit.cx, carState.pos.y, hit.cz, intensity, false);
+                // Slightly damped remote OBB impulse (0.34x) prevents harsh latency double-bounces
+                broadcastCollisionHit(r.id, -impX * 0.34, -impZ * 0.34, -hit.nx, -hit.nz, hit.cx, carState.pos.y, hit.cz, intensity, false);
               }
 
               if (typeof window.__applyImpactShake === 'function') window.__applyImpactShake(0.026 + closingSpeed * 0.0028, hit.nx);
               emitCollisionSparks(hit.cx, carState.pos.y, hit.cz, shootX, shootZ, (lVx + rVx) * 0.5, (lVz + rVz) * 0.5, Math.round(14 + intensity * 10), intensity);
-              playCollisionAudio(intensity, false);
+              playCollisionAudio(intensity, false, 'rival_' + r.id);
             } else {
               // Glancing side-swipe: preserve ~96% forward momentum, cleanly deflect laterally & impart slight yaw impulse
               const swipeJ = Math.max(1.1, closingSpeed * 0.42 + hit.pen * 3.8);
@@ -18540,10 +19279,10 @@ varying vec3 vGlbLeafLocalPos;`)
               }
               emitCollisionSparks(hit.cx, carState.pos.y, hit.cz, shootX, shootZ, (lVx + rVx) * 0.5, (lVz + rVz) * 0.5, isHardHit ? 10 : 6, Math.max(0.65, intensity));
               if (!r.isAI) {
-                broadcastCollisionHit(r.id, -sImpX * 0.45, -sImpZ * 0.45, -hit.nx, -hit.nz, hit.cx, carState.pos.y, hit.cz, intensity, true);
+                broadcastCollisionHit(r.id, -sImpX * 0.32, -sImpZ * 0.32, -hit.nx, -hit.nz, hit.cx, carState.pos.y, hit.cz, intensity, true);
               }
               // Zero shake on glancing side-swipes — keep camera gliding smoothly
-              playCollisionAudio(Math.max(0.5, intensity), true);
+              playCollisionAudio(Math.max(0.5, intensity), true, 'rival_scrape_' + r.id);
             }
             lVx = lFx * carState.speed + lRx * carState.lateralSpeed;
             lVz = lFz * carState.speed + lRz * carState.lateralSpeed;
@@ -18780,10 +19519,78 @@ varying vec3 vGlbLeafLocalPos;`)
         }
       };
 
+      const FIXED_DT = 1 / 60;
+      const MAX_PHYSICS_SUBSTEPS = 5;
+      let physicsAccum = 0;
+
+      window.__fixedStepAudit = {
+        fixedDt: FIXED_DT,
+        maxSubsteps: MAX_PHYSICS_SUBSTEPS,
+        simulateAtFps(fps, durationSec) {
+          // Deterministic benchmark comparing distance traveled at any FPS (e.g. 30 vs 120 FPS)
+          const savedPos = carState.pos.clone();
+          const savedVel = carState.vel.clone();
+          const savedYaw = carState.yaw;
+          const savedSpeed = carState.speed;
+          const savedLat = carState.lateralSpeed;
+          const savedNitro = carState.nitro;
+          const savedPhase = raceState.phase;
+          const savedUp = keys.up, savedDown = keys.down, savedLeft = keys.left, savedRight = keys.right, savedHb = keys.handbrake, savedNi = keys.nitro;
+
+          raceState.phase = 'racing';
+          const pose = getGridPose(0);
+          carState.pos.set(pose.x, pose.y, pose.z);
+          carState.vel.set(0, 0, 0);
+          carState.yaw = pose.yaw;
+          carState.speed = 0;
+          carState.lateralSpeed = 0;
+          carState.steerAngle = 0;
+          carState.nitro = 100;
+          carState.gearIdx = 0;
+          carState.gear = 1;
+          carState.shiftDipTimer = 0;
+          carState.brakeHoldTime = 0;
+          carState.driftBlend = 0;
+          carState.yawImpulseVel = 0;
+          keys.up = true; keys.down = false; keys.left = false; keys.right = false; keys.handbrake = false; keys.nitro = false;
+
+          const startX = carState.pos.x, startZ = carState.pos.z;
+          const frameDt = Math.min(1 / fps, 0.1);
+          const totalFrames = Math.round(durationSec * fps);
+          let acc = 0;
+          let totalSteps = 0;
+          for (let f = 0; f < totalFrames; f++) {
+            acc += frameDt;
+            let subs = 0;
+            while (acc >= FIXED_DT - 1e-9 && subs < MAX_PHYSICS_SUBSTEPS) {
+              stepPhysics(FIXED_DT);
+              acc -= FIXED_DT;
+              subs++;
+              totalSteps++;
+            }
+            if (acc > FIXED_DT * MAX_PHYSICS_SUBSTEPS) acc = 0;
+          }
+          const distM = Math.hypot(carState.pos.x - startX, carState.pos.z - startZ);
+          const endKmh = Math.hypot(carState.vel.x, carState.vel.z) * 3.6;
+
+          // Restore state cleanly
+          carState.pos.copy(savedPos);
+          carState.vel.copy(savedVel);
+          carState.yaw = savedYaw;
+          carState.speed = savedSpeed;
+          carState.lateralSpeed = savedLat;
+          carState.nitro = savedNitro;
+          raceState.phase = savedPhase;
+          keys.up = savedUp; keys.down = savedDown; keys.left = savedLeft; keys.right = savedRight; keys.handbrake = savedHb; keys.nitro = savedNi;
+          syncCarTransform();
+          return { fps, durationSec, totalSteps, distM: +distM.toFixed(4), endKmh: +endKmh.toFixed(3) };
+        }
+      };
+
       function animate(now) {
-        
-      requestAnimationFrame(animate);
-        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        requestAnimationFrame(animate);
+        const rawDt = Math.max(0, Math.min((now - lastTime) / 1000, 0.1));
+        const dt = Math.min(rawDt, 0.05);
         lastTime = now;
         frameCount++;
 
@@ -18793,7 +19600,16 @@ varying vec3 vGlbLeafLocalPos;`)
           (typeof raceState === 'undefined' || raceState.mode === 'solo')
         );
         if (!isPhotoSoloFreeze) {
-          stepPhysics(dt);
+          physicsAccum += rawDt;
+          let substeps = 0;
+          while (physicsAccum >= FIXED_DT && substeps < MAX_PHYSICS_SUBSTEPS) {
+            stepPhysics(FIXED_DT);
+            physicsAccum -= FIXED_DT;
+            substeps++;
+          }
+          if (physicsAccum > FIXED_DT * MAX_PHYSICS_SUBSTEPS) {
+            physicsAccum = 0;
+          }
           updateMultiplayerAndRivals(dt);
           updateCarCollisionsAndSparks(dt);
           updateTropicalRain(dt);
@@ -18805,7 +19621,7 @@ varying vec3 vGlbLeafLocalPos;`)
         if (window.__asphaltPomUniforms && window.__asphaltPomUniforms.uWetness.value > 0.01) {
           window.__asphaltPomUniforms.uTime.value = elapsed;
         }
-        if (!isPhotoSoloFreeze) updateAudio();
+        updateAudio();
         godRayUniforms.uTime.value = elapsed;
         lensFlareSprite.position.copy(camera.position).addScaledVector(sunDir, 1200);
         // Gentle ocean-breeze sway on Miami palm fronds (throttled & zero per-frame allocation)
@@ -18977,10 +19793,11 @@ varying vec3 vGlbLeafLocalPos;`)
 
         skyMesh.position.copy(carState.pos);
 
-        // Real-time dynamic CubeCamera reflection update (throttled cleanly by active car count for 60+ FPS)
+        // Real-time dynamic CubeCamera reflection update (throttled cleanly by active car count & graphics tier for 60+ FPS)
         const activeCars = 1 + (typeof raceState !== 'undefined' ? raceState.rivals.size : 0);
-        const cubeInterval = activeCars > 1 ? 8 : 6;
-        if (frameCount % (typeof raceState !== 'undefined' && raceState.phase === 'lobby' ? 10 : cubeInterval) === 1) {
+        const isHighGfx = (window.__graphicsQuality === 'HIGH');
+        const cubeInterval = isHighGfx ? (activeCars > 1 ? 16 : 14) : (activeCars > 1 ? 8 : 6);
+        if (frameCount % (typeof raceState !== 'undefined' && raceState.phase === 'lobby' ? (isHighGfx ? 16 : 10) : cubeInterval) === 1) {
           carRoot.visible = false;
           carCubeCamera.position.set(carState.pos.x, carState.pos.y + 1.2, carState.pos.z);
           carCubeCamera.update(renderer, scene);
@@ -18996,7 +19813,9 @@ varying vec3 vGlbLeafLocalPos;`)
         if (composer) composer.render();
         else renderer.render(scene, camera);
 
-        const kmh = carState.speed * 3.6;
+        // Derive HUD km/h directly from true physical world velocity (identical across all refresh rates)
+        const trueWorldVel = Math.hypot(carState.vel.x, carState.vel.z);
+        const kmh = (carState.speed < -0.5 ? -1 : 1) * trueWorldVel * 3.6;
         updateHUD(kmh);
 
         fpsFrames++;
@@ -19196,6 +20015,7 @@ varying vec3 vGlbLeafLocalPos;`)
         if (raceState.mode === 'host' && raceState.players[0]) {
           raceState.players[0].carId = activeCarId;
           raceState.players[0].paintColor = curColor;
+          if (typeof resetAllReadyStates === 'function') resetAllReadyStates();
           broadcastLobby();
         } else if (raceState.mode === 'join' && hostConn && hostConn.open) {
           hostConn.send({ t: 'vehicle_update', carId: activeCarId, paintColor: curColor });
